@@ -1,0 +1,44 @@
+---
+import Card from '@/shared/ui/Card.astro';
+import CardGrid from '@/shared/ui/CardGrid.astro';
+import Md from '@/shared/ui/Md.astro';
+
+const cases = [
+  { isolation: 'auto', note: 'Фон родителя закрывает часть дочернего блока. Виден только край, который выступает за родителя.' },
+  { isolation: 'isolate', note: 'Родитель создаёт контекст. Браузер сначала рисует его фон, затем дочерний блок с тем же `z-index: -1`.' },
+];
+---
+
+<div data-render-illustration="stacking-negative-index">
+  <CardGrid>
+    {cases.map(({ isolation, note }) => (
+      <Card title={`\`isolation: ${isolation}\` у родителя`}>
+        <div class="scene" aria-hidden="true">
+          <div class="parent" style={`isolation: ${isolation}`}>
+            Фон родителя
+            <div class="child">z-index: -1</div>
+          </div>
+        </div>
+        <Md text={note} />
+      </Card>
+    ))}
+  </CardGrid>
+</div>
+
+<style>
+  .scene { isolation: isolate; padding: 4px 28px 32px 0; }
+  .parent, .child { box-sizing: border-box; border-radius: var(--r1); }
+  .parent { height: 96px; padding: 10px 14px; background: var(--tone-info-chip); color: var(--tone-info-text); }
+  .child {
+    position: relative;
+    z-index: -1;
+    margin: 4px -32px 0 18px;
+    height: 88px;
+    display: flex;
+    align-items: flex-end;
+    padding: 0 12px 4px;
+    background: var(--tone-warn-chip);
+    color: var(--tone-warn-text);
+    font: var(--fs-4) / 1.4 var(--mono);
+  }
+</style>

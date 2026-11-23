@@ -19,6 +19,7 @@ nav:
 import Callout from '@/shared/ui/Callout.astro';
 import Card from '@/shared/ui/Card.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
+import TransferDiagram from '@/widgets/clipboard-dnd/ui/TransferDiagram.astro';
 import ConceptDiagram from '@/shared/ui/ConceptDiagram.astro';
 import Disclosure from '@/shared/ui/Disclosure.astro';
 import Md from '@/shared/ui/Md.astro';
@@ -52,6 +53,7 @@ import {
   PASTE_IMAGE_CODE,
   PASTE_IMAGE_OUT,
   PASTE_IMAGE_NOTE,
+  RECEIPT,
   ITEM_CODE,
   ITEM_OUT,
   ITEM_NOTE,
@@ -70,7 +72,6 @@ import {
   DRAG_CODE,
   DRAG_OUT,
   DRAG_NOTE,
-  PLAIN_DROP,
   DRAGOVER_NOTE,
   EFFECT_NOTE,
   KEYBOARD_NOTE,
@@ -96,10 +97,10 @@ import {
 <Section variant="intro" eyebrow="Данные между программами" gap={24}>
   <Callout size={19} pad="24px 26px">
 
-    Кнопка «Скопировать» вызывает Async Clipboard API: `navigator.clipboard` возвращает промис.
-    Команды «Копировать» и «Вставить» вызывают события с `clipboardData`, а перетаскивание —
-    события с `dataTransfer`. Последние два объекта имеют интерфейс `DataTransfer`, но доступ
-    к буферу через `navigator.clipboard` устроен отдельно.
+    Когда вы нажимаете «Скопировать», обработчик кнопки вызывает `navigator.clipboard.writeText()`.
+    Промис этого метода позволяет дождаться записи и только потом показать «Скопировано».
+    При вставке обработчик `paste` читает данные из `event.clipboardData`, а при перетаскивании
+    обработчик `drop` получает их из `event.dataTransfer`.
 
   </Callout>
 
@@ -167,7 +168,7 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="События copy, cut и paste"
-  lead="Когда человек нажимает Ctrl+C, Ctrl+X или Ctrl+V, браузер сначала шлёт событие, а потом делает своё. В событии есть `clipboardData`: в `copy` в него можно положить своё, в `paste` — прочитать, что вставляют."
+  lead="Команды «Копировать», «Вырезать» и «Вставить» вызывают события `copy`, `cut` и `paste`. В обработчике `copy` можно записать свой текст вместо выделенного, а в `paste` — прочитать текст или получить файл из буфера."
 >
   ### Подменить то, что копируют
 
@@ -200,11 +201,24 @@ import {
   id="s3"
   eyebrow="Раздел 3"
   title="Форматы: ClipboardItem, write и read"
-  lead="В буфере лежит не одна строка, а одна вещь в нескольких видах: текст, HTML, картинка. `writeText` кладёт только текст. Чтобы положить несколько видов сразу, нужны `ClipboardItem` и `navigator.clipboard.write`."
+  lead="Один фрагмент можно скопировать сразу в нескольких форматах. Приложение, в которое его вставляют, выбирает подходящий. Метод `writeText()` записывает обычный текст, а `write()` принимает `ClipboardItem` с несколькими представлениями."
 >
   <CodeBlock lang="jsx" code={ITEM_CODE} />
 
   <CodeBlock lang="text" code={ITEM_OUT.join('\n')} tone="ok" />
+
+  <TransferDiagram name="clipboard-item-formats" title="Одна сумма в двух форматах" source="ClipboardItem">
+    <div slot="first">
+      <code>text/plain</code>
+      <p>В обычном текстовом поле</p>
+      <p class="result">{RECEIPT.label} {RECEIPT.amount}</p>
+    </div>
+    <div slot="second">
+      <code>text/html</code>
+      <p>В редакторе с поддержкой HTML</p>
+      <p class="result"><strong>{RECEIPT.label}</strong>{' '}{RECEIPT.amount}</p>
+    </div>
+  </TransferDiagram>
 
   <Card pad="15px 17px" radius={4} size={15.5} lh={1.6}>
     <Md text={ITEM_NOTE} />
@@ -259,7 +273,7 @@ import {
   id="s4"
   eyebrow="Раздел 4"
   title="Перетаскивание: draggable, dragover и drop"
-  lead="Карточка счёта должна перейти в список оплаченных. Источник кладёт данные в `dataTransfer` в `dragstart`, приёмник забирает их в `drop`. Между ними `dragover` решает, можно ли сюда бросить."
+  lead="У счёта №42 есть карточка с идентификатором `card-42`. Когда вы начинаете её тянуть, обработчик `dragstart` записывает этот идентификатор в `dataTransfer`. Если список «Оплаченные» принимает перенос, его обработчик `drop` читает идентификатор и перемещает карточку в список."
 >
   <CodeBlock lang="html" code={DRAG_MARKUP} />
 
@@ -271,9 +285,18 @@ import {
     <Md text={DRAG_NOTE} />
   </Card>
 
-  ### Почему без preventDefault ничего не бросится
-
-  <Plain text={PLAIN_DROP} />
+  <TransferDiagram name="clipboard-drop-outcomes" title="Куда попадёт счёт №42, если отпустить его над «Оплаченными»?" source="dragover">
+    <div slot="first">
+      <strong>Список принимает перенос</strong>
+      <p>Обработчик вызывает <code>preventDefault()</code>. В <code>drop</code> список получает <code>card-42</code> и перемещает карточку.</p>
+      <p class="result">Счёт в «Оплаченных» · <code>dragend: move</code></p>
+    </div>
+    <div slot="second">
+      <strong>Список отклоняет перенос</strong>
+      <p>Без вызова <code>preventDefault()</code> браузер завершает перенос. Событие <code>drop</code> в список не приходит.</p>
+      <p class="result">Счёт на прежнем месте · <code>dragend: none</code></p>
+    </div>
+  </TransferDiagram>
 
   <Card pad={20} gap={11} size={15.5} lh={1.6}>
     <Md text={DRAGOVER_NOTE} />

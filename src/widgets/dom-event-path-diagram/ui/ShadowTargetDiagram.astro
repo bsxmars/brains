@@ -1,0 +1,43 @@
+---
+interface Scope {
+  name: string;
+  inside: boolean;
+  target: string;
+  path: string;
+  listeners: { node: string; phase: string }[];
+}
+interface Props { scopes: Scope[] }
+const { scopes } = Astro.props;
+---
+
+<figure data-render-illustration="dom-event-shadow-target">
+  <figcaption>Какую цель видят слушатели при клике по сердечку</figcaption>
+  <div class="host">
+    {scopes.map((scope) => (
+      <div class:list={['scope', { shadow: scope.inside }]}>
+        <div class="name">{scope.name}</div>
+        <div class="target"><code>event.target</code> → <code>{scope.target}</code></div>
+        <dl>
+          {scope.listeners.map((listener) => (
+            <div><dt><code>{listener.node}</code></dt><dd>{listener.phase}</dd></div>
+          ))}
+        </dl>
+        <p><code>composedPath()</code> · {scope.path}</p>
+      </div>
+    ))}
+  </div>
+</figure>
+
+<style>
+  figure { margin: 0; padding: 20px; color: var(--prose); border-radius: var(--r3); background: var(--surface); box-shadow: var(--shadow-card); }
+  figcaption { margin-bottom: 14px; color: var(--ink); font-size: var(--fs-7); font-weight: 600; }
+  .host { padding: 12px; background: var(--surface-2); border-radius: var(--r2); }
+  .scope { padding: 4px 10px; }
+  .shadow { margin: 12px 0 0 clamp(4px, 3%, 24px); padding: 12px; border: 1px dashed var(--tone-info-line); background: var(--tone-info-bg); border-radius: var(--r1); }
+  .name { font-size: var(--fs-5); font-weight: 600; }
+  .target { margin: 6px 0; font-size: var(--fs-6); }
+  dl { margin: 8px 0; font-size: var(--fs-5); }
+  dl div { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; }
+  dd, p { margin: 0; color: var(--text-muted); }
+  p { font-size: var(--fs-4); line-height: 1.5; }
+</style>

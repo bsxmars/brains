@@ -8,14 +8,13 @@ import type { DispatchResult, ModelEvent, Scenario } from '@/widgets/event-path-
 /**
  * Тема «События DOM: захват, всплытие и делегирование».
  *
- * `DISPATCH_CODE` — строка из темы: напечатана на странице и исполняется демо. Здесь она
+ * `DISPATCH_CODE` — модель, которую исполняет демо. Здесь она
  * прогоняется по всем сценариям и сверяется с журналами Chromium 153 со стенда (литералы
  * `STAND_LOGS`, см. шапку `data.ts`). Браузер в тесте не поднимается.
  *
  * Те же сценарии исполняет happy-dom — тем же модулем `dom.ts`, что и стенд, и демо. Где он
  * совпал с Chromium, проверяется совпадение; где нет — проверяется **именно то расхождение**,
- * что записано в `HAPPY_ROWS`. Починят в happy-dom — покраснеет здесь, и таблицу в теме надо
- * будет поправить.
+ * что записано в `HAPPY_ROWS`.
  */
 
 const api = loadDispatch(t.DISPATCH_CODE);
@@ -46,7 +45,6 @@ describe('DISPATCH_CODE против Chromium на стенде', () => {
   it('стенд покрывает все сценарии темы', () => {
     expect(Object.keys(t.STAND_LOGS).sort()).toEqual(t.SCENARIOS.map((s) => s.id).sort());
     expect(t.SCENARIOS).toHaveLength(13);
-    expect(t.DEMO_CAPTION).toContain('тринадцати');
   });
 
   it.each(t.SCENARIOS.map((s) => [s.id, s] as const))('%s', (id, s) => {
@@ -82,6 +80,16 @@ describe('DISPATCH_CODE против Chromium на стенде', () => {
 });
 
 describe('утверждения текста закрыты журналами', () => {
+  it('цели и фазы на схеме Shadow DOM совпадают с журналами клика', () => {
+    for (const mode of ['shadow-open', 'shadow-closed']) {
+      const displayed = t.SHADOW_SCOPES.flatMap((scope) => scope.listeners.map((listener) =>
+        [listener.node, listener.phase.split(' ')[0], scope.target].join(' '),
+      ));
+      const observed = t.STAND_LOGS[mode].log.map((line) => line.split(' | ')[0].split(' ').slice(1).join(' '));
+      expect(displayed.sort()).toEqual(observed.sort());
+    }
+  });
+
   it('три фазы: путь из 8 узлов, захват сверху, на цели L10 раньше L9', () => {
     const rows = t.PHASE_ROWS;
     expect(rows.map((r) => r.id)).toEqual(['L1', 'L3', 'L5', 'L7', 'L10', 'L9', 'L8', 'L6', 'L4', 'L2']);
@@ -156,11 +164,6 @@ describe('утверждения текста закрыты журналами'
     api.addEventListener(n, 'ping', same);
     api.dispatch(n, api.createEvent('ping'));
     expect(log).toEqual(['a', 'same']);
-  });
-
-  it('учебная функция — сто сорок строк, как сказано в тексте', () => {
-    expect(t.DISPATCH_CODE.split('\n')).toHaveLength(140);
-    expect(t.DISPATCH_NOTE).toContain('Сто сорок строк');
   });
 });
 
@@ -251,14 +254,13 @@ describe('код примеров исполняется', () => {
     void win.happyDOM.close();
   });
 
-  it('SYNC_CODE: el.click() — микрозадачи после всех слушателей, как в строке таблицы', async () => {
+  it.each(['btn.click()', "btn.dispatchEvent(new MouseEvent('click'))"])('SYNC_CODE: %s — порядок на шкале вызова из кода', async (call) => {
     const win = page();
     const btn = win.document.querySelector('button.del')!;
     const log: string[] = [];
-    new Function('btn', 'log', t.SYNC_CODE)(btn, log);
+    new Function('btn', 'log', 'MouseEvent', t.SYNC_CODE.replace('btn.click();', call + ';'))(btn, log, win.MouseEvent);
     await new Promise((r) => setTimeout(r, 0));
-    expect(`\`${log.join(', ')}\``).toBe(t.MICRO_ROWS[1].v);
-    expect(t.MICRO_ROWS[2].v).toBe(t.MICRO_ROWS[1].v);
+    expect(log).toEqual(t.MICRO_ROWS[1].steps);
     void win.happyDOM.close();
   });
 

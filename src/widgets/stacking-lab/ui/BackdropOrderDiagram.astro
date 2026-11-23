@@ -1,0 +1,44 @@
+---
+import Card from '@/shared/ui/Card.astro';
+import CardGrid from '@/shared/ui/CardGrid.astro';
+import Md from '@/shared/ui/Md.astro';
+
+const cases = [
+  { title: 'Сначала поповер, затем диалог', last: 'dialog', note: 'Подложка диалога затемняет и страницу, и уже открытый поповер.' },
+  { title: 'Сначала диалог, затем поповер', last: 'popover', note: 'Поповер перекрывает край диалога и сохраняет свой цвет. Подложка диалога находится ниже.' },
+];
+---
+
+<div data-render-illustration="stacking-backdrop-order">
+  <CardGrid>
+    {cases.map(({ title, last, note }) => (
+      <Card title={title}>
+        <div class="scene" data-last={last} aria-hidden="true">
+          <span class="page">Страница</span>
+          <span class="popover">Поповер</span>
+          <span class="backdrop"></span>
+          <span class="dialog">Диалог</span>
+        </div>
+        <Md text={note} />
+      </Card>
+    ))}
+  </CardGrid>
+</div>
+
+<style>
+  .scene { position: relative; isolation: isolate; height: 132px; border-radius: var(--r1); overflow: hidden; background: var(--surface-2); }
+  .page { position: absolute; left: 10px; top: 4px; color: var(--prose); }
+  .popover, .dialog {
+    position: absolute;
+    display: grid;
+    align-items: start;
+    padding: 8px 12px;
+    border-radius: var(--r1);
+    box-shadow: var(--shadow-1);
+    font-size: var(--fs-5);
+  }
+  .popover { inset: 34px 32% 32px 8%; background: var(--tone-warn-chip); color: var(--tone-warn-text); }
+  .backdrop { position: absolute; inset: 0; background: var(--ink); opacity: .2; }
+  .dialog { inset: 60px 8% 10px 34%; align-items: end; justify-content: end; background: var(--tone-info-chip); color: var(--tone-info-text); }
+  [data-last='popover'] .popover { z-index: 1; }
+</style>

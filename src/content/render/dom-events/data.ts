@@ -44,8 +44,7 @@ import type { Scenario } from '@/widgets/event-path-lab/model/types';
  * React и Solid в `DELEGATE_FACTS` — по темам «React изнутри» и «Компиляторы фреймворков»
  * этого сайта, стендом здесь не проверялись.
  *
- * Тест `tests/unit/dom-events.test.ts` прогоняет `DISPATCH_CODE` (та же строка, что на
- * странице и в демо) по всем сценариям и сверяет журналы с `STAND_LOGS`; тот же модуль
+ * Тест `tests/unit/dom-events.test.ts` прогоняет модель демо `DISPATCH_CODE` по всем сценариям и сверяет журналы с `STAND_LOGS`; тот же модуль
  * `dom.ts` исполняет сценарии в happy-dom и сверяет совпадения и расхождения (`HAPPY_ROWS`);
  * `DELEGATE_CODE` и `CANCEL_CODE` исполняются в happy-dom. Сам браузер в тесте не поднимается:
  * стенд перезапускается руками, если сменится Chromium.
@@ -177,7 +176,7 @@ export const ORDER_FACTS = [
 /** Фокус на поле ввода в Chromium: какие слушатели `document` сработали. */
 export const FOCUS_STAND = ['focus захват', 'focusin захват', 'focusin всплытие'];
 
-// ─── Раздел 2. Отправка как код ────────────────────────────────────────────────────────────
+// ─── Раздел 2. Отправка по шагам ────────────────────────────────────────────────────────────
 
 export const DISPATCH_CODE = `const NONE = 0, CAPTURING_PHASE = 1, AT_TARGET = 2, BUBBLING_PHASE = 3;
 
@@ -319,9 +318,6 @@ function dispatch(target, event) {
   event.stop = event.stopImmediate = false;
   return !event.defaultPrevented;
 }`;
-
-export const DISPATCH_NOTE =
-  'Сто сорок строк учебной функции воспроизводят выбранные части алгоритма спецификации: путь считается до первого вызова, два прохода, копия списка слушателей, флаги остановки, проверка `cancelable` и пассивности, подмена цели на границе теневого дерева. Не смоделированы `relatedTarget`, слоты и действия по умолчанию.';
 
 const CLICK = { type: 'click', bubbles: true, cancelable: true, composed: true };
 const PING = { type: 'ping', bubbles: true, cancelable: false, composed: false };
@@ -513,7 +509,7 @@ export const SCENARIOS: Scenario[] = [
 ];
 
 export const DEMO_CAPTION =
-  'Журнал строит функция `dispatch`, напечатанная в этом разделе. Тот же сценарий одновременно исполняет ваш браузер: настоящий `dispatchEvent` в скрытом `iframe` с той же разметкой. Тест темы сверяет модель с журналами Chromium по всем тринадцати сценариям.';
+  'Модель воспроизводит порядок вызова слушателей. Действия браузера по умолчанию, события со вторым узлом `relatedTarget` и распределение по слотам Shadow DOM выходят за рамки этой модели.';
 
 // ─── Литералы стенда ───────────────────────────────────────────────────────────────────────
 
@@ -915,9 +911,16 @@ btn.click();          // или btn.dispatchEvent(new MouseEvent('click'))
 log.push('после');`;
 
 export const MICRO_ROWS = [
-  { k: 'настоящий клик', v: '`L1, L1-µ, L2, L2-µ`', why: 'Слушателей вызывает браузер. После каждого стек пуст — микрозадачи выполняются сразу.', tone: 'ok' as const },
-  { k: '`btn.click()`', v: '`до, L1, L2, после, L1-µ, L2-µ`', why: 'Слушатели вызваны внутри вашего кода. Стек пустеет только после `после`.', tone: 'warn' as const },
-  { k: '`dispatchEvent`', v: '`до, L1, L2, после, L1-µ, L2-µ`', why: 'То же самое: отправка синхронная, как вызов функции.', tone: 'warn' as const },
+  {
+    k: 'Клик мышью',
+    steps: ['L1', 'L1-µ', 'L2', 'L2-µ'],
+    why: 'После первого слушателя стек вызовов пуст. Его микрозадача `L1-µ` выполняется до вызова второго слушателя.',
+  },
+  {
+    k: 'Вызов `btn.click()` или `btn.dispatchEvent(…)` из кода',
+    steps: ['до', 'L1', 'L2', 'после', 'L1-µ', 'L2-µ'],
+    why: 'Оба слушателя возвращают управление в скрипт. Он успевает записать «после», и только когда стек пустеет, выполняются обе микрозадачи.',
+  },
 ];
 
 export const MICRO_NOTE =
@@ -949,11 +952,27 @@ export const AFTER_FACTS = [
 export const PLAIN_RETARGET =
   'Как звонок из офиса через общий номер. Внутри офиса видно, кто звонит: «Анна, бухгалтерия». Снаружи на определителе — только номер компании. Звонок тот же, но кто именно звонил, наружу не сообщается.';
 
-export const SHADOW_ROWS = [
-  { k: '`button.heart`', target: '`button.heart`', phase: '2 — цель', path: '7 узлов, с внутренними' },
-  { k: '`#shadow-root`', target: '`button.heart`', phase: '3 — всплытие', path: '7 узлов, с внутренними' },
-  { k: '`like-button` (хозяин)', target: '`like-button`', phase: '2 — цель', path: 'open: 7 узлов; closed: 5, с хозяина' },
-  { k: '`document`', target: '`like-button`', phase: '3 — всплытие', path: 'open: 7 узлов; closed: 5, с хозяина' },
+export const SHADOW_SCOPES = [
+  {
+    name: 'Снаружи теневого дерева',
+    inside: false,
+    target: 'like-button',
+    path: '7 узлов при открытом корне. При закрытом корне путь начинается с хозяина и включает 5 узлов.',
+    listeners: [
+      { node: 'document', phase: '3 — всплытие' },
+      { node: 'like-button', phase: '2 — цель' },
+    ],
+  },
+  {
+    name: 'Внутри теневого дерева',
+    inside: true,
+    target: 'button.heart',
+    path: '7 узлов, начиная с кнопки-сердечка, при открытом и закрытом корне.',
+    listeners: [
+      { node: '#shadow-root', phase: '3 — всплытие' },
+      { node: 'button.heart', phase: '2 — цель' },
+    ],
+  },
 ];
 
 export const SHADOW_FACTS = [
@@ -995,9 +1014,6 @@ export const HAPPY_ROWS = [
   { k: 'та же отправка изнутри слушателя', chromium: '`InvalidStateError`', happy: 'рекурсия до переполнения стека' },
   { k: '`composedPath()` после отправки', chromium: '`[]`', happy: 'прежний путь' },
 ];
-
-export const HAPPY_NOTE =
-  'Совпало с Chromium: порядок вызовов во всех сценариях без теневого дерева, остановки, `once`, `cancelable`, копия списка слушателей, галочка флажка до слушателей и её откат, переход по ссылке после отправки, порядок микрозадач у `el.click()`. Расходится всё, что касается Shadow DOM, пассивности и состояния события после отправки.';
 
 // ─── Тонкие места ──────────────────────────────────────────────────────────────────────────
 

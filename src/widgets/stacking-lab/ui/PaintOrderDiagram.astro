@@ -1,0 +1,61 @@
+---
+import type { StackScene } from '../model/types';
+
+interface Props {
+  scene: StackScene;
+  order: string[];
+}
+
+const { scene, order } = Astro.props;
+const [stage] = scene.tree;
+const children = stage.kids ?? [];
+const layers = order.map((id) => {
+  if (id === stage.id) return { id, style: 'фон контейнера', source: '' };
+
+  const index = children.findIndex((child) => child.id === id);
+  const css = children[index].css;
+  const style = css['z-index'] ? `z-index: ${css['z-index']}`
+    : Object.entries(css).map(([name, value]) => `${name}: ${value}`).join(', ') || 'обычный блок';
+  return { id, style, source: `${index + 1}-й в HTML` };
+});
+---
+
+<figure class="diagram" data-render-illustration="stacking-paint-order">
+  <figcaption>Как наложатся шесть элементов</figcaption>
+  <p>Первым в HTML записан <code>#pos</code>. Браузер рисует его последним из-за <code>z-index: 1</code>. При пересечении он окажется поверх остальных пяти.</p>
+  <ol aria-label="Порядок отрисовки от фона до верхнего элемента">
+    {layers.map((layer, index) => (
+      <li style={`--step: ${index}`} data-id={layer.id}>
+        <div class="row">
+          <strong>#{layer.id}</strong>
+          <span class="source">{layer.source}</span>
+        </div>
+        <span class="rule">{layer.style}</span>
+      </li>
+    ))}
+  </ol>
+</figure>
+
+<style>
+  .diagram { margin: 0; padding: 20px; background: var(--surface); border-radius: var(--r3); box-shadow: var(--shadow-card); }
+  figcaption { color: var(--ink); font-size: var(--fs-7); font-weight: 600; }
+  p { margin: 8px 0 16px; color: var(--prose); font-size: var(--fs-6); line-height: 1.6; text-align: justify; }
+  ol { list-style: none; padding: 0; margin: 0; }
+  li {
+    position: relative;
+    margin-inline: calc(var(--step) * 3%) calc((6 - var(--step)) * 3%);
+    padding: 8px 14px 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r1);
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  li + li { margin-top: -10px; }
+  li:first-child { background: var(--sunk-dim); }
+  li[data-id='neg'] { background: var(--tone-warn-bg); border-color: var(--tone-warn-line); }
+  li:last-child { padding-bottom: 8px; background: var(--tone-info-bg); border-color: var(--tone-info-line); color: var(--tone-info-text); }
+  .row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
+  strong, .rule { font-family: var(--mono); }
+  strong { font-size: var(--fs-5); }
+  .rule, .source { font-size: var(--fs-3); color: var(--text-muted); }
+</style>

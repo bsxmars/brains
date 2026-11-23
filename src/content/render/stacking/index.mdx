@@ -1,6 +1,6 @@
 ---
 title: "Контекст наложения, z-index и верхний слой"
-heading: "Контекст наложения, z-index и верхний слой: кто кого накрывает"
+heading: "Контекст наложения, z-index и верхний слой"
 headingWidth: 24
 order: 20
 kicker: браузер и рендеринг
@@ -18,6 +18,9 @@ nav:
 ---
 
 import Disclosure from '@/shared/ui/Disclosure.astro';
+import NegativeIndexDiagram from '@/widgets/stacking-lab/ui/NegativeIndexDiagram.astro';
+import BackdropOrderDiagram from '@/widgets/stacking-lab/ui/BackdropOrderDiagram.astro';
+import PaintOrderDiagram from '@/widgets/stacking-lab/ui/PaintOrderDiagram.astro';
 import ContextBoundaryDiagram from '@/widgets/stacking-lab/ui/ContextBoundaryDiagram.astro';
 import Callout from '@/shared/ui/Callout.astro';
 import Card from '@/shared/ui/Card.astro';
@@ -42,9 +45,8 @@ import {
   PAINT_STEPS,
   STEP_LABELS,
   STACKING_CODE,
-  STACKING_NOTE,
   LAYERS_HTML,
-  LAYERS_NOTE,
+  LAYERS_ORDER,
   ORDER_FACTS,
   TRIGGER_ROWS,
   TRIGGER_NOTE,
@@ -75,7 +77,7 @@ import {
   RELATED,
 } from './data';
 
-<Section variant="intro" eyebrow="Кто кого накрывает" gap={24}>
+<Section variant="intro" eyebrow="Что окажется сверху?" gap={24}>
   <Callout size={19} pad="24px 26px">
 
     `z-index` — не место на общей шкале страницы, а номер **внутри группы**. Браузер рисует
@@ -99,7 +101,7 @@ import {
   id="s1"
   eyebrow="Раздел 1"
   title="Семь шагов отрисовки"
-  lead="Внутри каждого контекста наложения браузер рисует в одном и том же порядке из семи шагов. Порядок записан в CSS 2.1, в приложении E, и с тех пор только дополнялся: flex- и grid-элементы встали на шаг строчных, новые свойства научились создавать контексты."
+  lead="В каждом контексте наложения браузер сначала рисует фон и рамку самого элемента, затем его содержимое. Там, где элементы перекрываются, сверху виден тот, который браузер нарисовал позже. Для flex- и grid-элементов действуют правила отрисовки `inline-block`, но браузер также учитывает свойство `order`, а числовой `z-index` создаёт контекст даже при `position: static`."
 >
   <Plain text={PLAIN_ORDER} />
 
@@ -112,25 +114,11 @@ import {
   являются: позиционированные потомки и настоящие контексты внутри них уходят наверх,
   в шаги 2, 6 и 7 ближайшего настоящего контекста.
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Шесть детей в обратном порядке" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="html" code={LAYERS_HTML} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+  <PaintOrderDiagram scene={DEMO_SCENES.find((scene) => scene.id === 'layers')} order={LAYERS_ORDER} />
 
-    <Card tone="info" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={LAYERS_NOTE} />
-  </CardGrid>
-
-<Disclosure title="Как учебная модель вычисляет порядок отрисовки">
-
-  <Card title="`paintOrder`: дерево → контексты → порядок" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={STACKING_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-
-    <CardNote tone="prose">
-      <Md text={STACKING_NOTE} />
-    </CardNote>
-  </Card>
-
-</Disclosure>
+  <Disclosure title="HTML примера">
+    <CodeBlock lang="html" code={LAYERS_HTML} size={11.5} lh={1.65} pad="14px 16px" />
+  </Disclosure>
 
   <CardGrid min={280} gap={14} align="start">
     {ORDER_FACTS.map((fact) => (
@@ -144,8 +132,10 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="Кто создаёт контекст"
-  lead="Корень страницы — `<html>` — контекст всегда. Остальные элементы становятся контекстом по одной из причин ниже. Любое свойство можно проверить самому одним приёмом: положить внутрь элемента ребёнка с `position: relative; z-index: -1`. Если ребёнок виден над фоном родителя — родитель контекст; если ушёл под фон — нет."
+  lead="Корневой элемент `<html>` всегда создаёт контекст наложения. У других элементов это зависит от их стилей. Разницу видно на примере дочернего блока с `position: relative` и `z-index: -1`."
 >
+  <NegativeIndexDiagram />
+
   <Table
     head={['свойство', 'контекст', 'заметка']}
     rows={TRIGGER_ROWS.map((r) => [
@@ -253,6 +243,8 @@ import {
       <Md text={ORDER_NOTE} />
     </CardNote>
   </Card>
+
+  <BackdropOrderDiagram />
 
   <Md text={OVERLAY_NOTE} />
 </Section>

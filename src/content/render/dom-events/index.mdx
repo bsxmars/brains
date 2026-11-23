@@ -4,12 +4,12 @@ heading: "События DOM: захват, всплытие и делегиро
 headingWidth: 22
 order: 13
 kicker: браузер и рендеринг
-lead: "Клик по крестику внутри кнопки слышат кнопка, пункт списка, сам список, документ и окно — в строгом порядке, сначала сверху вниз, потом снизу вверх. Как браузер прокладывает путь события, кто и когда может его остановить или отменить, почему `preventDefault` иногда молча не работает и что меняется на границе Shadow DOM."
+lead: "Когда вы нажимаете на крестик внутри кнопки «Удалить», целью клика становится сам крестик. Сначала браузер вызывает обработчики захвата на пути от окна к кнопке, затем — обработчики на крестике. Дальше клик всплывает через кнопку и пункт списка к самому списку. Поэтому один обработчик на списке может удалять любой его пункт."
 summary: "Путь события и `composedPath()`, фазы захвата, цели и всплытия, `target` против `currentTarget`, порядок слушателей на узле, `stopPropagation` и `stopImmediatePropagation`, `preventDefault` и действие по умолчанию, делегирование через `closest`, `once` и `signal`, пассивные слушатели, синтетические события и `isTrusted`, синхронный `dispatchEvent`, подмена цели и `composed` в Shadow DOM."
 verifiedOn: "Chromium 153.0.8010.12 (Playwright 1.63, headless), happy-dom 20.14.5, Node 24.11.0, октябрь 2026: журналы тринадцати сценариев сняты синтетической отправкой и настоящим кликом; функция dispatch темы сверена с ними в tests/unit/dom-events.test.ts, там же записаны расхождения happy-dom"
 nav:
   - { id: s1, label: Путь и фазы }
-  - { id: s2, label: Отправка как код }
+  - { id: s2, label: Отправка по шагам }
   - { id: s3, label: Остановки }
   - { id: s4, label: Действие по умолчанию }
   - { id: s5, label: Делегирование }
@@ -20,7 +20,8 @@ nav:
   - { id: s10, label: Источники }
 ---
 
-import Disclosure from '@/shared/ui/Disclosure.astro';
+import FlowChips from '@/shared/ui/FlowChips.astro';
+import ShadowTargetDiagram from '@/widgets/dom-event-path-diagram/ui/ShadowTargetDiagram.astro';
 import EventPathDiagram from '@/widgets/dom-event-path-diagram/ui/EventPathDiagram.astro';
 import Callout from '@/shared/ui/Callout.astro';
 import Card from '@/shared/ui/Card.astro';
@@ -49,11 +50,8 @@ import {
   PHASE_ROWS,
   ORDER_FACTS,
   DISPATCH_CODE,
-  DISPATCH_NOTE,
   SCENARIOS,
   DEMO_CAPTION,
-  HAPPY_ROWS,
-  HAPPY_NOTE,
   STOP_ROWS,
   PLAIN_STOP,
   LIST_CODE,
@@ -79,7 +77,7 @@ import {
   MICRO_NOTE,
   AFTER_FACTS,
   PLAIN_RETARGET,
-  SHADOW_ROWS,
+  SHADOW_SCOPES,
   SHADOW_FACTS,
   PITFALLS,
   SOURCES,
@@ -95,11 +93,10 @@ import {
 
   </Callout>
 
-  На этом пути держится почти всё, что делают с событиями на практике. Один слушатель на списке
-  обслуживает тысячу пунктов, потому что клики всплывают к нему. Меню перестаёт закрываться,
-  потому что кто-то внизу остановил всплытие. Прокрутка не отменяется, потому что слушатель
-  на `window` пассивен по умолчанию. А событие изнутри веб-компонента снаружи выглядит так,
-  будто кликнули по самому компоненту.
+  Чтобы закрыть меню по клику за его пределами, можно поставить обработчик на `document`.
+  Когда клик всплывает до документа, обработчик проверяет, где нажал пользователь.
+  Если нажать на кнопку вне меню, а её обработчик вызовет `stopPropagation()`,
+  клик до документа не дойдёт. Меню останется открытым.
 
   <Plain text={PLAIN_EVENT} />
 
@@ -154,42 +151,10 @@ import {
   id="s2"
   eyebrow="Раздел 2 · демо"
   eyebrowTone="demo"
-  title="Алгоритм отправки в коде"
-  lead="Алгоритм отправки в спецификации DOM занимает несколько страниц, но его ядро помещается в одну функцию. В модели узлы — простые объекты, а порядок вызовов тот же, что у браузера: путь, захват, цель, всплытие, уборка."
+  title="Отправка по шагам"
+  lead="При клике по крестику целью остаётся `b`. У слушателя на списке `currentTarget` равен `ul.todos`, а у слушателя на документе — `document`. Если остановить всплытие на пункте списка, клик не поднимется от него к списку и документу."
 >
-  <Disclosure title="Исходник учебной dispatch и её ограничения">
-
-  <Card title="Учебная `dispatch`" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={DISPATCH_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-
-    <CardNote tone="prose">
-      <Md text={DISPATCH_NOTE} />
-    </CardNote>
-  </Card>
-
-  </Disclosure>
-
-  ### Отправка по шагам
-
   <EventPathLab client:visible dispatchCode={DISPATCH_CODE} fixture={{ html: FIXTURE_HTML, shadowHtml: SHADOW_HTML }} scenarios={SCENARIOS} caption={DEMO_CAPTION} />
-
-  <Disclosure title="Где тестовое окружение расходится с браузером">
-
-  ### Сравнение с happy-dom
-
-  Модульные тесты интерфейса часто гоняют в happy-dom или jsdom — DOM, написанном на JS для
-  Node. Те же тринадцать сценариев в happy-dom дали тот же журнал в семи случаях из тринадцати.
-
-  <Table
-    head={['что', 'Chromium 153', 'happy-dom 20.14.5']}
-    rows={HAPPY_ROWS.map((r) => [r.k, r.chromium, r.happy])}
-    kinds={['prose', 'prose', 'prose']}
-    cols="minmax(200px,1fr) minmax(180px,1fr) minmax(180px,1fr)"
-    minWidth={620}
-  />
-
-  <Md text={HAPPY_NOTE} />
-  </Disclosure>
 
 </Section>
 
@@ -206,7 +171,7 @@ import {
     rows={STOP_ROWS.map((r) => [r.k, r.v])}
     tones={STOP_ROWS.map((r) => r.tone)}
     kinds={['prose', 'prose']}
-    cols="minmax(200px,.7fr) minmax(320px,2fr)"
+    cols="minmax(280px,.7fr) minmax(0,2fr)"
     minWidth={560}
   />
 
@@ -351,14 +316,17 @@ import {
     <CodeBlock code={SYNC_CODE} size={11.5} lh={1.65} pad="14px 16px" />
   </Card>
 
-  <Table
-    head={['кто вызвал', 'журнал', 'почему']}
-    rows={MICRO_ROWS.map((r) => [r.k, r.v, r.why])}
-    tones={MICRO_ROWS.map((r) => r.tone)}
-    kinds={['prose', 'prose', 'prose']}
-    cols="minmax(140px,.6fr) minmax(220px,1fr) minmax(260px,1.4fr)"
-    minWidth={640}
-  />
+  <Card title="Когда выполняется микрозадача первого слушателя">
+    <div data-render-illustration="dom-event-microtasks">
+      {MICRO_ROWS.map((row) => (
+        <section>
+          <h4><Md as="span" text={row.k} /></h4>
+          <FlowChips chips={row.steps.map((label) => ({ label, tone: label.endsWith('µ') ? 'info' : 'ink' }))} />
+          <Md as="p" text={row.why} />
+        </section>
+      ))}
+    </div>
+  </Card>
 
   <Md text={MICRO_NOTE} />
 
@@ -378,13 +346,7 @@ import {
 >
   <Plain text={PLAIN_RETARGET} />
 
-  <Table
-    head={['слушатель на', '`target`', '`eventPhase`', '`composedPath()`']}
-    rows={SHADOW_ROWS.map((r) => [r.k, r.target, r.phase, r.path])}
-    kinds={['prose', 'prose', 'prose', 'prose']}
-    cols="minmax(170px,.9fr) minmax(130px,.7fr) minmax(120px,.6fr) minmax(220px,1.2fr)"
-    minWidth={640}
-  />
+  <ShadowTargetDiagram scopes={SHADOW_SCOPES} />
 
   <CardGrid min={280} gap={14} align="start">
     {SHADOW_FACTS.map((fact) => (

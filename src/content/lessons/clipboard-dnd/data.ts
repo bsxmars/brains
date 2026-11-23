@@ -274,10 +274,12 @@ export const PASTE_IMAGE_NOTE =
 
 // ─── Раздел 3. Форматы ─────────────────────────────────────────────────────────────────────
 
+export const RECEIPT = { label: 'Итого:', amount: '1 990 ₽' };
+
 /** Исполняется тестом: вывод сверяется с `ITEM_OUT` построчно. */
 export const ITEM_CODE = `const item = new ClipboardItem({
-  'text/plain': new Blob(['Итого: 1 990 ₽'], { type: 'text/plain' }),
-  'text/html': new Blob(['<b>Итого:</b> 1 990 ₽'], { type: 'text/html' }),
+  'text/plain': new Blob(['${RECEIPT.label} ${RECEIPT.amount}'], { type: 'text/plain' }),
+  'text/html': new Blob(['<b>${RECEIPT.label}</b> ${RECEIPT.amount}'], { type: 'text/html' }),
 });
 await navigator.clipboard.write([item]);
 
@@ -288,7 +290,7 @@ console.log(await (await back.getType('text/html')).text());`;
 export const ITEM_OUT = ['text/plain, text/html', '<b>Итого:</b> 1 990 ₽'];
 
 export const ITEM_NOTE =
-  'Один `ClipboardItem` — одна вещь в нескольких видах. Почтовая программа возьмёт `text/html` и покажет «Итого» жирным, терминал возьмёт `text/plain`. Ключ и тип `Blob` обязаны совпадать: `Blob` с `text/html` под ключом `text/plain` — `NotAllowedError`. Положить можно не всё подряд: список разрешённых типов у каждого браузера свой, и спросить его можно заранее через `ClipboardItem.supports(тип)`.';
+  'Ключ и тип `Blob` обязаны совпадать: `Blob` с `text/html` под ключом `text/plain` — `NotAllowedError`. Положить можно не всё подряд: список разрешённых типов у каждого браузера свой, и спросить его можно заранее через `ClipboardItem.supports(тип)`.';
 
 export const SUPPORTS_ROWS: { type: string; chromium: string; firefox: string; webkit: string }[] = [
   { type: '`text/plain`', chromium: 'да', firefox: 'да', webkit: 'да' },
@@ -387,13 +389,10 @@ card.addEventListener('dragend', (event) => {
 export const DRAG_OUT = ['dragenter ["text/plain"] ""', 'drop card-42', 'dragend move'];
 
 export const DRAG_NOTE =
-  'Источник кладёт данные в `dragstart`, приёмник забирает их в `drop`, а `dragend` приходит источнику в конце и говорит, чем всё кончилось: `move` — перенесли, `none` — бросили мимо или приёмник отказался. Перетаскивать сами по себе можно картинки, ссылки и выделенный текст. Идентификатор из переноса — входные данные: приёмник проверяет, что это его карточка, а не произвольный элемент страницы. У обычного `<div>` свойство `draggable` по умолчанию равно `false`, поэтому карточке нужен атрибут `draggable="true"`.';
-
-export const PLAIN_DROP =
-  'Перетаскивание — как поиск свободного места в зале с сумкой в руках. Над каждым местом вы спрашиваете: «можно сюда?» Место, которое промолчало, — занято. `dragover` и есть этот вопрос, а `preventDefault()` в нём — ответ «да, ставьте». Без ответа сумку поставить нельзя, и вы уносите её обратно.';
+  'Атрибут `draggable="true"` позволяет начать перенос обычного `<div>`. Браузер передаёт строку с идентификатором. Саму карточку перемещает обработчик `drop`: проверяет идентификатор и вызывает `paid.append(card)`.';
 
 export const DRAGOVER_NOTE =
-  'Действие по умолчанию у `dragover` — «сюда бросать нельзя». Почти все элементы страницы приёмниками не являются, и браузер считает так, пока код не отменит это действие. Уберите `preventDefault()` из `dragover` — и `drop` не придёт вовсе, а `dragend` скажет `none`. Отменять `dragenter` в Chromium для этого не нужно, хватает `dragover`. `preventDefault()` в `drop` отменяет уже другое: то, что браузер сделал бы с данными сам, — например, открыл брошенный файл или ссылку.';
+  'У `preventDefault()` в обработчике `drop` другая задача: отменить действие браузера после отпускания мыши, например открытие файла. Чтобы обычный `<div>` принял карточку, вызов нужен раньше, в `dragover`.';
 
 export const EFFECT_NOTE =
   '`effectAllowed` выставляет источник: что с данными **можно** сделать — `copy`, `move`, `link`, их сочетания (`copyMove`) или `all`. `dropEffect` выставляет приёмник в `dragover`: что **будет** сделано. От него зависит значок у курсора. Если приёмник просит то, чего источник не разрешал, бросить не выйдет: при `effectAllowed = \'move\'` и `dropEffect = \'copy\'` `drop` не пришёл, `dragend` — `none`.';

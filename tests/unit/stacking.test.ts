@@ -8,8 +8,7 @@ import type { Css, StackNode } from '@/widgets/stacking-lab/model/types';
 /**
  * Тема «Контекст наложения, z-index и верхний слой».
  *
- * `STACKING_CODE` — учебная модель приложения E строкой из темы: напечатана на странице
- * и исполняется демо. Здесь она сверяется с Chromium из Playwright: дерево раскладывается
+ * `STACKING_CODE` — учебная модель порядка отрисовки, которую использует демо. Здесь она сверяется с Chromium из Playwright: дерево раскладывается
  * `layoutTree` (той же функцией, что в демо) так, что все блоки накрывают одну точку,
  * и `document.elementsFromPoint` в ней отдаёт порядок отрисовки сверху вниз. Сверка идёт
  * на сценах демо, на сквозном примере, на каждой строке `TRIGGER_ROWS` и на 300 случайных
@@ -70,7 +69,6 @@ describe('paintOrder против Chromium', () => {
     expect(modelOrder(scene.tree)).toEqual(t.LAYERS_ORDER);
     expect(await chromiumOrder(scene.tree)).toEqual(t.LAYERS_ORDER);
     expect(api.paintOrder(scene.tree).order.map((e) => e.step)).toEqual([6, 2, 3, 4, 5, 6, 7]);
-    expect(t.LAYERS_NOTE).toContain(t.LAYERS_ORDER.map((id) => `\`${id}\``).join(', '));
     expect(t.PAINT_STEPS).toHaveLength(7);
   });
 
@@ -457,12 +455,5 @@ describe('модальное окно: MODAL_ROWS и MODAL_FACTS', () => {
     expect(r.fa).not.toBe('inA');
     expect({ ...r, fa: null }).toEqual({ hitA: ['fs', 'HTML'], hitP2: ['inP2', 'P2', 'fs', 'HTML'], fa: null, fp: 'inP2' });
     await page.evaluate(() => document.exitFullscreen());
-  });
-});
-
-describe('подпись к STACKING_CODE', () => {
-  it('«В сотне строк» — столько и напечатано', () => {
-    expect(t.STACKING_NOTE).toContain('В сотне строк');
-    expect(t.STACKING_CODE.split('\n')).toHaveLength(100);
   });
 });
