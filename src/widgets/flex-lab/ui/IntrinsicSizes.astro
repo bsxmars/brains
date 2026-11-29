@@ -1,0 +1,92 @@
+---
+import SizingFigure from './SizingFigure.astro';
+
+interface Props {
+  text: string;
+  fitWidth: number;
+}
+
+const { text, fitWidth } = Astro.props;
+const sizes = ['min-content', 'fit-content', 'max-content'] as const;
+---
+
+<SizingFigure name="intrinsic-sizes" title="Одна фраза при трёх способах расчёта">
+  <div class="examples">
+    {sizes.map((size) => (
+      <div class="example" data-intrinsic-size={size}>
+        <div class="label">
+          <code>width: {size}</code>
+          <output class="width" />
+        </div>
+        <div class="viewport">
+          <div style={size === 'fit-content' ? `width:${fitWidth}px` : undefined}>
+            <p class="sample" style={`width:${size}`}>{text}</p>
+          </div>
+        </div>
+        {size === 'fit-content' && <div class="context">Контейнер {fitWidth} px</div>}
+      </div>
+    ))}
+  </div>
+</SizingFigure>
+
+<script>
+  await document.fonts.ready;
+  const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+  for (const example of document.querySelectorAll('[data-intrinsic-size]')) {
+    const sample = example.querySelector('p');
+    const output = example.querySelector('output');
+    if (!sample || !output) continue;
+
+    // CSSOM возвращает использованную ширину блока в CSS-пикселях при любом zoom страницы.
+    const width = Number.parseFloat(getComputedStyle(sample).width);
+    output.value = `${format.format(width)} px`;
+  }
+</script>
+
+<style>
+  .examples {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+    gap: 12px;
+  }
+  .example {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: var(--r2);
+    background: var(--surface-2);
+  }
+  .label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px 10px;
+    font-size: var(--fs-4);
+  }
+  .width {
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+  .context {
+    color: var(--text-muted);
+    font-size: var(--fs-3);
+  }
+  .viewport {
+    overflow-x: auto;
+    padding: 6px;
+  }
+  .sample {
+    font-family: var(--mono);
+    font-size: var(--fs-3);
+    line-height: 1.55;
+    overflow-wrap: normal;
+    color: var(--ink);
+    background: var(--tone-info-bg);
+    box-shadow: 0 0 0 4px var(--tone-info-bg);
+    outline: 1px solid var(--tone-info-line);
+    outline-offset: 4px;
+    border-radius: var(--r1);
+  }
+</style>

@@ -4,7 +4,7 @@ heading: "Раскладка изнутри: как flex и grid делят ме
 headingWidth: 22
 order: 11
 kicker: браузер и рендеринг
-lead: "`flex: 1` у трёх колонок — а колонки разной ширины. Ссылка в карточке вылезает за край, хотя у карточки `flex-shrink: 1`. Браузер тут ничего не путает: flex и grid считают размеры по алгоритмам из спецификации. Почти все сюрпризы идут из одного числа — минимального размера содержимого."
+lead: "Колонки с одинаковым `flex: 1` могут получиться разной ширины, если у них разные минимальные размеры. Например, длинная ссылка без мест переноса может увеличить минимальную ширину своей колонки. Если сумма минимальных ширин превышает ширину контейнера, колонки выходят за его границы."
 summary: "min-content и max-content, алгоритм flex по шагам — базовый размер, раздача по `flex-grow`, сжатие по `flex-shrink` × базовый размер, заморозка и повторный проход, — `min-width: auto` и переполнения, треки и `fr` в гриде, `minmax`, `auto-fill` и `auto-fit`, авторасстановка и `dense`."
 verifiedOn: "Chromium 153.0.8010.12 (Playwright 1.63, headless), октябрь 2026: размеры сняты getBoundingClientRect на фикстурах; функции темы сверены с замерами в tests/unit/layout-internals.test.ts"
 nav:
@@ -22,7 +22,6 @@ import MinimumDiagram from '@/widgets/flex-minimum-diagram/ui/MinimumDiagram.ast
 import Callout from '@/shared/ui/Callout.astro';
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
-import CardNote from '@/shared/ui/CardNote.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
 import DarkPanel from '@/shared/ui/DarkPanel.astro';
 import DarkText from '@/shared/ui/DarkText.astro';
@@ -35,18 +34,20 @@ import Pitfalls from '@/widgets/pitfalls/ui/Pitfalls.astro';
 import SourceList from '@/widgets/source-list/ui/SourceList.astro';
 import FlexLab from '@/widgets/flex-lab/ui/FlexLab.vue';
 import PlaceGrid from '@/widgets/flex-lab/ui/PlaceGrid.vue';
+import IntrinsicSizes from '@/widgets/flex-lab/ui/IntrinsicSizes.astro';
+import FlexGrowth from '@/widgets/flex-lab/ui/FlexGrowth.astro';
+import FlexGridFractions from '@/widgets/flex-lab/ui/FlexGridFractions.astro';
+import GridAutoRepeat from '@/widgets/flex-lab/ui/GridAutoRepeat.astro';
 import {
   MINIMUM_SCENES,
   GLOSSARY,
-  PLAIN_LAYOUT,
   INTRINSIC_CODE,
-  PLAIN_INTRINSIC,
-  INTRINSIC_ROWS,
+  INTRINSIC_TEXT,
+  INTRINSIC_FIT_WIDTH,
   INTRINSIC_NOTE,
-  PLAIN_GROW,
-  FLEX_STEPS,
   FLEX_CODE,
-  FLEX_CODE_NOTE,
+  GROW_MAX,
+  GROW_FRACTION,
   GROW_ROWS,
   SHORTHAND_ROWS,
   SHORTHAND_NOTE,
@@ -63,7 +64,7 @@ import {
   FR_CODE,
   FR_ROWS,
   FR_NOTE,
-  FR_VS_FLEX_NOTE,
+  FR_FRACTION,
   REPEAT_FIXTURES,
   PLACE_CODE,
   PLACE_CSS,
@@ -78,16 +79,14 @@ import {
   px,
 } from './data';
 
-<Section variant="intro" eyebrow="Переговоры о ширине" gap={24}>
+<Section variant="intro" eyebrow="Расчёт размеров" gap={24}>
   <Callout size={19} pad="24px 26px">
 
-    Раскладка — это переговоры. Контейнер сообщает, сколько у него места. Содержимое
-    сообщает, уже какой ширины ему нельзя и сколько ему хотелось бы. flex и grid — два свода
-    правил для этих переговоров, и оба записаны в спецификации как пошаговый алгоритм.
+    Во flex-контейнере браузер начинает с базовых размеров элементов и увеличивает
+    или уменьшает их с учётом доступного места и ограничений размеров. В grid браузер
+    рассчитывает размеры треков, то есть колонок и строк, по описанию сетки и вкладу содержимого.
 
   </Callout>
-
-  <Plain text={PLAIN_LAYOUT} />
 
   <Glossary items={GLOSSARY} />
 </Section>
@@ -95,22 +94,14 @@ import {
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="Два размера, которые называет содержимое"
-  lead="Прежде чем делить место, браузер спрашивает у содержимого два числа. min-content — самая узкая ширина, при которой ничего не вылезает: текст переносится везде, где можно. max-content — ширина без единого переноса. Ширина текста между ними зависит от того, сколько места дали."
+  title="Размеры содержимого"
+  lead="Для текста `min-content` — ширина при переносе во всех допустимых местах. Её определяет самый широкий фрагмент, который остаётся целиком на строке. `max-content` — ширина текста без автоматических переносов. Явные разрывы строк при этом сохраняются."
 >
-  <Plain text={PLAIN_INTRINSIC} />
-
-  <Card title="Один абзац — четыре ширины" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  <Disclosure title="HTML примера">
     <CodeBlock lang="html" code={INTRINSIC_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-  </Card>
+  </Disclosure>
 
-  <Table
-    head={['ширина', 'вышло, px', 'строк', 'почему']}
-    rows={INTRINSIC_ROWS.map((r) => [r.k, px(r.w), String(r.h / 20), r.d])}
-    kinds={['prose', 'mono', 'mono', 'prose']}
-    cols="minmax(200px,1fr) minmax(90px,.4fr) minmax(60px,.3fr) minmax(260px,1.6fr)"
-    minWidth={640}
-  />
+  <IntrinsicSizes text={INTRINSIC_TEXT} fitWidth={INTRINSIC_FIT_WIDTH} />
 
   <Md text={INTRINSIC_NOTE} />
 </Section>
@@ -118,31 +109,12 @@ import {
 <Section
   id="s2"
   eyebrow="Раздел 2"
-  title="Рост: как flex раздаёт свободное место"
-  lead="Флекс-контейнер сначала ставит каждому элементу базовый размер. Потом считает, сколько места осталось, и раздаёт остаток по долям `flex-grow`. Если кто-то при этом упёрся в `max-width`, его замораживают на границе, а излишек делят заново."
+  title="Рост элементов с `flex-grow`"
+  lead="Flexbox начинает с базовых размеров и распределяет свободное место по коэффициентам `flex-grow`. Если рассчитанная ширина элемента превышает `max-width`, браузер фиксирует её на пределе и перераспределяет остаток между остальными элементами."
 >
-  <Plain text={PLAIN_GROW} />
+  <FlexGrowth code={FLEX_CODE} fixture={GROW_MAX} />
 
-  <CardGrid min={240} gap={14} align="start">
-    {FLEX_STEPS.map((step) => (
-      <Card title={step.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={step.d} />
-    ))}
-
-  </CardGrid>
-
-  <Disclosure title="Учебная функция распределения свободного места">
-
-  <Card title="Раздача по спецификации" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={FLEX_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-
-    <CardNote tone="prose">
-      <Md text={FLEX_CODE_NOTE} />
-    </CardNote>
-  </Card>
-
-  </Disclosure>
-
-  ### Рост: расчёт и замер в Chromium
+  ### Разные коэффициенты `flex-grow`
 
   <Table
     head={['пример', 'как получилось', 'Chromium, px']}
@@ -203,13 +175,15 @@ import {
     <Card tone="neutral" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={MIN_AUTO_COMPUTED_NOTE} />
   </CardGrid>
 
-  ### Как дать ссылке сжаться
+  ### Сжатие и перенос длинной ссылки
 
-  Ссылка `example.com/very/long/path` и короткое «ok» в контейнере 300 px, у обоих
-  `flex: 0 1 200px`. Меняется одно свойство у ссылки:
+  Ссылка `example.com/very/long/path` и элемент «ok» стоят в одном flex-ряду шириной 300 px.
+  У обоих `flex: 0 1 200px`, поэтому их базовые размеры в сумме превышают ширину ряда.
+  Минимальный размер ограничивает ширину самой ссылки, а переносы и обрезка определяют,
+  что будет с её текстом.
 
   <Table
-    head={['что поставили', 'ширина ссылки, px', 'строк', 'что видно']}
+    head={['свойство ссылки', 'ширина, px', 'строки', 'результат']}
     rows={FIX_ROWS.map((r) => [r.k, px(r.w), String(r.lines), r.d])}
     tones={FIX_ROWS.map((r) => r.tone)}
     kinds={['prose', 'mono', 'mono', 'prose']}
@@ -248,24 +222,13 @@ import {
     minWidth={680}
   />
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card tone="warn" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={FR_NOTE} />
+  <Card tone="warn" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={FR_NOTE} />
 
-    <Card tone="neutral" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={FR_VS_FLEX_NOTE} />
-  </CardGrid>
+  <FlexGridFractions flex={GROW_FRACTION} grid={FR_FRACTION} />
 
   ### `auto-fill` и `auto-fit`
 
-  Сетка 700 px с `gap: 10px` и двумя элементами. Обе записи насчитывают одинаковое число
-  колонок. Разница в том, что они делают с колонками, которые остались пустыми.
-
-  <Table
-    head={['колонки', 'ширины двух элементов, px', 'почему']}
-    rows={REPEAT_FIXTURES.map((r) => [r.css, r.measured.map(px).join(' · '), r.d])}
-    kinds={['prose', 'mono', 'prose']}
-    cols="minmax(220px,1fr) minmax(130px,.6fr) minmax(300px,1.8fr)"
-    minWidth={680}
-  />
+  <GridAutoRepeat code={FR_CODE} fixtures={REPEAT_FIXTURES} />
 </Section>
 
 <Section

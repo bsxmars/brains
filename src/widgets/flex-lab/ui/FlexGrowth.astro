@@ -1,0 +1,78 @@
+---
+import Md from '@/shared/ui/Md.astro';
+import { loadFlex } from '../model/run';
+import type { FlexItem } from '../model/types';
+import SizingFigure from './SizingFigure.astro';
+
+interface Props {
+  code: string;
+  fixture: { container: number; items: FlexItem[]; measured: number[] };
+}
+
+const { code, fixture: { container, items, measured } } = Astro.props;
+const { rounds: [first] } = loadFlex(code)(container, items);
+const stages = [
+  { label: 'Базовые размеры', sizes: items.map(({ basis }) => basis) },
+  { label: 'Первый проход', sizes: first.sizes },
+  { label: 'После перераспределения', sizes: measured },
+].map(({ label, sizes }) => {
+  const free = container - sizes.reduce((sum, size) => sum + size, 0);
+  const columns = free > 0 ? [...sizes, free] : sizes;
+  const tracks = columns.map((width) => `minmax(0, ${width}fr)`).join(' ');
+  return { label, sizes, free, tracks };
+});
+const [a] = items;
+const setup = `Ряд шириной ${container} px. У всех элементов \`flex: ${a.grow} ${a.shrink} ${a.basis}px\`, у A задано \`max-width: ${a.max}px\`.`;
+const conclusion = 'После ограничения A свободное место распределяется между B и C.';
+---
+
+<SizingFigure name="flex-growth" title="Как `max-width` меняет распределение места">
+  <Md text={setup} class="note" />
+  <div class="stages">
+    {stages.map(({ label, sizes, free, tracks }) => (
+      <div class="stage">
+        <div class="stage-label">
+          <span>{label}</span>
+          {free > 0 && <span>Свободно {free} px</span>}
+        </div>
+        <div class="bar" style={`grid-template-columns:${tracks}`}>
+          {sizes.map((size, index) => (
+            <div class="segment" data-item={items[index].name}>
+              <span>{items[index].name}</span>
+              <span>{size}</span>
+            </div>
+          ))}
+          {free > 0 && <div class="segment empty" aria-hidden="true" />}
+        </div>
+      </div>
+    ))}
+  </div>
+  <p class="note">{conclusion}</p>
+</SizingFigure>
+
+<style>
+  .stages { display: grid; gap: 13px; }
+  .stage { display: grid; gap: 5px; }
+  .stage-label, .note { color: var(--text-muted); font-size: var(--fs-4); line-height: 1.5; }
+  .stage-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; }
+  .bar { display: grid; }
+  .segment {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    gap: 2px 8px;
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid var(--tone-info-line);
+    border-radius: var(--r1);
+    background: var(--tone-info-bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: var(--fs-3);
+    line-height: 1.35;
+  }
+  [data-item='B'] { border-color: var(--tone-ok-line); background: var(--tone-ok-bg); }
+  [data-item='C'] { border-color: var(--tone-warn-line); background: var(--tone-warn-bg); }
+  .empty { border-style: dashed; border-color: var(--dim); background: var(--surface); }
+</style>

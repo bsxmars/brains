@@ -248,11 +248,11 @@ function search() {
     if (!row || !sc.contains(row)) continue;
     if (Number(row.dataset.i) !== props.target) continue;
     sc.scrollTop += row.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 2;
-    found.value = { ok: true, text: `Нашёл: строка есть в DOM (\`data-i="${props.target}"\`).` };
+    found.value = { ok: true, text: `Список прокручен к найденной строке №${props.target}.` };
     return;
   }
   selection?.removeAllRanges();
-  found.value = { ok: false, text: 'Не нашёл: этой строки нет в DOM. Ctrl+F ответит так же — «совпадений нет».' };
+  found.value = { ok: false, text: 'Поиск по странице не нашёл эту строку среди выведенных заказов.' };
 }
 
 watch([modeKey, countKey, heightKey], () => reset());
@@ -296,7 +296,7 @@ const map = computed(() => {
           <SegmentedControl v-model="heightKey" class="l-pills" label="Высота строк" :options="HEIGHTS" />
         </div>
         <div v-if="modeKey === 'virtual'" class="vl-control">
-          <span class="t-label">overscan</span>
+          <span class="t-label">запас строк</span>
           <SegmentedControl v-model="overscanKey" class="l-pills" label="Запас строк за окном" :options="OVERSCANS" />
         </div>
         <div v-if="modeKey === 'virtual' && variable" class="vl-control">
@@ -334,11 +334,11 @@ const map = computed(() => {
 
       <div class="vl-stats">
         <div class="vl-stat">
-          <span class="t-label">узлов в списке</span>
+          <span class="t-label">элементов в списке</span>
           <span class="vl-stat__value" data-tone="ink">{{ listNodes === null ? '—' : groups(listNodes) }}</span>
         </div>
         <div class="vl-stat">
-          <span class="t-label">узлов на странице</span>
+          <span class="t-label">элементов на странице</span>
           <span class="vl-stat__value" data-tone="chip">{{ pageNodes === null ? '—' : groups(pageNodes) }}</span>
         </div>
         <template v-if="modeKey === 'virtual'">
@@ -364,7 +364,7 @@ const map = computed(() => {
               <span class="vl-stat__value" data-tone="ok">{{ groups(measured) }} из {{ groups(count) }}</span>
             </div>
             <div class="vl-stat">
-              <span class="t-label">поправлено прокрутки</span>
+              <span class="t-label">сумма поправок по модулю</span>
               <span class="vl-stat__value" :data-tone="fixKey === 'on' ? 'ok' : 'warn'">{{ fixKey === 'on' ? `${groups(corrected)} px` : 'выключено' }}</span>
             </div>
           </template>

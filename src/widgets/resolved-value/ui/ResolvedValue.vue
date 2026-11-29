@@ -8,7 +8,7 @@
  *
  * Демо не пересказывает это правило, а показывает его на живом элементе: объявления настоящие,
  * значения сняты `getComputedStyle` прямо на странице. Главный опыт — спрятать элемент:
- * бокса нет, брать used неоткуда, и `width` возвращается к computed, то есть к `auto`.
+ * бокса нет, и для `width` возвращается computed value.
  * Проценты при этом остаются процентами — лейаут их так и не разрешил.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -26,6 +26,11 @@ const options = [
   { value: 'shown', label: 'элемент на странице' },
   { value: 'none', label: 'display: none' },
 ];
+
+const rows = computed(() => props.items.map((item) => ({
+  ...item,
+  stage: mode.value === 'none' && item.computedWithoutBox ? 'computed' : item.stage,
+})));
 
 const cssText = computed(() => {
   const decls = props.items.map((item) => `  ${item.name}: ${item.declared};`).join('\n');
@@ -76,9 +81,7 @@ onBeforeUnmount(() => {
 });
 
 const FOOTER_NOTE =
-  'Значения сняты с настоящего элемента вашим браузером. Строки показаны в кавычках намеренно: ' +
-  'у пользовательских свойств значением служит поток токенов, и вопрос «остаются ли в нём пробелы» ' +
-  'решается не спецификацией свойства, а движком — посмотрите на строку `--gap`.';
+  'Кавычки показывают границы строки, которую вернул `getComputedStyle`, включая пробелы, если они есть.';
 </script>
 
 <template>
@@ -105,11 +108,11 @@ const FOOTER_NOTE =
           <span class="t-label">вернул getComputedStyle</span>
           <span class="t-label">стадия</span>
         </div>
-        <div v-for="item in items" :key="item.name" class="row" :data-stage="item.stage">
+        <div v-for="item in rows" :key="item.name" class="row" :data-stage="item.stage">
           <span class="cell cell--name">{{ item.name }}</span>
           <span class="cell cell--decl">{{ item.declared }}</span>
           <span class="cell cell--value">{{ values[item.name] ?? '…' }}</span>
-          <span class="cell cell--stage">{{ item.stage === 'used' ? 'used' : 'computed' }}</span>
+          <span class="cell cell--stage">{{ item.stage }}</span>
         </div>
       </div>
 

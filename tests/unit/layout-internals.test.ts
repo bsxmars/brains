@@ -5,7 +5,7 @@ import { loadFlex, loadFr, loadPlace } from '@/widgets/flex-lab/model/run';
 /**
  * Тема «Раскладка изнутри: flex и grid».
  *
- * `FLEX_CODE`, `FR_CODE` и `PLACE_CODE` — строки из темы: напечатаны на странице, исполняются
+ * `FLEX_CODE`, `FR_CODE` и `PLACE_CODE` — строки из темы, которые исполняют
  * демо (`widgets/flex-lab`). Здесь они гоняются на входах фикстур стенда и сверяются с тем,
  * что Chromium 153 вернул из `getBoundingClientRect` (литералы в `data.ts`, стенд описан
  * в его шапке). Браузер в тесте не поднимается: сверка идёт по литералам.
@@ -118,9 +118,9 @@ describe('числа в тексте совпадают с замерами', ()
     expect(fit(200)).toBe(t.INTRINSIC_ROWS[3].w);
   });
 
-  it('способы лечения: break-word не меняет ширину, anywhere — меняет', () => {
+  it('break-word сохраняет ширину ссылки, anywhere позволяет ей сжаться', () => {
     const by = (k: string) => t.FIX_ROWS.find((r) => r.k.includes(k))!;
-    expect(by('ничего').w).toBe(t.TEXT_SIZES.url.min);
+    expect(by('Исходные стили').w).toBe(t.TEXT_SIZES.url.min);
     expect(by('break-word').w).toBe(t.TEXT_SIZES.url.min);
     expect(by('anywhere').w).toBe(150);
     expect(by('anywhere').lines).toBe(2);

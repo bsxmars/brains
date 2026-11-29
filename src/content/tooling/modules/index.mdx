@@ -2,8 +2,8 @@
 title: Модули и сборка
 order: 1
 kicker: сборка и инструменты
-lead: "Браузер узнаёт, от чего зависит модуль, **ещё до того, как выполнит хоть одну его строку**. Из этого следует почти всё остальное: зависимости качаются заранее, опечатка в имени импорта ловится до запуска, импорт видит свежее значение переменной, а сборщик может выбросить неиспользуемый код. Отсюда же — почему цикл между модулями падает не там, где вы думали."
-summary: "Как модуль загружается в три шага, почему импорт видит свежее значение, как браузер разрешает голые имена по import maps и грузит WebAssembly, как стыкуются CommonJS и ESM и откуда берутся фантомные зависимости, почему сборщик выбрасывает только то, в чём уверен, как он режет код на чанки — и почему dev-сервер ведёт себя не так, как рабочая сборка."
+lead: "Представьте, что редактор загружает панель графиков только при первом открытии. Статический `import` показывает браузеру, какие файлы нужны редактору для запуска. Вызов `import()` позволяет запросить панель позже. При сборке эти же связи помогают решить, какие функции войдут в приложение и какой код получит пользователь, открывший панель."
+summary: "Как браузер находит зависимости и в каком порядке запускает модули. Живые привязки и циклы, импорт CommonJS-пакетов, отбор кода при сборке, загрузка чанков и кеширование."
 verifiedOn: "Node 24.11 и Chromium 153.0.8010.12 (Playwright 1.63), сентябрь 2026; резолвинг, условия exports и интероп с CommonJS — Node 26.8.2, условия Vite прочитаны у Vite 8.3.0; конвейеры Vite 8, раскладка чанков и карты исходников — сборкой фикстур на Vite 8.3.0 (Rolldown 1.2.8); размеры сборки — rolldown 1.2.8 и esbuild 0.28.2 на синтетических фикстурах. import maps, `nomodule` и WebAssembly — Chromium 153.0.8010.12 и Node 26.8.2, раскладки `node_modules` и кеш предбандла — Node 26.8.2 и Vite 8.3.0, закреплено `tests/unit/modules.test.ts`. Поведение webpack (включая его кеш на диске), плагин легаси-сборки, предбандлинг Vite при новой зависимости на лету и цикл между чанками от manualChunks замером не закрыты и помечены в тексте"
 nav:
   - { id: s1, label: Три фазы }
@@ -16,6 +16,7 @@ nav:
   - { id: s8, label: Источники }
 ---
 
+import FlowChips from '@/shared/ui/FlowChips.astro';
 import ConceptDiagram from '@/shared/ui/ConceptDiagram.astro';
 import Disclosure from '@/shared/ui/Disclosure.astro';
 import Callout from '@/shared/ui/Callout.astro';
@@ -23,9 +24,6 @@ import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
 import CardNote from '@/shared/ui/CardNote.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
-import DarkPanel from '@/shared/ui/DarkPanel.astro';
-import DarkText from '@/shared/ui/DarkText.astro';
-import FlowChips from '@/shared/ui/FlowChips.astro';
 import Md from '@/shared/ui/Md.astro';
 import NumberedList from '@/shared/ui/NumberedList.astro';
 import Section from '@/shared/ui/Section.astro';
@@ -60,13 +58,10 @@ import {
   EXPORTS_CODE,
   EXPORTS_RULES,
   GLOB_ROWS,
-  HOIST_CODE,
   HOIST_NOTE,
   HOIST_OUT,
-  INTEROP_CODE,
   INTEROP_FIX_CODE,
   INTEROP_NOTE,
-  INTEROP_PROBLEM,
   INTEROP_SYMPTOM_CODE,
   LEGACY_FIELDS,
   LEXER_NOTE,
@@ -100,7 +95,6 @@ import {
   SIDE_EFFECT_DEFINITION,
   SOURCES,
   SPLIT_POINTS,
-  STATIC_BUYS,
   SYNC_CONSEQUENCES,
   TLA_CODE,
   TLA_NOTE,
@@ -112,14 +106,12 @@ import {
   VITE_COND_ROWS,
   VITE_DEV_STEPS,
   WHY_NOT_SHAKEN,
+  HOIST_FILES,
   BINDING_DIAGRAM,
   GLOSSARY,
   RELATED,
-  PLAIN_PHASES,
   PLAIN_LIVE,
   PLAIN_CYCLE,
-  PLAIN_INTEROP,
-  PLAIN_SHAKE,
   LIVE_COUNTER,
   LIVE_READER,
   CYCLE_SOURCES,
@@ -153,7 +145,6 @@ import {
   CHUNK_SCENE_CODE,
   CHUNK_SCENE_NOTE,
   CHUNK_STEPS,
-  PLAIN_CHUNKS,
 } from './data';
 
 <Section variant="intro" eyebrow="Зависимости известны до запуска" gap={24}>
@@ -165,35 +156,14 @@ import {
 
   </Callout>
 
-  До стандартизации ESM в 2015 году в браузере не было встроенной системы модулей. Зависимости задавались порядком тегов
-  `<script>` в HTML, и по самому файлу нельзя было понять, от чего он зависит. Связи приходилось задавать соглашениями и сторонними загрузчиками. ESM сделал их
-  частью языка: загрузчик видит зависимости, проверяет имена и связывает переменные до
-  исполнения тела. Сборщик получает те же связи из текста и может отбирать нужный код.
-
-  <CodeBlock code={NO_STATIC_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-
-  ### Что позволяет статическая структура импортов
-
-  <CardGrid min={270} gap={14}>
-    {STATIC_BUYS.map((item) => (
-      <Card title={item.t} titleSize={16.5} pad={18} gap={9} size={15.5} lh={1.6} text={item.d} />
-    ))}
-
-  </CardGrid>
-
-  ### Модуль — не обычный скрипт
-
-  <Card title="Чем модуль отличается от обычного скрипта — каждое отличие видно в коде" titleSize={18} pad={22} gap={14}>
+  <Disclosure title="Где можно писать import и чем модуль отличается от обычного скрипта">
+    <CodeBlock code={NO_STATIC_CODE} />
     <CardGrid min={260} gap={14}>
       {MODULE_FACTS.map((fact) => (
-        <Card tone={fact.tone ?? 'neutral'} radius={4} title={fact.t} titleSize={16} pad={17} gap={9} size={15.5} lh={1.6}>
-          <Md text={fact.d} />
-        </Card>
-
+        <Card tone={fact.tone ?? 'neutral'} title={fact.t} text={fact.d} />
       ))}
-
     </CardGrid>
-  </Card>
+  </Disclosure>
 
   <Glossary items={GLOSSARY} />
 </Section>
@@ -202,20 +172,8 @@ import {
   id="s1"
   eyebrow="Раздел 1"
   title="Три фазы: разбор, связывание, исполнение"
-  lead="Браузер обрабатывает модули в три захода. Сначала скачивает и читает все файлы, потом связывает имена импортов с экспортами, и только потом выполняет код. Почти любую странность модулей объясняет вопрос «на каком из трёх шагов это случилось». В спецификации шаги называются `LoadRequestedModules`, `Link` и `Evaluate`, в статьях — construction, instantiation, evaluation."
+  lead="Браузер начинает с входного файла. Он разбирает его статические импорты, находит нужные файлы и повторяет поиск для каждого из них. Так получается граф зависимостей. Затем браузер связывает импортированные имена с экспортами. Если имя отсутствует, запуск остановится ещё до первого вызова функции или вывода в консоль."
 >
-  <FlowChips
-    minWidth={620}
-    chips={[
-      { label: 'поиск и загрузка' },
-      { label: 'связывание', tone: 'info' },
-      { label: 'исполнение', tone: 'ok' },
-      { label: 'бандлер работает после первой', tone: 'warn' },
-    ]}
-  />
-
-  <Plain text={PLAIN_PHASES} />
-
   <CardGrid min={280} gap={14}>
     {PHASE_CARDS.map((phase) => (
       <Card tone={phase.tone ?? 'neutral'} title={phase.t} titleSize={16.5} pad={18} gap={9} size={15.5} lh={1.6}>
@@ -225,6 +183,21 @@ import {
     ))}
 
   </CardGrid>
+
+  ### Почему `main.js` выводит текст после своих зависимостей
+
+  <CodeBlock code={HOIST_FILES.map(({ label, code }) => `// ${label}\n${code}`).join('\n\n')} />
+  <Card title="Одна цепочка импортов, два порядка" pad={18} gap={10}>
+    <Md text="**Как браузер находит файлы**" />
+    <FlowChips chips={[...HOIST_FILES]} />
+    <Md text="**В каком порядке выполняется код**" />
+    <FlowChips chips={[...HOIST_FILES].reverse()} />
+  </Card>
+  <Disclosure title="Вывод в консоли и порядок побочных эффектов">
+    <CodeBlock code={HOIST_OUT} lang="text" tone="ok" />
+    <Md text={HOIST_NOTE} />
+    <Md text={ORDER_NOTE} />
+  </Disclosure>
 
   <Disclosure title="На связывании function готова, var равен undefined, let и const ещё не инициализированы">
     <CodeBlock code={`// link-a.mjs — точка входа
@@ -236,21 +209,19 @@ ${LINK_INIT_B}`} />
   </Disclosure>
 
   <CardGrid min={300} gap={16} align="start">
-    <Card title="Фаза 1 по шагам: построить граф, ничего не выполняя" titleSize={16.5} pad={18} gap={11} size={15.5}>
+    <Card title="Как загрузчик находит файлы" titleSize={16.5} pad={18} gap={11} size={15.5}>
       <NumberedList items={LOAD_STEPS} size={14.5} />
 
       <CardNote tone="prose">
 
-        Бандлер строит такой граф сам во время сборки. Внутри сборщика тоже есть
-        разрешение имён и связей, но код приложения он не исполняет: выбрасывает неиспользуемое,
-        раскладывает модули по файлам-чанкам, сжимает код, считает хеши для имён файлов.
-        После сборки второй и третий шаг всё равно выполняет браузер — но уже над горсткой чанков,
-        а не над тысячей модулей.
+        Во время сборки граф строит сам сборщик. Он находит нужный код и распределяет его
+        по выходным файлам. Если сборка выпускает ES-модули, браузер при запуске приложения
+        загружает и связывает уже эти файлы.
 
       </CardNote>
     </Card>
 
-    <Card tone="warn" title="Что ловится на связывании — и только здесь" titleSize={16.5} pad={18} gap={11} size={15.5}>
+    <Card tone="warn" title="Какие ошибки останавливают связывание" titleSize={16.5} pad={18} gap={11} size={15.5}>
       <NumberedList items={LINK_ERRORS} size={14.5} />
 
       <CardNote tone="warn">
@@ -264,24 +235,7 @@ ${LINK_INIT_B}`} />
     </Card>
   </CardGrid>
 
-  <Card title="«Импорты поднимаются наверх файла» — но поднимается не строка" titleSize={18} pad={22} gap={14}>
-    <CardGrid min={280} gap={14} align="start">
-      <Card radius={0} pad={0} gap={9} size={15.5}>
-        <CodeBlock code={HOIST_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-      </Card>
-      <Card radius={0} pad={0} gap={9} size={15.5}>
-        <CodeBlock code={HOIST_OUT} size={11.5} lh={1.7} pad="14px 16px" tone="ok" />
-      </Card>
-    </CardGrid>
-
-    <Md text={HOIST_NOTE} />
-
-    <CardNote tone="prose">
-      <Md text={ORDER_NOTE} />
-    </CardNote>
-  </Card>
-
-  ### `await` на верхнем уровне: кто ждёт, а кто нет
+  <Disclosure title="Как top-level await влияет на порядок выполнения и DOMContentLoaded">
 
   Модуль может ждать прямо в своём теле, вне всякой функции: `const config = await
   fetch(…)`. Такой модуль заканчивает третью фазу не сразу. Правило простое: ждут его только
@@ -309,7 +263,9 @@ ${LINK_INIT_B}`} />
     </CardNote>
   </Card>
 
-  <Card title="Браузер различает модули по полному адресу — и из этого много следствий" titleSize={18} pad={22} gap={14}>
+  </Disclosure>
+
+  <Card title="Как URL определяет экземпляр модуля" titleSize={18} pad={22} gap={14}>
     <CardGrid min={270} gap={14}>
       {URL_FACTS.map((fact) => (
         <Card tone={fact.tone ?? 'neutral'} radius={4} title={fact.t} titleSize={16} pad={17} gap={9} size={15.5} lh={1.6}>
@@ -322,12 +278,9 @@ ${LINK_INIT_B}`} />
 
     <CardNote tone="prose">
 
-      Отсюда же ответ на редкий вопрос: кто держит все эти модули в памяти. Карта модулей
-      живёт, пока открыта страница, и сборщик мусора считает её корнем — отправной точкой,
-      от которой он ищет живые объекты. Состояние, достижимое через живые экспорты,
-      остаётся доступным до конца страницы. Но это не обещает отдельного объекта для
-      каждого объявления: недоступные значения движок вправе убрать. Что такое корень и почему объект, до которого можно дойти
-      от корня, не освобождается никогда, — в теме [про память и сборку мусора](/js/memory-gc/).
+      Пока страница открыта, её карта модулей хранит записи о загрузке. Если через экспорт
+      по-прежнему можно обратиться к объекту, он остаётся в памяти. Как движок определяет
+      достижимость объектов, разобрано в теме [«Память и сборка мусора»](/js/memory-gc/).
 
     </CardNote>
   </Card>
@@ -340,6 +293,8 @@ ${LINK_INIT_B}`} />
   модулей этого графа. У динамического `import()` тот же процесс начинается позднее.
 
   <Plain text={PLAIN_IMPORTMAP} />
+
+  <Disclosure title="Пример import map: две версии Vue и зависимость с CDN">
 
   <Card title="Одна карта, три правила" titleSize={18} pad={22} gap={14}>
     <CodeBlock lang="html" code={IMPORTMAP_CODE} size={11.5} lh={1.7} pad="14px 16px" />
@@ -379,7 +334,9 @@ ${LINK_INIT_B}`} />
     <Md text={EXTERNAL_NOTE} />
   </Card>
 
-  ### WebAssembly: модуль, которого браузер пока не импортирует
+  </Disclosure>
+
+  <Disclosure title="Как загрузить модуль WebAssembly в Node, Chromium и Vite">
 
   Модуль WebAssembly (`.wasm`) — скомпилированный двоичный код со своими импортами
   и экспортами. У него есть предложение стандарта на ESM-интеграцию: импортировать `.wasm`
@@ -400,6 +357,9 @@ ${LINK_INIT_B}`} />
   <Card tone="info" color="tone" pad="16px 18px" radius={4} size={16} lh={1.6}>
     <Md text={WASM_NOTE} />
   </Card>
+
+  </Disclosure>
+
 </Section>
 
 <Section
@@ -407,7 +367,7 @@ ${LINK_INIT_B}`} />
   eyebrow="Раздел 2 · демо"
   eyebrowTone="demo"
   title="Живые привязки и циклы"
-  lead="Импортированное имя — не копия значения, а ссылка на саму переменную в чужом модуле. Модуль поменял свою переменную — импортёр сразу видит новое значение. Привязка остаётся связью после изменения значения; присваивание и деструктуризация сохраняют результат одного чтения."
+  lead="В counter.js есть счётчик `count` и функция `inc()`, которая увеличивает его на единицу. Если другой модуль импортирует `count`, после вызова `inc()` он прочитает новое число. Если заранее сохранить `const before = count`, в `before` останется прежнее число. Такая связь имени с переменной другого модуля называется живой привязкой."
 >
   <Plain text={PLAIN_LIVE} />
 
@@ -454,10 +414,9 @@ ${LINK_INIT_B}`} />
 
     <CardNote tone="prose">
 
-      Цикл — это когда A импортирует B, а B (напрямую или через другие модули) импортирует A.
-      В большом приложении циклы появляются сами. Чаще всего через «бочки» — файлы `index.js`,
-      которые реэкспортируют всю папку. Ещё — через общие типы и через «утилиты», которые
-      берут константы из модуля, а тот сам импортирует утилиты.
+      Цикл возникает, когда из A можно пройти по цепочке импортов и вернуться в A.
+      Например, модуль импортирует константу из `index.js`, а тот реэкспортирует функцию
+      из этого же модуля. Ошибка возникает, если код успевает прочитать переменную до её инициализации.
 
     </CardNote>
   </Card>
@@ -493,7 +452,7 @@ ${LINK_INIT_B}`} />
   id="s3"
   eyebrow="Раздел 3"
   title="CommonJS против ESM и цена их стыковки"
-  lead="Фронтенд пишется на ESM, но CommonJS — старая система модулей Node с `require` и `module.exports` — никуда не делся. CommonJS встречается в зависимостях, конфигурациях и серверном коде. Разбираться в нём нужно потому, что от стыковки двух систем (её называют интероп) зависит, какой файл вашей зависимости окажется в бандле."
+  lead="В CommonJS файл записывает результат в `module.exports`, а другой файл получает его вызовом `require()`. Когда ESM-код импортирует такой пакет, важны два вопроса. Какой файл выберет загрузчик? И что окажется в переменной после `import pkg from …`? На первый вопрос отвечает карта `exports` пакета, если она задана. На второй влияет то, как среда связывает два формата."
 >
   ### `require` изнутри
 
@@ -541,35 +500,15 @@ ${LINK_INIT_B}`} />
 
   ### Стыковка: откуда берётся двойной `default`
 
-  <DarkPanel eyebrow="Почему с default из CommonJS столько проблем">
-    <DarkText size={18} lh={1.55} tone="prose">
-      <Md text={INTEROP_PROBLEM} />
-    </DarkText>
-
-    <CodeBlock code={INTEROP_CODE} size={11.5} lh={1.7} pad="14px 16px" tone="deep" />
-
-    <DarkText size={16} lh={1.6}>
-
-      Задачу решали трижды, и все три решения живут одновременно. Node делает `module.exports`
-      экспортом по умолчанию, а именованные экспорты угадывает, читая текст файла.
-      Транспиляторы (Babel, TypeScript) ставят в свой вывод метку `__esModule` и проверяют её
-      при импорте. Бандлеры делают своё преобразование — похожее, но не такое же.
-
-    </DarkText>
-  </DarkPanel>
-
-  <Plain text={PLAIN_INTEROP} />
-
-  ### Три правила на одном пакете
-
-  Разницу между тремя решениями проще всего увидеть на одном пакете — библиотеке, которую
-  автор написал на ESM, а опубликовал собранной в CommonJS.
+  При импорте CommonJS-пакета Node предоставляет `module.exports` как экспорт по умолчанию.
+  Если библиотека уже записала свой объект в `exports.default`, у импортёра появляется
+  ещё один уровень — `pkg.default`. Так бывает, когда библиотеку пишут на ESM, а публикуют в CommonJS.
 
   <CodeBlock code={INTEROP_SCENE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
 
   <Md text={INTEROP_SCENE_NOTE} />
 
-  Теперь тот же `import pkg from 'some-cjs-lib'` — под каждым из трёх правил.
+  <Disclosure title="Как Node, транспилятор и сборщик читают default у одного пакета">
 
   <CardGrid min={290} gap={14} align="start">
     {INTEROP_STEPS.map((b) => (
@@ -588,7 +527,7 @@ ${LINK_INIT_B}`} />
       <CodeBlock code={INTEROP_SYMPTOM_CODE} size={11.5} lh={1.7} pad="14px 16px" />
     </Card>
 
-    <Card tone="ok" title="Обход, который работает всегда" titleSize={16.5} pad={18} gap={11} size={15.5}>
+    <Card tone="ok" title="Как загрузить исходный CommonJS-объект в Node" titleSize={16.5} pad={18} gap={11} size={15.5}>
       <CodeBlock code={INTEROP_FIX_CODE} size={11.5} lh={1.7} pad="14px 16px" />
 
       <CardNote tone="ok">
@@ -601,7 +540,9 @@ ${LINK_INIT_B}`} />
     <Md text={INTEROP_NOTE} />
   </Card>
 
-  ### Поле `exports`: карта пакета и забор вокруг него
+  </Disclosure>
+
+  ### Какие файлы пакета можно импортировать
 
   <Card title="Как выглядит карта" titleSize={18} pad={22} gap={14}>
     <CodeBlock lang="json" code={EXPORTS_CODE} size={11.5} lh={1.7} pad="14px 16px" />
@@ -613,9 +554,11 @@ ${LINK_INIT_B}`} />
     </CardNote>
   </Card>
 
-  Какой файл пакета вы получите, зависит от того, **кто спрашивает**: Node и Vite включают
-  разные наборы условий, и различаются они не там, где ожидаешь. Ниже — ответ Node 26.8.2
-  на маленьких пакетах, у каждого из которых одно условие.
+  Node и Vite могут выбрать разные файлы для одного имени пакета. Выбор зависит от активных
+  условий и порядка ключей в `exports`: загрузчик берёт первую подходящую ветку. Поэтому общий
+  вариант `default` обычно ставят последним.
+
+  <Disclosure title="Таблицы условий exports для Node и Vite">
 
   <Table
     head={['условие', 'на `import`', 'на `require`']}
@@ -662,15 +605,18 @@ ${LINK_INIT_B}`} />
     </CardNote>
   </Card>
 
-  ### Поиск вверх по `node_modules` и фантомные зависимости
+  </Disclosure>
 
-  Правило поиска одно у Node и у сборщиков: имя пакета ищется в `node_modules` **рядом с
-  файлом, который импортирует**, потом в `node_modules` папкой выше — и так до корня диска.
-  Список `dependencies` в `package.json` приложения при этом **не смотрится вовсе**: он нужен
-  менеджеру пакетов, чтобы разложить файлы, а загрузчик видит только то, что лежит на диске.
-  Поэтому всё решает раскладка.
+  ### Почему импортируется пакет, которого нет в dependencies
+
+  Чтобы найти пакет, Node проверяет `node_modules` рядом с импортирующим файлом,
+  затем поднимается к родительским каталогам. Поэтому приложение иногда может импортировать
+  чужую зависимость, которую само не объявило. После переустановки пакетов раскладка может
+  измениться, и такой импорт перестанет работать.
 
   <Plain text={PLAIN_PHANTOM} />
+
+  <Disclosure title="Как три раскладки node_modules меняют результат импорта">
 
   <Card title="Один и тот же код приложения в трёх раскладках" titleSize={18} pad={22} gap={14}>
     <CodeBlock code={PHANTOM_APP} size={11.5} lh={1.7} pad="14px 16px" />
@@ -704,6 +650,8 @@ ${LINK_INIT_B}`} />
 
   </CardGrid>
 
+  </Disclosure>
+
   ### Один пакет в двух форматах — два независимых состояния
 
   Если `require` и `import` через условия `exports` выбирают **разные реализации**
@@ -721,7 +669,7 @@ ${LINK_INIT_B}`} />
 
   </CardGrid>
 
-  ### Именованный импорт из CommonJS: какие записи Node узнаёт, а какие нет
+  <Disclosure title="Какие именованные экспорты CommonJS распознаёт Node">
 
   Чтобы узнать имена экспортов CommonJS-файла, Node его не выполняет. Он быстро просматривает
   текст (этим занят разборщик `cjs-module-lexer`, в Node 26 — его преемник `merve`) и ищет знакомые образцы записи. Что не похоже
@@ -739,7 +687,9 @@ ${LINK_INIT_B}`} />
     <Md text={LEXER_NOTE} />
   </Card>
 
-  ### `require(esm)` и `await` на верхнем уровне
+  </Disclosure>
+
+  <Disclosure title="Можно ли загрузить ESM через require, если в графе есть await">
 
   <CardGrid min={280} gap={14}>
     {REQUIRE_ESM_RUN.map((fact) => (
@@ -750,20 +700,21 @@ ${LINK_INIT_B}`} />
     ))}
 
   </CardGrid>
+
+  </Disclosure>
+
 </Section>
 
 <Section
   id="s4"
   eyebrow="Раздел 4"
   title="Tree shaking и побочные эффекты"
-  lead="Tree shaking — это когда бандлер не кладёт в сборку код, который никто не использует. Но выбрасывает он только то, в чём уверен: что это никому не нужно и само по себе ничего не делает. Поэтому его нельзя «включить сильнее» — можно только писать код, про который это легко доказать. Числа ниже сняты на тестовых проектах. Они показывают не «сколько вы сэкономите», а во сколько обходится каждый способ помешать бандлеру."
+  lead="Допустим, библиотека экспортирует 200 функций, а приложение вызывает одну. Если остальные функции нигде не используются, сборщик может исключить их из результата. Такой отбор кода называют tree shaking. Но если библиотека при загрузке регистрирует обработчик события, эту операцию важно сохранить: она меняет поведение страницы, даже если приложение ничего из библиотеки не вызывает."
 >
   <CardGrid min={300} gap={16} align="start">
-    <Card title="Бандлер не удаляет лишнее, а собирает нужное" titleSize={16.5} pad={18} gap={11} size={15.5} text={SHAKE_DEFINITION} />
+    <Card title="Как сборщик отбирает код" titleSize={16.5} pad={18} gap={11} size={15.5} text={SHAKE_DEFINITION} />
     <Card title="Tree shaking — не то же, что удаление мёртвого кода" titleSize={16.5} pad={18} gap={11} size={15.5} text={SHAKE_VS_DCE} />
   </CardGrid>
-
-  <Plain text={PLAIN_SHAKE} />
 
   <Table
     head={['что собирали', 'размер', 'почему так']}
@@ -806,16 +757,21 @@ ${LINK_INIT_B}`} />
     </CardNote>
   </Card>
 
+  <Disclosure title="Почему неиспользуемый код остался в сборке">
+
   <Card title="Почему код не выбросился: восемь причин, от частых к редким" titleSize={18} pad={22} gap={14}>
     <Pitfalls items={WHY_NOT_SHAKEN} />
   </Card>
+
+  </Disclosure>
+
 </Section>
 
 <Section
   id="s5"
   eyebrow="Раздел 5"
   title="Чанки и кеш"
-  lead="Бандлер не только выбрасывает лишнее, но и решает, какие модули лягут в один файл. Файл, который получился из группы модулей, называют чанком. От раскладки зависят три вещи: сколько запросов сделает браузер, сколько перекачает пользователь после деплоя и что сломается, если старая вкладка попросит новый файл."
+  lead="Представьте два маршрута приложения. Таблица нужна только первому, а форматирование чисел — обоим. Сборщик может вынести код каждого маршрута в отдельный файл и записать общую функцию ещё в один. Такие файлы называют чанками. От их состава зависит, что браузер скачает при первом переходе и что сможет взять из кеша при следующем."
 >
   <Card title="Где сборка режет код на отдельные файлы" titleSize={18} pad={22} gap={14}>
     <NumberedList items={SPLIT_POINTS} size={14.5} />
@@ -840,24 +796,17 @@ ${LINK_INIT_B}`} />
     </CardNote>
   </Card>
 
-  ### Раскраска на одном графе
-
-  Как сборка решает, какой модуль в какой файл положить, проще всего посчитать руками
-  на маленьком приложении: вход и два ленивых маршрута с одним общим модулем.
+  ### Как пять модулей распределяются по четырём чанкам
 
   <CodeBlock code={CHUNK_SCENE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
 
   <Md text={CHUNK_SCENE_NOTE} />
-
-  На схеме — тот же граф, разложенный по файлам: модули одного цвета лежат вместе, а `format.js` стоит между маршрутами в единственном экземпляре.
 
   <ChunkDiagram diagram={CHUNK_DIAGRAM} />
 
   <Card title="Тот же граф по шагам" titleSize={16.5} pad={18} gap={11} size={15.5}>
     <NumberedList items={CHUNK_STEPS} size={14.5} />
   </Card>
-
-  <Plain text={PLAIN_CHUNKS} />
 
   <CardGrid min={280} gap={14}>
     {COLORING_FACTS.map((fact) => (
@@ -868,6 +817,8 @@ ${LINK_INIT_B}`} />
     ))}
 
   </CardGrid>
+
+  <Disclosure title="Когда имеет смысл группировать зависимости вручную">
 
   <Card tone="warn" title="Vendor-чанк (всё из `node_modules` в один файл) работает, но уже не лучший выбор" titleSize={18} pad={22} gap={14} size={16} lh={1.6}>
     <Md text={VENDOR_NOTE} />
@@ -883,6 +834,8 @@ ${LINK_INIT_B}`} />
 
     </CardNote>
   </Card>
+
+  </Disclosure>
 
   <CardGrid min={280} gap={14}>
     {CACHE_FACTS.map((fact) => (
@@ -925,7 +878,7 @@ ${LINK_INIT_B}`} />
   id="s6"
   eyebrow="Раздел 6"
   title="Dev не равен prod"
-  lead="Под одним конфигом Vite работают два разных конвейера. В разработке браузер сам грузит модули по одному, а dev-сервер лишь переводит каждый файл на лету. Для рабочей сборки сборщик склеивает всё в несколько чанков. В Vite 8 в обоих местах работает один сборщик, Rolldown, но конвейеры от этого одинаковыми не стали — и целый класс багов в разработке не виден вообще."
+  lead="Во время разработки Vite отдаёт файлы приложения по запросу браузера. Когда вы меняете компонент, сервер может обновить только затронутые модули. Для публикации Vite заранее собирает приложение в чанки. Поэтому полезно открыть результат `vite build`: именно эти файлы, пути к ресурсам и порядок загрузки получат пользователи."
 >
   <CardGrid min={300} gap={16} align="start">
     <Card title="Как dev-сервер обходится без сборки" titleSize={16.5} pad={18} gap={11} size={15.5}>
@@ -945,7 +898,7 @@ ${LINK_INIT_B}`} />
     minWidth={640}
   />
 
-  <Card title="Каждая строка таблицы — источник настоящего бага" titleSize={18} pad={22} gap={14}>
+  <Card title="Что проверить в собранном приложении" titleSize={18} pad={22} gap={14}>
     <Pitfalls items={DEV_PROD_BUGS} />
 
     <CardNote tone="prose">
@@ -953,7 +906,7 @@ ${LINK_INIT_B}`} />
     </CardNote>
   </Card>
 
-  ### Легаси-сборка: второй бандл для старых браузеров
+  <Disclosure title="Как браузер выбирает современную или легаси-сборку">
 
   `build.target` понижает синтаксис, но не добавляет недостающих методов. Если старые браузеры
   нужно поддерживать всерьёз, собирают **второй** бандл и отдают его только им. Выбирает
@@ -971,7 +924,9 @@ ${LINK_INIT_B}`} />
 
   </CardGrid>
 
-  ### Что сборка помнит между запусками
+  </Disclosure>
+
+  <Disclosure title="Что Vite и webpack кешируют между запусками">
 
   <CardGrid min={280} gap={14}>
     {BUILD_CACHE_FACTS.map((fact) => (
@@ -982,10 +937,15 @@ ${LINK_INIT_B}`} />
     ))}
 
   </CardGrid>
+
+  </Disclosure>
+
 </Section>
 
 <Section id="s7" eyebrow="Раздел 7" title="Тонкие места">
   <Pitfalls items={PITFALLS} />
+
+  <Disclosure title="Замеры размеров и результаты запуска примеров">
 
   <Card title="Сводка чисел и ответов движка" titleSize={18} pad={22} gap={14}>
     <Table
@@ -1005,6 +965,9 @@ ${LINK_INIT_B}`} />
     </CardNote>
 
   </Card>
+
+  </Disclosure>
+
 </Section>
 
 <Section
@@ -1013,7 +976,7 @@ ${LINK_INIT_B}`} />
   title="Источники"
 >
 
-  <Card title="Источники" titleSize={18} pad={22} gap={14}>
+  <Card titleSize={18} pad={22} gap={14}>
 
     Как эти файлы едут по сети и чем определяется их приоритет — в теме
     [про сеть и кеширование](/platform/network/).

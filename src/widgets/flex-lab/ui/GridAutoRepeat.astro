@@ -1,0 +1,92 @@
+---
+import { inlineMd } from '@/shared/lib/format';
+import { loadFr } from '../model/run';
+import SizingFigure from './SizingFigure.astro';
+
+interface Props {
+  code: string;
+  fixtures: {
+    id: 'auto-fill' | 'auto-fit';
+    css: string;
+    container: number;
+    gap: number;
+    min: number;
+    items: number;
+    measured: number[];
+  }[];
+}
+
+const { code, fixtures } = Astro.props;
+const { autoRepeat } = loadFr(code);
+const [example] = fixtures;
+const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const grids = fixtures.map((fixture) => {
+  const { id, container, gap, min, items } = fixture;
+  return { ...fixture, tracks: autoRepeat(container, min, gap, items, id === 'auto-fit') };
+});
+---
+
+<SizingFigure name="grid-auto-repeat" title="Пустые колонки при `auto-fill` и `auto-fit`">
+  <p class="note">Два элемента в сетке шириной {example.container} px. Промежуток между колонками {example.gap} px.</p>
+  <div class="examples">
+    {grids.map(({ id, css, tracks, items, container, gap, measured }) => (
+      <div class="example" data-repeat={id}>
+        <div class="rule" set:html={inlineMd(css)} />
+        <div class="grid" style={`--tracks:${tracks};--gap:${100 * gap / container}%`}>
+          {Array.from({ length: tracks }, (_, index) => (
+            <div class="track" data-occupied={index < items ? 'yes' : 'no'}>
+              {index < items ? index + 1 : 'пусто'}
+            </div>
+          ))}
+        </div>
+        <p class="note">
+          {id === 'auto-fill' ? 'Пустые колонки сохраняют ширину.' : 'Пустые колонки схлопываются.'}
+          {' '}Ширина каждого элемента {number.format(measured[0])} px.
+        </p>
+      </div>
+    ))}
+  </div>
+</SizingFigure>
+
+<style>
+  .examples {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+    gap: 12px;
+  }
+  .example {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: var(--r2);
+    background: var(--surface-2);
+  }
+  .rule { font-size: var(--fs-4); }
+  .note { color: var(--text-muted); font-size: var(--fs-4); line-height: 1.5; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(var(--tracks), minmax(0, 1fr));
+    column-gap: var(--gap);
+  }
+  .track {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 52px;
+    border: 1px solid var(--tone-info-line);
+    border-radius: var(--r1);
+    background: var(--tone-info-bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: var(--fs-3);
+  }
+  .track[data-occupied='no'] {
+    border-color: var(--dim);
+    border-style: dashed;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: var(--fs-2);
+  }
+</style>

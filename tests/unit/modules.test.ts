@@ -15,6 +15,8 @@ import {
   EXTERNAL_CONFIG,
   EXTERNAL_FIRST_LINE,
   EXTERNAL_MAIN,
+  HOIST_FILES,
+  HOIST_OUT,
   IMPORTMAP_FILES,
   IMPORTMAP_LATE_CODE,
   IMPORTMAP_LATE_OUT,
@@ -362,6 +364,18 @@ describe('браузер: import maps, nomodule, WebAssembly (Chromium чере�
     Object.fromEntries(
       Object.entries(source).map(([p, text]) => [p, [p.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript', text]]),
     );
+
+  it('схема трёх модулей совпадает с порядком запросов и выводом Chromium', async () => {
+    const requests: string[] = [];
+    const source: Record<string, string> = Object.fromEntries(HOIST_FILES.map(({ label, code }) => ['/' + label, code]));
+    source['/index.html'] = '<script type="module" src="/main.js"></script>';
+    const { page, logs } = await open(asFiles(source), requests);
+    try {
+      await page.goto('http://lesson.test/');
+      expect(requests.filter((url) => url.endsWith('.js'))).toEqual(HOIST_FILES.map(({ label }) => '/' + label));
+      expect(logs.join('\n')).toBe(HOIST_OUT);
+    } finally { await page.close(); }
+  });
 
   it('DOMContentLoaded не ждёт завершения top-level await', async () => {
     const { page } = await open({ '/index.html': ['text/html', MODULE_DCL_HTML] });

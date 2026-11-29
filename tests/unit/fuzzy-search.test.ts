@@ -158,13 +158,13 @@ function bestLocated(p: string, text: string, distance: number): number {
 
 describe('trie и словарь курса', () => {
   it('словарь курса — числа из текста', () => {
-    expect(entries.length).toBe(843);
+    expect(entries.length).toBe(842);
     expect(t.SEARCH_TOPICS.length).toBe(114);
-    expect(words.length).toBe(1139);
+    expect(words.length).toBe(1138);
     expect(index.trie.nodes).toBe(4494);
-    expect(words.reduce((s, w) => s + [...w].length, 0)).toBe(7543);
+    expect(words.reduce((s, w) => s + [...w].length, 0)).toBe(7534);
     expect(radix.countNodes(radix.compress(index.trie.root))).toBe(1552);
-    expect(t.MEMORY_ROWS[0]).toMatchObject({ words: '1 139', chars: '7 543', trie: '4 494', radix: '1 552' });
+    expect(t.MEMORY_ROWS[0]).toMatchObject({ words: '1 138', chars: '7 534', trie: '4 494', radix: '1 552' });
   });
 
   it('withPrefix совпадает с filter(startsWith) на всех префиксах словаря', () => {
@@ -258,7 +258,7 @@ describe('Левенштейн и Дамерау', () => {
       band += within(q, w, 2).cells;
     }
     expect({ full, band }).toEqual(t.WITHIN);
-    expect(t.WITHIN_NOTE).toContain('90 516');
+    expect(t.WITHIN_NOTE).toContain('90 408');
     expect(t.WITHIN_NOTE).toContain('2329');
   });
 

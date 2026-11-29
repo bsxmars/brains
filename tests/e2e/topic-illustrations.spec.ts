@@ -23,6 +23,48 @@ for (const direction of DIRECTIONS) {
  * а SVG-подпись — выходить за полотно. Узкий экран прокручивает схему, сохраняя её кегль.
  */
 for (const width of [1280, 375]) {
+  test(`схемы размеров и треков: /render/layout-internals/ при ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/render/layout-internals/');
+    await page.evaluate(() => document.fonts.ready);
+
+    const samples = page.locator('[data-intrinsic-size]');
+    await expect(samples.locator('output').nth(1)).toHaveText('200 px');
+    const lines = await samples.locator('p').evaluateAll((elements) => elements.map((element) => {
+      const { height, lineHeight } = getComputedStyle(element);
+      return Math.round(parseFloat(height) / parseFloat(lineHeight));
+    }));
+    expect(lines).toEqual([4, 2, 1]);
+
+    const bars = page.locator('[data-render-illustration="flex-growth"] .bar, [data-render-illustration="flex-grid-fractions"] .bar');
+    const steps = [
+      [100, 100, 100, 300],
+      [120, 200, 200, 80],
+      [120, 240, 240],
+      [200, 200, 200],
+      [150, 150, 300],
+    ];
+    await expect(bars).toHaveCount(steps.length);
+    for (const [index, sizes] of steps.entries()) {
+      const rendered = await bars.nth(index).evaluate((bar) => {
+        const width = bar.getBoundingClientRect().width;
+        return Array.from(bar.children, (segment) => segment.getBoundingClientRect().width / width * 600);
+      });
+      expect(rendered).toHaveLength(sizes.length);
+      for (const [column, size] of sizes.entries()) expect(rendered[column]).toBeCloseTo(size, 0);
+    }
+
+    for (const [variant, columns, trackWidth] of [['auto-fill', 4, 167.5], ['auto-fit', 2, 345]] as const) {
+      const grid = page.locator(`[data-repeat="${variant}"] .grid`);
+      await expect(grid.locator('.track')).toHaveCount(columns);
+      await expect(grid.locator('[data-occupied="no"]')).toHaveCount(columns - 2);
+      const measured = await grid.evaluate((element) => (
+        element.children[0].getBoundingClientRect().width / element.getBoundingClientRect().width * 700
+      ));
+      expect(measured).toBeCloseTo(trackWidth, 0);
+    }
+  });
+
   for (const path of TOPICS) {
     test(`инфографика: ${path} при ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

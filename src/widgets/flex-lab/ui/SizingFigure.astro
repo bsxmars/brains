@@ -1,0 +1,33 @@
+---
+import { inlineMd } from '@/shared/lib/format';
+
+interface Props {
+  name: string;
+  title: string;
+}
+
+const { name, title } = Astro.props;
+---
+
+<figure data-render-illustration={name}>
+  <figcaption set:html={inlineMd(title)} />
+  <slot />
+</figure>
+
+<style>
+  figure {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    padding: 20px;
+    border-radius: var(--r3);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+  figcaption {
+    color: var(--ink);
+    font-size: var(--fs-7);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+</style>

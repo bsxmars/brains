@@ -4,13 +4,12 @@
  * с разрядами и кто теперь побеждает.
  *
  * Как и в главном демо, ничего не изображается: из включённых кусков складывается настоящий
- * селектор, правило уезжает в документ **перед** правилом-соперником, и цвет ссылки читается
+ * селектор, правило уезжает в документ **перед** фиксированным правилом, и цвет ссылки читается
  * у браузера. Сумма разрядов считается по данным (у каждого куска вклад записан явно), а
  * проверка приходит не из арифметики — из того, кто победил на самом деле. Разойдётся —
  * будет видно в строке «сходится».
  *
- * ⚠️ Соперник стоит **позже**, поэтому ничья по специфичности достаётся ему. Это не деталь
- * реализации, а шестой критерий каскада, и на нём же держится вся ловушка `:where()`.
+ * Фиксированное правило стоит позже и при равной специфичности определяет цвет ссылки.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CodeListing from '@/shared/ui/CodeListing.vue';
@@ -49,28 +48,21 @@ function cmpSpec(a: Spec, b: Spec): number {
   return 0;
 }
 
-/** Ничья достаётся сопернику: он написан позже. */
-const predicted = computed<'mine' | 'rival'>(() =>
-  cmpSpec(spec.value, props.rival.spec) > 0 ? 'mine' : 'rival',
-);
+const comparison = computed(() => cmpSpec(spec.value, props.rival.spec));
+const predicted = computed<'mine' | 'rival'>(() => (comparison.value > 0 ? 'mine' : 'rival'));
 
-const reason = computed(() => {
-  const d = cmpSpec(spec.value, props.rival.spec);
-  if (d > 0) return 'критерий 5 · специфичность выше';
-  if (d < 0) return 'критерий 5 · специфичность ниже';
-  return 'критерий 6 · ничья по специфичности, решил порядок';
-});
-
-const cssText = computed(
-  () =>
-    `:where(#${ROOT}) ${selector.value} { color: var(${props.token}); }\n` +
-    `:where(#${ROOT}) ${props.rival.selector} { color: var(${props.rival.token}); }`,
+const reason = computed(() =>
+  comparison.value === 0
+    ? 'Специфичность одинакова. Применяется второе правило.'
+    : 'Применяется правило с большей специфичностью.',
 );
 
 const listing = computed(() => [
-  `${selector.value} { color: собранный; }`,
-  `${props.rival.selector} { color: соперник; }`,
+  `${selector.value} { color: var(${props.token}); }`,
+  `${props.rival.selector} { color: var(${props.rival.token}); }`,
 ]);
+
+const cssText = computed(() => listing.value.map((rule) => `:where(#${ROOT}) ${rule}`).join('\n'));
 
 // ---- Живая проверка ----
 
@@ -128,10 +120,8 @@ onBeforeUnmount(() => {
 });
 
 const FOOTER_NOTE =
-  'Оба правила действительно лежат в документе, и цвет ссылки прочитан у браузера через ' +
-  '`getComputedStyle`. Служебный префикс `:where(#specificity-lab-root)` у обоих селекторов ' +
-  'даёт `(0,0,0)` и на разбор не влияет. Соперник написан **позже**: при равной специфичности ' +
-  'побеждает он — это шестой критерий, порядок в источнике.';
+  'Префикс `:where(#specificity-lab-root)` ограничивает действие обоих правил этим демо ' +
+  'и даёт нулевой вклад в специфичность. Цвет ссылки измеряется через `getComputedStyle`.';
 </script>
 
 <template>
@@ -199,21 +189,24 @@ const FOOTER_NOTE =
 
       <CodeListing
         lang="css"
-        label="правила демо · соперник стоит позже"
+        label="порядок правил в CSS"
         :lines="listing"
         :active="predicted === 'mine' ? 0 : 1"
       />
 
       <div class="verdict">
         <div class="verdict__cell">
-          <span class="t-label">разбор говорит</span>
-          <span class="verdict__value">{{ predicted === 'mine' ? 'собранный селектор' : 'соперник' }}</span>
+          <span class="t-label">по расчёту</span>
+          <span class="verdict__value">
+            <code data-code>{{ predicted === 'mine' ? selector : rival.selector }}</code>
+          </span>
           <span class="verdict__why">{{ reason }}</span>
         </div>
         <div class="verdict__cell">
-          <span class="t-label">браузер покрасил как</span>
+          <span class="t-label">по цвету в браузере</span>
           <span class="verdict__value">
-            {{ measured === null ? '—' : measured === 'mine' ? 'собранный селектор' : 'соперник' }}
+            <code v-if="measured" data-code>{{ measured === 'mine' ? selector : rival.selector }}</code>
+            <template v-else>—</template>
           </span>
           <span class="verdict__why verdict__why--mono">{{ actual || '…' }}</span>
         </div>
@@ -222,7 +215,6 @@ const FOOTER_NOTE =
           <span class="verdict__value" :data-agrees="agrees === null ? 'wait' : agrees ? 'yes' : 'no'">
             {{ agrees === null ? '…' : agrees ? 'да' : 'нет' }}
           </span>
-          <Md class="verdict__why" :text="rival.note" />
         </div>
       </div>
     </div>

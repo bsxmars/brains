@@ -9,7 +9,7 @@ const label = (n: number) => Number(n.toFixed(2)).toLocaleString('ru-RU');
 
 <figure class="fmd" data-render-illustration="flex-minimum">
   <figcaption class="fmd-title">Минимум ссылки меняет ширину соседнего элемента</figcaption>
-  <p class="fmd-note">У обоих элементов база 200 px и одинаковый flex-shrink. Меняется только min-width ссылки; ширина контейнера остаётся прежней.</p>
+  <p class="fmd-note">У обоих элементов базовый размер 200 px и одинаковый <code>flex-shrink</code>.</p>
   <div class="fmd-scroll">
     <svg class="fmd-svg" viewBox="0 0 720 350" role="img" aria-labelledby="fmd-title fmd-desc">
       <title id="fmd-title">Две флекс-строки шириной 300 CSS-пикселей</title>
@@ -32,7 +32,7 @@ const label = (n: number) => Number(n.toFixed(2)).toLocaleString('ru-RU');
       })}
     </svg>
   </div>
-  <p class="fmd-note">min-width: 0 разрешает сжать коробку, но не переносит длинное слово. Для переноса нужен overflow-wrap: anywhere, для обрезки — своё правило overflow. Числа — из фикстур Chromium 153, как в таблице выше.</p>
+  <p class="fmd-note">При <code>min-width: 0</code> длинный текст ссылки может выходить за границы сжатого элемента.</p>
 </figure>
 
 <style>

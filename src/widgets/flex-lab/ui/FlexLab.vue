@@ -3,13 +3,12 @@
  * «Проход за проходом»: флекс-строка, посчитанная дважды — функцией темы и настоящим браузером.
  *
  * Полосы «по функции» и журнал проходов считает строка `FLEX_CODE` из темы, собранная
- * `new Function` (`model/run.ts`). Та же строка напечатана на странице и сверяется
+ * `new Function` (`model/run.ts`). Та же строка сверяется
  * `tests/unit/layout-internals.test.ts` с замерами Chromium.
  *
  * Полосы «в браузере» — настоящий `display: flex` с теми же `flex`, `min-width` и `max-width`.
- * Ширины читаются `getBoundingClientRect` после каждой правки: это сверка в браузере читателя,
- * а не картинка. Ряд рисуется в натуральную ширину и сжимается `scaleX` под ширину демо;
- * раскладка от трансформа не зависит, поэтому делить замер на масштаб честно.
+ * Ширины читаются через `getBoundingClientRect` после каждой правки. Отношение измеренной
+ * ширины ряда к заданной учитывает и `scaleX`, и масштаб страницы.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DemoFrame from '@/shared/ui/DemoFrame.vue';
@@ -71,10 +70,11 @@ const realRow = ref<HTMLElement | null>(null);
 const measured = ref<number[] | null>(null);
 
 function measure() {
-  // Дети ряда — по порядку DOM: массив ref из v-for порядка не гарантирует.
-  const els = Array.from(realRow.value?.children ?? []);
-  if (!els.length || !k.value) return;
-  measured.value = els.map((el) => el.getBoundingClientRect().width / k.value);
+  const row = realRow.value;
+  if (!row || !container.value) return;
+  const scale = row.getBoundingClientRect().width / container.value;
+  if (!scale) return;
+  measured.value = Array.from(row.children, (element) => element.getBoundingClientRect().width / scale);
 }
 
 onMounted(() => {
@@ -181,7 +181,7 @@ const limit = (n: number | null) => (n == null ? '—' : fmt(n));
       <Md class="fl-note" :text="scenario.note" />
 
       <div ref="stage" class="fl-stage">
-        <span class="fl-label">по функции resolveFlex</span>
+        <span class="fl-label">по расчёту</span>
         <div class="fl-track" :style="{ width: `${base * k}px` }">
           <div class="fl-box" :style="{ width: `${container * k}px` }" />
           <div

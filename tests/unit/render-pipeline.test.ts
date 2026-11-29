@@ -5,8 +5,7 @@
  * из колбэка ResizeObserver. Тест держит все места темы на одной стороне.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { FRAME_HOOKS, FRAME_PHASES, FRAME_STEPS, OBSERVER_ROWS, OBSERVER_STEPS, PITFALLS, SELF_CHECK, UPDATE_STEPS } from '@/content/render/render-pipeline/data';
+import { FRAME_PHASES, FRAME_STEPS, OBSERVER_ROWS, OBSERVER_STEPS, PITFALLS, SELF_CHECK, UPDATE_STEPS, WILL_CHANGE_FACTS } from '@/content/render/render-pipeline/data';
 
 describe('колбэк IntersectionObserver — отдельной задачей', () => {
   it('таблица наблюдателей', () => {
@@ -14,16 +13,16 @@ describe('колбэк IntersectionObserver — отдельной задаче�
     expect(io.when).toContain('колбэк — отдельной задачей вне текущего обновления рендеринга');
   });
 
-  it('«Пять точек»: карточка не кладёт колбэк IO внутрь кадра', () => {
-    const hook = FRAME_HOOKS.find((h) => h.k.includes('IntersectionObserver'))!;
-    expect(hook.when).not.toBe('после layout, внутри кадра');
-    expect(hook.when).toContain('колбэк IntersectionObserver — задачей');
+  it('разбор примера не кладёт колбэк IO внутрь кадра', () => {
+    // Повторные карточки сняты; то же утверждение остаётся в основном разборе наблюдателей.
+    const observer = OBSERVER_STEPS.find((item) => item.k === 'IntersectionObserver')!;
+    expect(observer.when).toContain('колбэк — задачей вне текущего обновления рендеринга');
   });
 
-  it('чип «Пять точек» называет расчёт, а не колбэк', () => {
-    const mdx = readFileSync('src/content/render/render-pipeline/index.mdx', 'utf8');
-    expect(mdx).not.toContain("label: 'ResizeObserver → IntersectionObserver'");
-    expect(mdx).toContain("label: 'ResizeObserver → расчёт IntersectionObserver'");
+  it('основная дорожка называет расчёт пересечений, а не вызов колбэка', () => {
+    // Повторная схема из раздела о фреймворках удалена; подпись сторожим в основной дорожке.
+    const phase = FRAME_PHASES.find((item) => item.id === 'observers')!;
+    expect(phase.label).toBe('ResizeObserver → расчёт IntersectionObserver');
   });
 
   it('шаг кадра и самопроверка говорят то же', () => {
@@ -54,6 +53,13 @@ describe('пассивные слушатели по умолчанию', () => 
     const d = PITFALLS.find((p) => p.n === '08')!.d;
     expect(d).toContain('Chrome 56 для touchmove');
     expect(d).toContain('Chrome 73 для wheel');
+  });
+
+  it('задержку связывает с passive: false, а touch-action — с сенсорными жестами', () => {
+    // Пропущенная опция не равна false: на корневых целях Chromium включает passive сам.
+    const pitfall = PITFALLS.find((p) => p.n === '08')!;
+    expect(pitfall.t).toContain('passive: false');
+    expect(pitfall.d).toContain('Для сенсорных жестов');
   });
 });
 
@@ -86,4 +92,14 @@ it('IntersectionObserver не обещает доставку за один ка
   const step = OBSERVER_STEPS.find((item) => item.k === 'IntersectionObserver')!;
   expect(step.cost).toContain('Верхней границы задержки в один кадр нет');
   expect(step.cost).not.toContain('с задержкой до кадра');
+});
+
+it('will-change допускает предварительную подготовку без гарантии создания слоя', () => {
+  // CSS Will Change §2 оставляет выбор оптимизаций браузеру; раньше карточка отрицала
+  // ускорение и называла создание слоя единственным обязательным эффектом свойства.
+  const text = WILL_CHANGE_FACTS[0].d;
+  expect(text).toContain('подсказка');
+  expect(text).toContain('может заранее создать слой');
+  expect(text).not.toContain('Ускорения он не даёт');
+  expect(text).not.toContain('Его единственный эффект');
 });

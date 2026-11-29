@@ -210,7 +210,7 @@ export const ENGINE_ROWS: { engine: string; write: string; read: string }[] = [
 
 /** Исполняется тестом: `/api/invite` отвечает через 6,5 с — дольше, чем живёт жест. */
 export const LATE_CODE = `copy.addEventListener('click', () => {
-  // write вызван сразу, пока жест жив; текст придёт позже
+  // Вызываем write в обработчике клика, не дожидаясь ответа сервера.
   const text = fetch('/api/invite')
     .then((response) => {
       if (!response.ok) throw new Error('Не удалось получить ссылку');

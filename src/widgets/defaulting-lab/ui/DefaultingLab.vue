@@ -43,7 +43,7 @@ const cssText = computed(() => {
     '@layer dl-base, dl-theme;',
     `@layer dl-base { ${scope} .subject { ${s.id}: ${s.base}; } }`,
     `@layer dl-theme { ${scope} .subject { ${s.id}: ${s.theme}; } }`,
-    `${scope} .parent { ${s.id}: ${s.parent}; }`,
+    `${scope} .sample-parent { ${s.id}: ${s.parent}; }`,
   ];
   for (const kw of props.keywords) {
     if (kw.key === 'none') continue;
@@ -149,19 +149,23 @@ const FOOTER_NOTE =
       <Md class="pane-lead" :text="subject.note" />
 
       <div :id="ROOT" class="stage">
-        <div class="parent">
+        <div class="samples">
           <div v-for="kw in keywords" :key="kw.key" class="cell">
             <span class="cell__kw">{{ kw.label }}</span>
-            <component
-              :is="subject.tag"
-              :ref="(el: unknown) => setCell(el, kw.key)"
-              class="subject"
-              :data-kw="kw.key"
-              v-bind="subject.tag === 'a' ? { href: '#' } : {}"
-              @click.prevent
-            >
-              образец
-            </component>
+            <!-- Внутри этой обёртки образец получает заданное значение родителя.
+                 Во flex-ячейке без неё display: inline вычислялся бы как block. -->
+            <div class="sample-parent">
+              <component
+                :is="subject.tag"
+                :ref="(el: unknown) => setCell(el, kw.key)"
+                class="subject"
+                :data-kw="kw.key"
+                v-bind="subject.tag === 'a' ? { href: '#' } : {}"
+                @click.prevent
+              >
+                образец
+              </component>
+            </div>
             <span class="cell__value">{{ values[kw.key] ?? '…' }}</span>
             <Md class="cell__note" :text="kw.source" />
           </div>
@@ -212,7 +216,7 @@ const FOOTER_NOTE =
   background: var(--surface-2);
 }
 /* Родитель задаёт то, к чему ведёт `inherit`, — поэтому он настоящий, а не обёртка для вида. */
-.parent {
+.samples {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   gap: 12px;

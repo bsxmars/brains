@@ -14,16 +14,18 @@
 
 /* ---- Заголовки ---- */
 
+/* Длинное слово вроде «Профилирование» может быть шире всей строки на 320px. */
+.t-h1,
+.t-h2,
+.t-h3 {
+  overflow-wrap: break-word;
+}
+
 .t-h1 {
   font-size: var(--fs-h1);
   font-weight: 500;
   line-height: 1.02;
   letter-spacing: -0.035em;
-  /* На узком экране заголовок обязан переноситься. Нижняя граница `clamp` — 40px, и одно
-     длинное слово («Профилирование») на такой кегле шире телефона: без переноса оно утаскивало
-     вбок всю страницу. Дефис — по правилам языка, он объявлен в `lang="ru"`. */
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 .t-h2 {
@@ -31,9 +33,6 @@
   font-weight: 500;
   line-height: 1.06;
   letter-spacing: -0.025em;
-  /* То же, что у `.t-h1`: после `--fs-scale` 1.18 «Катастрофический» в H2 перестал помещаться в 320px. */
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 .t-h3 {
@@ -41,8 +40,6 @@
   font-weight: 500;
   line-height: 1.2;
   letter-spacing: -0.015em;
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 /* ---- Проза ---- */

@@ -32,7 +32,7 @@ import type { FlexItem, FlexScenario, FrTrack, Placed } from '@/widgets/flex-lab
  * а не 193.333…. Поэтому тест сверяет функции темы с замерами с допуском **1/64 px**.
  *
  * Литералы ниже — замеры как есть. `tests/unit/layout-internals.test.ts` гоняет `FLEX_CODE`,
- * `FR_CODE` и `PLACE_CODE` (те самые строки, что напечатаны на странице и исполняются демо)
+ * `FR_CODE` и `PLACE_CODE` (те же строки, которые исполняют демо)
  * на входах фикстур и сверяет результат с замерами, без запуска браузера. Сам браузер
  * в тесте не поднимается: стенд перезапускается руками, если сменится версия Chromium.
  */
@@ -46,7 +46,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     k: 'min-content и max-content',
-    d: 'Два размера, которые содержимое называет само. min-content — самая узкая ширина без вылезания: текст переносится везде, где можно. max-content — ширина в одну строку, без переносов.',
+    d: 'Два способа измерить содержимое. Для текста `min-content` учитывает все допустимые переносы, а `max-content` сохраняет строки без автоматических переносов.',
   },
   {
     k: 'главная ось',
@@ -70,9 +70,6 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
 ];
 
-export const PLAIN_LAYOUT =
-  'Как расставить мебель вдоль стены. Сначала у каждого предмета спрашивают два числа: уже какой ширины его не сделать (шкаф не согнёшь) и сколько он займёт, если ему ничего не мешает. Потом делят стену. flex делит одну стену по очереди, по правилам «кто сколько просит». grid сначала чертит на полу клетки, а мебель ставит уже в них.';
-
 export const PREREQ_NOTE =
   'Тема опирается на три вещи из соседних тем и на одну, которой на сайте нет, — она объяснена прямо на карточке.';
 
@@ -88,7 +85,7 @@ export const PREREQ: Prereq[] = [
     t: 'Число для `width` появляется только после раскладки',
     d: '`flex: 1` или `width: 50%` — это обещание, а не размер. В пиксели оно превращается на шаге layout, и `getComputedStyle(el).width` возвращает уже посчитанное число.',
     href: '/render/css-cascade/#s4',
-    hrefLabel: '«Каскад и вычисление стилей», раздел «Стадии значения и цена чтения из JS»',
+    hrefLabel: '«Каскад и вычисление стилей», раздел «Стадии значения и `getComputedStyle`»',
     tone: 'info',
   },
   {
@@ -127,44 +124,29 @@ export const px = (n: number) => String(Math.round(n * 100) / 100);
 // ─── Раздел 1. Два размера содержимого ─────────────────────────────────────────────────────
 
 export const INTRINSIC_TEXT = 'Раскладка считает размеры дважды';
+export const INTRINSIC_FIT_WIDTH = 200;
 
-export const INTRINSIC_CODE = `<div style="width: 1000px">
-  <p style="width: min-content">Раскладка считает размеры дважды</p>
-  <p style="width: max-content">Раскладка считает размеры дважды</p>
-  <p style="width: fit-content">Раскладка считает размеры дважды</p>
+export const INTRINSIC_CODE = `<p style="width: min-content">${INTRINSIC_TEXT}</p>
+<div style="width: ${INTRINSIC_FIT_WIDTH}px">
+  <p style="width: fit-content">${INTRINSIC_TEXT}</p>
 </div>
-<div style="width: 200px">
-  <p style="width: fit-content">Раскладка считает размеры дважды</p>
-</div>`;
-
-export const PLAIN_INTRINSIC =
-  'Представьте строку книг, которую нужно поставить на полку. Если полка узкая, книги можно поставить стопками — но не уже, чем самая толстая книга: её не разрежешь. Это min-content. Если полка бесконечная, все книги встанут в один ряд — это max-content. Любая настоящая полка где-то между, и браузер решает, где именно.';
+<p style="width: max-content">${INTRINSIC_TEXT}</p>`;
 
 /** Замер: ширина и высота абзаца. Высота показывает число строк (одна строка — 20 px). */
 export const INTRINSIC_ROWS = [
-  { k: '`width: min-content`', w: 68.40625, h: 80, d: 'Четыре строки. Ширина — слово «Раскладка», самое длинное: уже нельзя, иначе оно вылезет.' },
-  { k: '`width: max-content`', w: 257.921875, h: 20, d: 'Одна строка, ни одного переноса.' },
-  { k: '`width: fit-content`, контейнер 1000 px', w: 257.921875, h: 20, d: 'Места хватает — берётся max-content.' },
-  { k: '`width: fit-content`, контейнер 200 px', w: 200, h: 40, d: 'max-content не влезает — берётся всё доступное место, но не меньше min-content. Две строки.' },
+  { w: 68.40625, h: 80 }, // min-content
+  { w: 257.921875, h: 20 }, // max-content
+  { w: 257.921875, h: 20 }, // fit-content в контейнере 1000 px
+  { w: 200, h: 40 }, // fit-content в контейнере 200 px
 ];
 
 /** Отдельно снятая ширина слова «Раскладка» в одну строку: она же min-content абзаца. */
 export const WORD_WIDTH = 68.40625;
 
 export const INTRINSIC_NOTE =
-  '`fit-content` — это формула из двух чисел: `min(max-content, max(min-content, доступно))`. Те же два числа flex и grid берут, когда размер не задан явно. Базовый размер флекс-элемента с `flex-basis: auto` и без `width` — его max-content. Нижняя граница элемента с `min-width: auto` — его min-content. Колонка `1fr` в гриде тоже не бывает уже min-content своего содержимого. Поэтому длинная ссылка, `<pre>` или широкая таблица так часто ломают раскладку: у них огромный min-content.';
+  '`fit-content` берёт доступную ширину в пределах от `min-content` до `max-content`: `min(max-content, max(min-content, доступно))`. У текста без мест переноса эти границы совпадают.';
 
 // ─── Раздел 2. Рост: как flex раздаёт свободное место ──────────────────────────────────────
-
-export const PLAIN_GROW =
-  'Как делят премию в отделе. Сначала каждый получает свою ставку — это базовый размер. Остаток делят по долям: у кого доля 2, тот получит вдвое больше прибавки, чем у кого доля 1. Но у премии есть потолок — `max-width`. Кому насчитали больше потолка, тот получает потолок, а излишек снова делят между остальными. Это и есть повторный проход.';
-
-export const FLEX_STEPS = [
-  { k: '1. Базовый размер', d: 'Каждому элементу браузер берёт `flex-basis`, если он задан числом; иначе `width`; иначе max-content. На этом шаге `min-width` и `max-width` ещё не учитываются.' },
-  { k: '2. Расти или сжиматься', d: 'Браузер подгоняет базовые размеры под `min-width` и `max-width` и складывает их. Сумма меньше контейнера — работает `flex-grow`, больше — `flex-shrink`. Элемент, у которого нужный коэффициент равен 0, сразу заморожен: его размер больше не меняется.' },
-  { k: '3. Раздать', d: 'Свободное место — ширина контейнера минус размеры замороженных элементов и базовые размеры остальных. При росте каждый получает долю по `flex-grow`, при сжатии — по `flex-shrink` × базовый размер.' },
-  { k: '4. Проверить границы и повторить', d: 'Новые размеры снова проверяют по `min-width` и `max-width`. Кто упёрся в границу, того замораживают на ней. Место, которое он не взял или не отдал, делят заново между остальными. Проходов столько, сколько нужно, чтобы заморожены были все.' },
-];
 
 export const FLEX_CODE = `// Одна строка флекс-контейнера: кто сколько получит по главной оси.
 // CSS Flexbox, §9.7 «Resolving Flexible Lengths»; без margin и gap.
@@ -219,9 +201,6 @@ function resolveFlex(container, items) {
   const used = size.reduce((s, v) => s + v, 0);
   return { mode, sizes: size, rounds, overflow: Math.max(0, used - container) };
 }`;
-
-export const FLEX_CODE_NOTE =
-  'Это алгоритм спецификации почти дословно, только без `margin`, `gap` и переноса строк. Минимум `min` функция получает уже посчитанным; откуда он берётся у элемента с текстом, разобрано в разделе [«Сжатие и `min-width: auto`»](#s3). В таблицах ниже каждая строка — один пример: как его считает эта функция и какие ширины вернул Chromium через `getBoundingClientRect`.';
 
 export interface FlexFixture {
   id: string;
@@ -337,7 +316,9 @@ export const flexFixture = (id: string) => {
 
 const fixtureRow = (f: FlexFixture) => [f.css, f.how, f.measured.map(px).join(' · ')];
 
-export const GROW_ROWS = ['grow', 'grow-max', 'grow-fraction'].map((id) => fixtureRow(flexFixture(id)));
+export const GROW_MAX = flexFixture('grow-max');
+export const GROW_FRACTION = flexFixture('grow-fraction');
+export const GROW_ROWS = [fixtureRow(flexFixture('grow'))];
 
 /** `getComputedStyle` у флекс-элемента с разными `flex`, и у обычного блока для сравнения. */
 export const SHORTHAND_ROWS = [
@@ -354,7 +335,7 @@ export const SHORTHAND_ROWS = [
 export const MIN_WIDTH_COMPUTED = { flexItem: 'auto', block: '0px' };
 
 export const SHORTHAND_NOTE =
-  'Главная разница — в базовом размере. `flex: 1` ставит базовый размер `0%`, и всё место делится по долям: колонки равны, сколько бы текста в них ни было. `flex: auto` начинает с ширины содержимого и делит только остаток — длинный текст получает больше.';
+  'В Chromium `flex: 1` задаёт `flex-basis: 0%`. В контейнере с заданной шириной элементы растут от нулевой базы, а итог зависит и от минимальных размеров. У `flex: auto` основой служит `width`, а при `width: auto` расчёт учитывает содержимое.';
 
 export const BASIS_ROWS = ['flex-1', 'flex-auto'].map((id) => fixtureRow(flexFixture(id)));
 
@@ -375,16 +356,16 @@ export const MIN_AUTO_COMPUTED_NOTE =
 
 /** Ссылка в контейнере 300 px рядом с «ok», оба `flex: 0 1 200px`: ширина ссылки и строк. */
 export const FIX_ROWS = [
-  { k: 'ничего', w: 249.640625, lines: 1, d: 'Стоит на min-content, «ok» сжался до 50.36.', tone: 'err' as const },
-  { k: '`min-width: 0`', w: 150, lines: 1, d: 'Сжалась, текст вылезает из элемента поверх соседа.', tone: 'warn' as const },
-  { k: '`overflow: hidden`', w: 150, lines: 1, d: 'Сжалась, лишнее обрезано.', tone: 'ok' as const },
-  { k: '`overflow-wrap: anywhere`', w: 150, lines: 2, d: 'Сжалась и перенеслась на две строки: перенос внутри слова уменьшает сам min-content.', tone: 'ok' as const },
-  { k: '`word-break: break-all`', w: 150, lines: 2, d: 'То же, но рвёт и обычные слова в любом месте.', tone: 'ok' as const },
-  { k: '`overflow-wrap: break-word`', w: 249.640625, lines: 1, d: '**Не помогла.** Этот перенос включается, только когда слово уже вылезло, и min-content не трогает.', tone: 'err' as const },
+  { k: 'Исходные стили', w: 249.640625, lines: 1, d: 'Ширина ссылки равна `min-content`. Элемент «ok» сжимается до 50,36 px.', tone: 'err' as const },
+  { k: '`min-width: 0`', w: 150, lines: 1, d: 'Элемент сжимается, а текст выходит за его границы.', tone: 'warn' as const },
+  { k: '`overflow: hidden`', w: 150, lines: 1, d: 'Элемент сжимается, а выступающая часть текста обрезается.', tone: 'ok' as const },
+  { k: '`overflow-wrap: anywhere`', w: 150, lines: 2, d: 'Переносы внутри текста уменьшают `min-content`. Ссылка помещается на двух строках.', tone: 'ok' as const },
+  { k: '`word-break: break-all`', w: 150, lines: 2, d: 'Ссылка занимает две строки. Правило допускает разрыв и обычных слов внутри строки.', tone: 'ok' as const },
+  { k: '`overflow-wrap: break-word`', w: 249.640625, lines: 1, d: 'Дополнительные переносы действуют при раскладке текста. Расчёт `min-content` их не учитывает, поэтому ширина ссылки сохраняется.', tone: 'err' as const },
 ];
 
 export const FIX_NOTE =
-  'Выбор зависит от того, что нужно увидеть. Длинное имя файла в карточке — `min-width: 0` и `text-overflow: ellipsis` с `overflow: hidden`. Ссылка в тексте сообщения — `overflow-wrap: anywhere`. Вложенный флекс, где сжаться должен внутренний контейнер, — `min-width: 0` на **каждом** уровне: автоматический минимум внешнего элемента — это min-content внутреннего, вместе со всем его содержимым.';
+  'Для одной строки с многоточием можно задать `min-width: 0` флекс-элементу, а тексту — `white-space: nowrap`, `overflow: hidden` и `text-overflow: ellipsis`. Для переноса длинной ссылки подойдёт `overflow-wrap: anywhere`. Во вложенных рядах проверьте, какой из флекс-элементов ограничивает сжатие своим минимумом.';
 
 export const DEMO_SCENARIOS: FlexScenario[] = [
   {
@@ -418,7 +399,7 @@ export const DEMO_SCENARIOS: FlexScenario[] = [
 ];
 
 export const DEMO_CAPTION =
-  'Полосы «по функции» посчитала `resolveFlex` — тот же код, что напечатан в разделе [«Рост»](#s2). Полосы «в браузере» — настоящий флекс-контейнер с теми же `flex`, `min-width` и `max-width`; его ширины ваша вкладка вернула через `getBoundingClientRect`. Если расчёт и браузер разойдутся больше чем на 1/64 px, таблица это покажет.';
+  'Оба ряда используют одинаковые `flex`, `min-width` и `max-width`. Во втором ряду ширины измерены через `getBoundingClientRect`.';
 
 // ─── Раздел 4. Grid: треки и fr ────────────────────────────────────────────────────────────
 
@@ -537,13 +518,12 @@ export const FR_FIXTURES: FrFixture[] = [
   },
 ];
 
-export const FR_ROWS = FR_FIXTURES.map((f) => [f.css, f.how, f.measured.map(px).join(' · ')]);
+export const FR_FRACTION = FR_FIXTURES.find(({ id }) => id === 'fr-sum-lt1')!;
+export const FR_ROWS = FR_FIXTURES.filter((fixture) => fixture !== FR_FRACTION)
+  .map((f) => [f.css, f.how, f.measured.map(px).join(' · ')]);
 
 export const FR_NOTE =
   '`1fr` — сокращение от `minmax(auto, 1fr)`. В простом примере с текстом в одной ячейке автоматический минимум удерживает min-content. Это не универсальное равенство: на минимум также влияют размеры и охват треков элементом. Поэтому «равные» колонки `1fr 1fr` равны, только пока содержимое помещается в долю. Если нужны равные при любом содержимом — `repeat(2, minmax(0, 1fr))`.';
-
-export const FR_VS_FLEX_NOTE =
-  'Сумма долей меньше единицы ведёт себя в обеих раскладках одинаково по смыслу: место остаётся пустым. Но числа разные. Флекс с `flex: 0.25 1 100px` дал 200 и 200 — базовые 100 плюс четверть свободных 400. Грид с `0.25fr 0.25fr` — 150 и 150: у трека нет базового размера, четверть берётся от всех 600.';
 
 export interface RepeatFixture {
   id: 'auto-fill' | 'auto-fit';
@@ -555,7 +535,6 @@ export interface RepeatFixture {
   /** Ширины и левые края двух элементов в Chromium. */
   measured: number[];
   x: number[];
-  d: string;
 }
 
 export const REPEAT_FIXTURES: RepeatFixture[] = [
@@ -568,7 +547,6 @@ export const REPEAT_FIXTURES: RepeatFixture[] = [
     items: 2,
     measured: [167.5, 167.5],
     x: [0, 177.5],
-    d: 'Влезает четыре колонки по 150 с промежутками: (700 + 10) / (150 + 10) = 4.4. Четыре колонки по 167.5; две заняты, две стоят пустыми.',
   },
   {
     id: 'auto-fit',
@@ -579,7 +557,6 @@ export const REPEAT_FIXTURES: RepeatFixture[] = [
     items: 2,
     measured: [345, 345],
     x: [0, 355],
-    d: 'Те же четыре колонки, но пустые схлопываются в ноль вместе с промежутками. Две оставшиеся делят всё место: (700 − 10) / 2 = 345.',
   },
 ];
 
@@ -734,7 +711,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Кадр браузера, раздел «Чтение и запись»](/render/render-pipeline/#s3) — когда раскладку считают вне очереди и как `contain` сужает её пересчёт. [Каскад и вычисление стилей, раздел «Стадии значения и цена чтения из JS»](/render/css-cascade/#s4) — почему `width` известна только после раскладки. [Критический путь и Web Vitals, раздел «CLS»](/render/rendering-crp/#s3) — что видит пользователь, когда размер меняется после первой отрисовки. [Длинные списки, раздел «Разная высота»](/render/virtual-lists/#s3) — что делать, когда высоту строки знают только после раскладки. [Адаптивность изнутри](/render/responsive/) — вьюпорт, `svh`/`dvh`, `em` в медиазапросах, что ломает `container-type` и `clamp` при масштабе.';
+  'Смежное на сайте: [Кадр браузера, раздел «Чтение и запись»](/render/render-pipeline/#s3) — когда раскладку считают вне очереди и как `contain` сужает её пересчёт. [Каскад и вычисление стилей, раздел «Стадии значения и `getComputedStyle`»](/render/css-cascade/#s4) — когда чтение `width` запускает раскладку. [Критический путь и Web Vitals, раздел «CLS»](/render/rendering-crp/#s3) — что видит пользователь, когда размер меняется после первой отрисовки. [Длинные списки, раздел «Разная высота»](/render/virtual-lists/#s3) — что делать, когда высоту строки знают только после раскладки. [Адаптивность изнутри](/render/responsive/) — вьюпорт, `svh`/`dvh`, `em` в медиазапросах, что ломает `container-type` и `clamp` при масштабе.';
 
 
 /** Ширины схемы взяты из тех же стендовых фикстур, что таблица и проверка resolveFlex. */

@@ -34,6 +34,12 @@ describe('WINDOW_CODE: fixedRange по таблице', () => {
     it(label, () => expect(w.fixedRange(...args)).toEqual(expected));
   }
 
+  it('пример с прокруткой на 200 px даёт тот же диапазон, что и демо', () => {
+    const range = new Function(t.FIXED_WINDOW_EXAMPLE + '\nreturn { first, endVisible, start, end };')();
+    expect(range).toEqual({ first: 10, endVisible: 15, start: 8, end: 17 });
+    expect(w.fixedRange(200, 100, 20, 100, 2)).toMatchObject({ start: range.start, end: range.end });
+  });
+
   it('распорки и окно вместе дают полную высоту списка', () => {
     for (const st of [0, 17, 999, 5000, 319600]) {
       const r = w.fixedRange(st, 400, 32, 10000, 4);
@@ -92,6 +98,12 @@ describe('WINDOW_CODE: префиксные суммы и бинарный по�
 });
 
 describe('WINDOW_CODE: variableRange', () => {
+  it('после прокрутки на 45 px верх окна попадает во вторую из трёх строк', () => {
+    const offsets = w.prefixSums([20, 40, 30]);
+    expect([...offsets]).toEqual([0, 20, 60, 90]);
+    expect(w.variableRange(45, 10, offsets, 0).start).toBe(1);
+  });
+
   const offsets = w.prefixSums([10, 20, 30, 40, 50]);
   const cases: [string, number, number, number, ReturnType<typeof w.variableRange>][] = [
     ['начало', 0, 25, 0, { start: 0, end: 2, padTop: 0, padBottom: 120 }],
@@ -246,6 +258,13 @@ describe('отношения на странице пересчитываютс�
 
   it('прирост памяти процесса', () => {
     expect(row('прирост памяти процесса').slice(2)).toEqual(['×0.8', '×0.14']);
+    // Таблица сравнения CSS и виртуализации показывает прирост в МБ для обоих размеров списка.
+    const memory = t.CV_ROWS.find(([label]) => label === 'прирост памяти процесса в замере');
+    expect([...k10.virtual.rss, ...k100.virtual.rss]).toEqual([8, 8, 8, 8]);
+    expect(memory?.[1]).toContain(`${k10.virtual.rss[0]} МБ`);
+    expect(memory?.[2]).toContain(`${k10.cv.rss.join('–')} МБ при 10 000`);
+    expect(k100.cv.rss[1]).toBe(k100.cv.rss[0]);
+    expect(memory?.[2]).toContain(`${k100.cv.rss[0]} МБ при 100 000`);
     within(span(k10.cv.rss, k10.all.rss), 0.75, 0.85, 'cv / all');
     within(span(k10.virtual.rss, k10.all.rss), 0.135, 0.145, 'virtual / all');
   });
@@ -266,6 +285,8 @@ describe('отношения на странице пересчитываютс�
     within(span(k100.cv.scroll, k10.cv.scroll), 9.5, 11, 'cv 100k / 10k');
     within(span(k100.cv.scroll, k100.virtual.scroll), 39.5, 51, 'cv / virtual при 100k');
     expect(t.COST_SCROLL_NOTE).toContain('в 40–50 раз');
+    // Множитель относится к суммарной раскладке за весь прогон.
+    expect(t.COST_SCROLL_NOTE).toContain('за 40 шагов прокрутки');
   });
 
   it('первый кадр content-visibility: без запасного размера дороже, чем без свойства', () => {

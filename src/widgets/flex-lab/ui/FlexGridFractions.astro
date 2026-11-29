@@ -1,0 +1,99 @@
+---
+import type { FlexItem, FrTrack } from '../model/types';
+import SizingFigure from './SizingFigure.astro';
+
+interface Props {
+  flex: { container: number; items: FlexItem[]; measured: number[] };
+  grid: { container: number; tracks: FrTrack[]; measured: number[] };
+}
+
+const { flex, grid } = Astro.props;
+const [item] = flex.items;
+const bases = flex.items.map(({ basis }) => basis);
+const freeBeforeGrowth = flex.container - bases.reduce((total, width) => total + width, 0);
+
+const rows = [
+  {
+    title: 'Flexbox',
+    rule: `flex: ${item.grow} ${item.shrink} ${item.basis}px`,
+    container: flex.container,
+    widths: flex.measured,
+    bases,
+    note: `Каждый элемент получает ${item.basis} px базы и четверть оставшихся ${freeBeforeGrowth} px.`,
+  },
+  {
+    title: 'Grid',
+    rule: `grid-template-columns: ${grid.tracks.map(({ fr }) => `${fr}fr`).join(' ')}`,
+    container: grid.container,
+    widths: grid.measured,
+    bases: [],
+    note: `Каждая колонка получает четверть ширины контейнера, то есть ${grid.container} px × 0,25.`,
+  },
+].map(({ title, rule, container, widths, bases, note }) => {
+  const empty = container - widths.reduce((sum, width) => sum + width, 0);
+  const columns = [...widths, empty].map((width) => `minmax(0, ${width}fr)`).join(' ');
+  return { title, rule, widths, bases, note, empty, columns };
+});
+---
+
+<SizingFigure name="flex-grid-fractions" title="Одинаковые доли во Flexbox и Grid">
+  <p class="note">Оба контейнера шириной {flex.container} px. Сумма двух долей по 0,25 равна 0,5.</p>
+  <div class="legend">
+    <span><span class="swatch base" aria-hidden="true"></span>Базовый размер</span>
+    <span><span class="swatch share" aria-hidden="true"></span>Доля свободного места</span>
+  </div>
+  {rows.map(({ title, rule, widths, bases, note, empty, columns }) => (
+    <div class="row" data-fractions={title.toLowerCase()}>
+      <div class="row-heading"><strong>{title}</strong><code>{rule}</code></div>
+      <div class="bar" style={`grid-template-columns:${columns}`}>
+        {widths.map((width, index) => (
+          <span class="segment" style={`--basis:${(bases[index] ?? 0) / width * 100}%`}>
+            {width} px
+          </span>
+        ))}
+        <span class="segment empty">{empty} px свободно</span>
+      </div>
+      <p class="note">{note}</p>
+    </div>
+  ))}
+</SizingFigure>
+
+<style>
+  .row { display: grid; gap: 7px; }
+  .row-heading, .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+  .row-heading { color: var(--ink); font-size: var(--fs-5); }
+  .legend, .note { color: var(--text-muted); font-size: var(--fs-4); line-height: 1.5; }
+  .swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-inline-end: 5px;
+    border: 1px solid var(--tone-info-line);
+    border-radius: var(--r1);
+  }
+  .base { border-color: var(--tone-ok-line); background: var(--tone-ok-bg); }
+  .share { background: var(--tone-info-bg); }
+  .bar { display: grid; }
+  .segment {
+    display: grid;
+    place-content: center;
+    min-width: 0;
+    min-height: 54px;
+    padding: 4px;
+    border: 1px solid var(--tone-info-line);
+    border-radius: var(--r1);
+    background: linear-gradient(to right, var(--tone-ok-bg) var(--basis), var(--tone-info-bg) var(--basis));
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: var(--fs-3);
+    line-height: 1.4;
+    text-align: center;
+  }
+  .empty {
+    border-style: dashed;
+    border-color: var(--dim);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: var(--fs-2);
+  }
+</style>

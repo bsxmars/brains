@@ -10,9 +10,8 @@ nav:
   - { id: s2, label: Кадра может не быть }
   - { id: s3, label: Чтение и запись }
   - { id: s4, label: Что дешевле двигать }
-  - { id: s5, label: Где живёт фреймворк }
-  - { id: s6, label: Тонкие места }
-  - { id: s7, label: Источники }
+  - { id: s5, label: Тонкие места }
+  - { id: s6, label: Источники }
 ---
 
 import Card from '@/shared/ui/Card.astro';
@@ -22,7 +21,6 @@ import CheckList from '@/shared/ui/CheckList.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
 import DarkPanel from '@/shared/ui/DarkPanel.astro';
 import DarkText from '@/shared/ui/DarkText.astro';
-import FlowChips from '@/shared/ui/FlowChips.astro';
 import Md from '@/shared/ui/Md.astro';
 import ConceptDiagram from '@/shared/ui/ConceptDiagram.astro';
 import Disclosure from '@/shared/ui/Disclosure.astro';
@@ -39,7 +37,6 @@ import MoveCost from '@/widgets/move-cost/ui/MoveCost.vue';
 import {
   BLOCK_CHECK_CODE,
   FRAME_BUDGET_MS,
-  FRAME_HOOKS,
   FRAME_PHASES,
   FRAME_REAL,
   FRAME_REAL_NOTE,
@@ -47,9 +44,8 @@ import {
   FORCE_LAYOUT_LIST,
   HZ_ROWS,
   LAYER_MEMORY,
-  LAYER_OVERLAP_FACTS,
+  LAYER_GROUPING_NOTE,
   LAYER_REASON_ROWS,
-  LOAF_CODE,
   MOVE_CASES,
   MOVE_STAGES,
   NO_FRAME,
@@ -60,18 +56,15 @@ import {
   PLAIN_OPPORTUNITY,
   PLAIN_PAINT,
   PLAIN_REFLOW,
-  PLAIN_TILES,
+  TILES_NOTE,
   FRAME_DEMO_NOTE,
   THRASH_DEMO_NOTE,
   MOVE_DEMO_NOTE,
   RAF_BATCH_CODE,
   RAF_TIME_CODE,
-  RIC_NOTE,
-  FRAMEWORK_NOTE,
   CONTAIN_LEAD,
   CONTAIN_SCENE_CODE,
   CONTAIN_SCENE_NOTE,
-  CONTAIN_STEPS,
   PLAIN_CONTAIN,
   OBSERVER_SCENE_CODE,
   OBSERVER_SCENE_NOTE,
@@ -413,21 +406,10 @@ import {
 
   <Md text={CONTAIN_SCENE_NOTE} />
 
-  <CardGrid min={290} gap={14} align="start">
-    {CONTAIN_STEPS.map((c) => (
-      <Card title={`\`${c.k}\``} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={c.what} />
-        <Md text={`**Ограничения:** ${c.cost}`} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
   <Plain text={PLAIN_CONTAIN} />
 
   <Table
-    head={['свойство', 'как ограничивает элемент', 'что это даёт браузеру']}
+    head={['значение contain', 'действие', 'влияние на пересчёт и отрисовку']}
     rows={CONTAIN_ROWS}
     kinds={['mono', 'prose', 'muted']}
     cols="minmax(150px,.6fr) minmax(250px,1.4fr) minmax(220px,1.1fr)"
@@ -444,7 +426,7 @@ import {
   eyebrow="Раздел 4 · демо"
   eyebrowTone="demo"
   title="Что дешевле двигать"
-  lead="Четыре способа получить одно и то же движение. Они различаются тем, какие стадии кадра запускаются и кто считает промежуточные значения."
+  lead="Чтобы передвинуть элемент, можно изменить `left` или применить `transform: translateX(...)`. Внешне результат похож, но браузер выполняет разную работу: изменение `left` требует пересчёта раскладки, а `transform` на отдельном слое может обойтись без него."
 >
   <Plain text={PLAIN_LAYER} />
 
@@ -491,9 +473,9 @@ import {
 
   ### Когда браузер создаёт отдельный слой
 
-  Создание слоя нельзя задать напрямую — решение принимает движок
-  с учётом свойств элемента. Правил в спецификации нет: это решение Chromium, и видно его только из самого движка —
-  в панели Layers DevTools. В таблице — что эта панель показала для типичных случаев.
+  В CSS нет команды «создать отдельный слой». Браузер сам решает, какие элементы выделить
+  в слои. В Chromium список слоёв и причины их создания можно посмотреть в DevTools → Layers.
+  Результаты приведены для Chromium 153; в других версиях и движках они могут отличаться.
 
   <Table
     head={['что на странице', 'слой', 'почему']}
@@ -503,142 +485,66 @@ import {
     minWidth={700}
   />
 
-  <CardGrid min={280} gap={14} align="start">
-    {LAYER_OVERLAP_FACTS.map((fact) => (
-      <Card tone={fact.tone ?? 'neutral'} title={fact.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={fact.d} />
-      </Card>
+  <Disclosure title="Как несколько элементов могут оказаться в одном слое">
+    <Md text={LAYER_GROUPING_NOTE} />
+  </Disclosure>
 
-    ))}
+  Границы слоёв можно показать поверх страницы: DevTools → Rendering → Layer borders.
 
-  </CardGrid>
-
-  ### Прокрутку тоже ведёт композитор, если JS ему не мешает
+  ### Почему обработчик события может задержать прокрутку
 
   <Card tone="err" color="tone" pad="16px 18px" radius={4} size={16} lh={1.6}>
 
-    **Прокрутку по умолчанию ведёт композитор** — главный поток в ней не участвует, поэтому
-    страница прокручивается даже при зависшем JS. Вернуть прокрутку на главный поток может один
-    слушатель `wheel` или `touchmove` без `passive: true`: браузер обязан дождаться JS, ведь
-    тот может вызвать `preventDefault()`. Если отменять жест действительно нужно, чаще подходит
-    `touch-action` в CSS: он сообщает решение композитору заранее, и ждать не приходится.
+    Композитор может сдвигать уже подготовленные слои страницы без выполнения JavaScript.
+    Поэтому прокрутка может продолжаться даже при занятом главном потоке. Но обработчик
+    `wheel` или `touchmove` с `{ passive: false }` может отменить прокрутку через
+    `preventDefault()`. Браузеру приходится ждать его выполнения, и это может задержать движение.
+
+    Если обработчик не отменяет прокрутку, укажите `{ passive: true }`: браузер сможет начать
+    её, не дожидаясь JavaScript. Для сенсорных жестов допустимые направления прокрутки и
+    масштабирование можно заранее задать в CSS через `touch-action`.
 
   </Card>
 
-  ### Плитки: почему при быстрой прокрутке видны пустые места
+  <Md text={TILES_NOTE} />
 
-  <Plain text={PLAIN_TILES} />
+  <Disclosure title="Подробнее о плитках: подготовка изображения и масштабирование">
 
-  <CardGrid min={280} gap={14} align="start">
-    {TILES_FACTS.map((fact) => (
-      <Card tone={fact.tone ?? 'neutral'} title={fact.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={fact.d} />
-      </Card>
+    <CardGrid min={280} gap={14} align="start">
+      {TILES_FACTS.map((fact) => (
+        <Card tone={fact.tone ?? 'neutral'} title={fact.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+          <Md text={fact.d} />
+        </Card>
 
-    ))}
+      ))}
 
-  </CardGrid>
+    </CardGrid>
+
+  </Disclosure>
 
   ### Анимация по прокрутке без JS
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Шкала прокрутки вместо обработчика" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="css" code={SCROLL_TL_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-    </Card>
+  <Md text={SCROLL_TL_NOTE} />
 
-    <Card tone="ok" title="Почему ей не нужен главный поток" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
+  <CodeBlock lang="css" code={SCROLL_TL_CODE} size={11.5} lh={1.7} pad="14px 16px" />
 
-      Прогресс такой анимации считает композитор — тот же, который прокручивает страницу. Поэтому
-      она проходит проверку из карточки «Как проверить, что анимация идёт без главного потока»:
-      главный поток заблокирован, а полоса продолжает двигаться.
+  Анимацию `transform` или `opacity` браузер может выполнять на композиторе. Изменение
+  `width` или `top` по-прежнему требует расчёта раскладки на главном потоке.
 
-    </Card>
-  </CardGrid>
-
-  <CardGrid min={280} gap={14} align="start">
-    {SCROLL_TL_FACTS.map((fact) => (
-      <Card tone={fact.tone ?? 'neutral'} title={fact.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={fact.d} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  <Card tone="info" color="tone" pad="16px 18px" radius={4} size={16} lh={1.6}>
-    <Md text={SCROLL_TL_NOTE} />
-  </Card>
+  <Disclosure title="Результаты эксперимента в Chromium 153">
+    <NumberedList items={SCROLL_TL_FACTS.map((fact) => fact.d)} />
+  </Disclosure>
 
 </Section>
 
-<Section
-  id="s5"
-  eyebrow="Раздел 5"
-  title="Где живёт фреймворк"
-  lead="Обновление DOM во фреймворке может задержать подготовку кадра. Важно, когда оно выполняется: в задаче, микрозадаче или колбэке обновления изображения. От этого зависит, успеет ли браузер показать изменения до следующего обновления DOM."
->
-  <Card pad={22} radius={5} gap={16}>
-    <div class="t-eyebrow t-eyebrow--panel">Задачи, колбэки и этапы подготовки кадра</div>
-
-    <FlowChips
-      minWidth={700}
-      chips={[
-        { label: 'задача' },
-        { label: 'микрозадачи', tone: 'info' },
-        { label: 'rAF → микрозадачи', tone: 'warn' },
-        { label: 'style → layout', tone: 'ok' },
-        { label: 'ResizeObserver → расчёт IntersectionObserver', tone: 'warn' },
-        { label: 'pre-paint → paint → commit', tone: 'ok' },
-        { label: 'rIC', tone: 'dashed' },
-      ]}
-    />
-
-
-    Одна и та же работа в разных точках ведёт себя по-разному. Отложенная в микрозадачу,
-    она выполнится до кадра и задержит его. Отложенная
-    в задачу — даст браузеру возможность обновить изображение между задачами. `rAF`
-    предшествует плановому layout; ResizeObserver получает его результат. Браузер не обязан показывать отдельный кадр после каждой
-    задачи или каждого вызова rAF.
-
-  </Card>
-
-  <CardGrid min={270} gap={14}>
-    {FRAME_HOOKS.map((hook) => (
-      <Card tone={hook.tone} label={hook.k} labelTone="tone" labelSize={12.5} pad={18} radius={5} gap={10} size={15.5}>
-        <Md text={hook.what} />
-        <CardNote tone="prose" size={14.5} lh={1.5}>{hook.when}</CardNote>
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  <Card tone="dim" color="tone" pad="16px 18px" radius={4} size={16} lh={1.6} text={FRAMEWORK_NOTE} />
-
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="`requestIdleCallback`: работа в свободное время" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={RIC_NOTE} />
-
-    <Card tone="warn" title="Долгий кадр — не то же самое, что долгая задача" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-      <CodeBlock code={LOAF_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-
-
-      20 мс JS плюс 20 мс style плюс 15 мс layout — каждая часть короче порога в 50 мс,
-      а кадр вышел на 55. API долгих задач (Long Tasks) такого не увидит. **Long Animation Frames**
-      разбивает кадр на части и называет скрипты, которые его затянули. Какие числа оба API дают
-      про одну и ту же задачу и почему они расходятся — в [«Критическом пути», раздел «Чем это мерить»](/render/rendering-crp/#s5).
-
-    </Card>
-  </CardGrid>
-</Section>
-
-<Section id="s6" eyebrow="Раздел 6" title="Тонкие места">
+<Section id="s5" eyebrow="Раздел 5" title="Тонкие места">
   <Pitfalls items={PITFALLS} />
 </Section>
 
 
 <Section
-  id="s7"
-  eyebrow="Раздел 7"
+  id="s6"
+  eyebrow="Раздел 6"
   title="Источники"
   lead="Порядок шагов кадра и список принудительных пересчётов со временем уточняются — сверяйте их с источниками, а не с этой страницей."
 >
