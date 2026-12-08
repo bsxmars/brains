@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { buildSync, transformSync } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import * as data from '@/content/frameworks/react-rerender/data';
 import {
@@ -329,4 +330,60 @@ it('редакционная граница: useMemo кеширует вычис
   expect(result).toEqual({ renders: 3, calculations: 2 });
   expect(mdx).toContain('`useMemo` полезен и без `memo`');
   expect(mdx).not.toContain('не дают ничего, кроме своей собственной стоимости');
+});
+
+it('демо ключей начинает нумерацию строк заново при каждом серверном рендере', () => {
+  const bundle = buildSync({
+    stdin: {
+      contents: `
+        import { createElement } from 'react';
+        import { renderToString } from 'react-dom/server';
+        import ListKeys from './src/widgets/react-rerender/ui/ListKeys';
+        const render = () => renderToString(createElement(ListKeys));
+        console.log(JSON.stringify([render(), render()]));
+      `,
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom/server'],
+    outfile: 'list-keys.cjs',
+    write: false,
+  });
+  const result = execFileSync(process.execPath, ['--input-type=commonjs'], { input: bundle.outputFiles[0].text, encoding: 'utf8' });
+  const [first, second] = JSON.parse(result) as string[];
+  expect(first).toContain('экземпляр #1');
+  expect(second).toBe(first);
+});
+
+it('первый клик в примере с App меняет только число и сохраняет оба узла DOM', () => {
+  const example = transformSync(data.COUNTER_CLICK, { loader: 'jsx', jsx: 'transform' }).code;
+  const script = `
+    const { Window } = require('happy-dom');
+    const window = new Window();
+    Object.assign(globalThis, { window, document: window.document });
+    const React = require('react');
+    const { useState } = React;
+    const { createRoot } = require('react-dom/client');
+    const { flushSync } = require('react-dom');
+    ${example}
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    flushSync(() => root.render(React.createElement(App)));
+    const header = container.querySelector('h1');
+    const button = container.querySelector('button');
+    const before = button.textContent;
+    flushSync(() => button.click());
+    console.log(JSON.stringify({
+      before, after: button.textContent, heading: header.textContent,
+      sameHeader: header === container.querySelector('h1'),
+      sameButton: button === container.querySelector('button')
+    }));
+    root.unmount();
+    window.happyDOM.abort();
+  `;
+  const result = execFileSync(process.execPath, ['--input-type=commonjs'], { input: script, encoding: 'utf8' });
+  expect(JSON.parse(result)).toEqual({ before: '0', after: '1', heading: 'Счётчик', sameHeader: true, sameButton: true });
 });

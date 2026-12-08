@@ -1,8 +1,8 @@
 ---
 title: "Коллекции: Map, Set и словари"
 order: 4
-lead: "Объект, Map и Set по-разному отвечают на вопросы «тот же ли это ключ» и «что обходить следующим». Map сохраняет ключи без превращения в строки, Set хранит уникальные значения. Правила равенства, порядок вставки и поведение итератора помогают выбрать коллекцию и понять её устройство в движке."
-summary: "Ключи объекта и Map, проверка наличия и SameValueZero; уникальность в Set и дедупликация по id; поиск и порядок обхода в V8, изменения во время итерации; слабые коллекции, группировка и преобразование в объект или JSON."
+lead: "Пользователь отметил Аню в списке. После обновления с сервера пришёл новый объект с тем же ID. Останется ли галочка? Это зависит от того, что послужило ключом при записи и чем вы ищете при чтении."
+summary: "Когда брать объект, Map или Set. Как выбрать ключ, чтобы отметка пользователя сохранилась после обновления данных."
 verifiedOn: "Node 26.8.2 (V8 14.6); поддержка методов Set, getOrInsert, Map.groupBy и символов-ключей WeakMap — Chromium 153, Firefox 155, WebKit 26.6 (Playwright), октябрь 2026. Весь код темы исполняет tests/unit/collections.test.ts"
 nav:
   - { id: s1, label: Объект-словарь }
@@ -32,7 +32,7 @@ import CollectionKeys from '@/widgets/collection-keys/ui/CollectionKeys.vue';
 import MapIteration from '@/widgets/map-iteration/ui/MapIteration.vue';
 import {
   PLAIN_COLLECTIONS, GLOSSARY, OBJ_DICT_CODE, OBJ_DICT_NOTE, PLAIN_NULL_PROTO, NULL_PROTO_CODE, NULL_PROTO_COSTS,
-  KEY_NOTES, KEYS_DEMO_NOTE,
+  KEY_NOTES,
   MAP_CODE, MAP_NOTE, MAP_MISSING_CODE, MAP_MISSING_NOTE, SAMEVALUE_CODE, SAMEVALUE_NOTE, MAP_VS_OBJ_HEAD, MAP_VS_OBJ,
   UPSERT_CODE, UPSERT_NOTE, MAP_CONVERT_CODE, MAP_CONVERT_NOTE,
   SET_CODE, SET_NOTE, DEDUP_CODE, DEDUP_NOTE, SET_OPS_CODE, SET_OPS, SET_LIKE_CODE, SET_LIKE_NOTE,
@@ -43,82 +43,72 @@ import {
   PITFALLS, SOURCES, RELATED,
 } from './data';
 
-<Section variant="intro" eyebrow="Ключ и значение" gap={24}>
-  Если записать значение как `visits[1]`, обычный объект найдёт его и по строке `'1'`.
-  Для `Map` число `1` и строка `'1'` — разные ключи. В `Map` два объекта с одинаковыми полями
-  тоже останутся разными ключами, пока это разные объекты. От выбора коллекции зависит,
-  какие записи программа будет считать одинаковыми.
-
+<Section variant="intro">
   <Plain text={PLAIN_COLLECTIONS} />
 
-  <Glossary items={GLOSSARY} />
+  <Disclosure title="Словарь терминов">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="Объект как словарь"
-  lead="Свойства объекта подчиняются трём правилам: ключи — строки или символы, чтение может продолжаться в прототипе, а индексные ключи при перечислении идут раньше остальных строк. Для словаря эти правила нужно учитывать."
+  title="Почему вместо имени Ани получилось «Борис»"
+  lead="Попробуем сохранить имена Ани и Бориса в обычном объекте. Подставим в квадратные скобки сами карточки пользователей, затем прочитаем имя Ани. Почему получилось «Борис»?"
 >
   <CodeBlock code={OBJ_DICT_CODE} size={12.5} />
 
   <Md text={OBJ_DICT_NOTE} />
 
-  ### Объект без прототипа
+  ### Как это выглядит при чтении
 
-  <Plain text={PLAIN_NULL_PROTO} />
+  <CollectionKeys client:visible notes={KEY_NOTES} />
 
-  <CodeBlock code={NULL_PROTO_CODE} size={12.5} />
-
-  <CardGrid min={250} gap={12}>
-    {NULL_PROTO_COSTS.map((item) => (
-      <Card tone="warn" color="tone" label={item.n} labelTone="tone" labelSize={12} pad={15} radius={4} gap={8} size={15} text={item.d} />
-
-    ))}
-
-  </CardGrid>
-
-  ### Один ключ — три хранилища
-
-  <CollectionKeys client:visible notes={KEY_NOTES} caption={KEYS_DEMO_NOTE} />
+  <Disclosure title="Что меняет словарь без прототипа">
+    <Plain text={PLAIN_NULL_PROTO} />
+    <CodeBlock code={NULL_PROTO_CODE} size={12.5} />
+    <CardGrid min={250} gap={12}>
+      {NULL_PROTO_COSTS.map((item) => (
+        <Card tone="warn" color="tone" label={item.n} labelTone="tone" labelSize={12} pad={15} radius={4} gap={8} size={15} text={item.d} />
+      ))}
+    </CardGrid>
+  </Disclosure>
 </Section>
 
 <Section
   id="s2"
   eyebrow="Раздел 2"
-  title="Map: словарь с любыми ключами"
-  lead="`Map` хранит записи, а не свойства. Поэтому ключ остаётся тем, чем был, пустая таблица пуста, а порядок — порядок вставки."
+  title="Map: что использовать как ключ пользователя"
+  lead="Отметим Аню как выбранную. Затем с сервера придёт обновлённая карточка: ID тот же, имя теперь «Анна». Сравним два способа найти сохранённую отметку."
 >
   <CodeBlock code={MAP_CODE} size={12.5} />
 
   <Md text={MAP_NOTE} />
 
-  Изменение `anna.id` не меняет ключ: это всё ещё тот же объект. Новый объект из API
-  с тем же id не станет прежним ключом — совпадения полей недостаточно.
-
-  ### Наличие записи и её значение — разные вопросы
+  ### Как отличить отсутствующий ключ от значения `undefined`
 
   <CodeBlock code={MAP_MISSING_CODE} />
 
   <Md text={MAP_MISSING_NOTE} />
 
-  ### Какой ключ «тот же самый»
+  ### Какие ключи совпадают
 
   <CodeBlock code={SAMEVALUE_CODE} size={12.5} />
 
   <Md text={SAMEVALUE_NOTE} />
 
-  ### Достать или положить: `getOrInsert`
+  <Disclosure title="Как задать начальное значение через `getOrInsert`">
+    <CodeBlock code={UPSERT_CODE} size={12.5} />
 
-  <CodeBlock code={UPSERT_CODE} size={12.5} />
+    <Md text={UPSERT_NOTE} />
+  </Disclosure>
 
-  <Md text={UPSERT_NOTE} />
+  <Disclosure title="Что станет с ключами Map при записи в объект и JSON">
+    <CodeBlock code={MAP_CONVERT_CODE} size={12.5} />
 
-  ### Мост в объект и в JSON
-
-  <CodeBlock code={MAP_CONVERT_CODE} size={12.5} />
-
-  <Md text={MAP_CONVERT_NOTE} />
+    <Md text={MAP_CONVERT_NOTE} />
+  </Disclosure>
 
 <Disclosure title="Объект и Map: операции и ограничения">
 
@@ -136,39 +126,39 @@ import {
 <Section
   id="s3"
   eyebrow="Раздел 3"
-  title="Set: множество значений"
-  lead="Set хранит каждое различимое значение один раз. Значения сравниваются так же, как ключи Map, а обход сохраняет порядок вставки. Поиск делается через has; отдельного значения под ключом здесь нет."
+  title="Set: как посчитать выбранных пользователей"
+  lead="У нас две карточки с ID 7 — до и после обновления. Сколько элементов окажется в множестве: один или два? Set сравнит именно те значения, которые мы ему передадим."
 >
-  <CodeBlock code={SET_CODE} size={12.5} />
-
-  <Md text={SET_NOTE} />
-
-  ### Уникальность по ссылке и по id
-
   <CodeBlock code={DEDUP_CODE} />
   <Md text={DEDUP_NOTE} />
+
+  <Disclosure title="Какие числа, строки и массивы Set считает разными">
+    <CodeBlock code={SET_CODE} size={12.5} />
+    <Md text={SET_NOTE} />
+  </Disclosure>
 
   ### Объединение, пересечение, разность
 
   <CodeBlock code={SET_OPS_CODE} size={12.5} />
 
-  Методы, создающие новое множество — `union`, `intersection`, `difference` и
-  `symmetricDifference`, — возвращают новый `Set`. Исходные множества не меняются.
-  Проверки вроде `isSubsetOf` возвращают `boolean`.
+  В обеих командах состоят Боря и Вика. Поэтому `intersection` возвращает множество из двух имён. Состав исходных команд остаётся прежним.
 
-  <CardGrid min={220} gap={10}>
-    {SET_OPS.map((op) => (
-      <Card label={op.k} labelSize={12.5} pad={14} radius={4} gap={6} size={15} text={op.d} />
+  <Disclosure title="Все семь операций над множествами">
+    <CardGrid min={220} gap={10}>
+      {SET_OPS.map((op) => (
+        <Card label={op.k} labelSize={12.5} pad={14} radius={4} gap={6} size={15} text={op.d} />
 
-    ))}
+      ))}
 
-  </CardGrid>
+    </CardGrid>
+  </Disclosure>
 
-  ### Аргумент — «как множество», а не обязательно `Set`
+  <Disclosure title="Почему в `union` можно передать Map">
+    <CodeBlock code={SET_LIKE_CODE} size={12.5} />
 
-  <CodeBlock code={SET_LIKE_CODE} size={12.5} />
+    <Md text={SET_LIKE_NOTE} />
+  </Disclosure>
 
-  <Md text={SET_LIKE_NOTE} />
 </Section>
 
 <Section
@@ -204,17 +194,16 @@ import {
 <Section
   id="s5"
   eyebrow="Раздел 5"
-  title="Обход: итератор идёт по живой таблице"
-  lead="Итератор Map читает текущие записи, а не снимок на момент создания. Пока он не завершён, удаление ещё не выданной записи убирает её из обхода, а новая вставка может добавить работу. Перезапись значения и удаление с повторной вставкой действуют по-разному."
+  title="Что увидит итератор, если изменить Map во время обхода"
+  lead="Итератор `Map` видит изменения по ходу обхода. Удалите ключ до того, как итератор до него дойдёт, и он его пропустит. Добавьте ключ до завершения обхода, и итератор сможет его выдать."
 >
   <CodeBlock code={ORDER_CODE} size={12.5} />
 
   <Md text={ORDER_NOTE} />
 
-  Последние строки показывают другую границу: после `done: true` итератор завершён.
-  Чтобы увидеть последующие вставки, нужен новый итератор.
+  После `done: true` итератор завершён. Для новых записей понадобится новый итератор.
 
-  ### Что меняется на ходу
+  ### Успеет ли итератор посетить добавленный ключ
 
   <MapIteration client:visible scenarios={ITER_SCENARIOS} caption={ITER_DEMO_NOTE} />
 </Section>
@@ -222,8 +211,8 @@ import {
 <Section
   id="s6"
   eyebrow="Раздел 6"
-  title="WeakMap и WeakSet: записи, которые не держат ключ"
-  lead="Обычная Map удерживает свои ключи и значения, пока записи не удалены. WeakMap позволяет привязать данные к объекту, не удерживая его одной этой записью. Получить значение можно, только предъявив ключ; перечисления и size нет."
+  title="Как WeakMap и WeakSet влияют на время жизни объекта"
+  lead="Если привязать данные к объекту через `WeakMap`, запись сама по себе не помешает сборщику мусора освободить объект. Пока ключ доступен, по нему можно получить данные. Перебрать все записи или узнать их число нельзя."
 >
   <CodeBlock code={WEAK_CODE} size={12.5} />
 
@@ -246,7 +235,6 @@ import {
   id="s7"
   eyebrow="Раздел 7"
   title="Что выбрать"
-  lead="Выбор зависит от того, откуда берутся ключи и что с ними будут делать."
 >
   <Table
     head={['задача', 'чем решать']}
@@ -258,9 +246,11 @@ import {
 
   ### `Object.groupBy` и `Map.groupBy`
 
-  <CodeBlock code={GROUPBY_CODE} size={12} />
-
   <Plain text={PLAIN_GROUPBY} />
+
+  <Disclosure title="Как сгруппировать товары по типу и заказы по покупателю">
+    <CodeBlock code={GROUPBY_CODE} size={12} />
+  </Disclosure>
 
   <CardGrid min={250} gap={12} align="start">
     {GROUPBY_FACTS.map((fact) => (
@@ -276,7 +266,7 @@ import {
 </Section>
 
 <Section id="s9" eyebrow="Раздел 9" title="Источники">
-  <Card title="Источники" titleSize={18} pad={22} gap={14}>
+  <Card pad={22} gap={14}>
 
     <SourceList items={SOURCES} />
   </Card>

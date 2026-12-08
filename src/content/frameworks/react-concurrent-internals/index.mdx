@@ -2,8 +2,8 @@
 title: "React изнутри: конкурентность и lanes"
 order: 5
 kicker: фреймворки изнутри
-lead: "Переход, который не мешает вводу, заглушка Suspense и отложенное значение снаружи выглядят как три разные возможности, но работают на одном механизме. У каждого обновления есть полоса — один бит в числе. React выбирает набор полос для рендера; более срочная работа может потребовать перезапуска начатого дерева. Мини-версия этого механизма собрана по шагам и сверена тестом с React 19.3."
-summary: "Конкурентный React своими руками: полосы как битовые маски, планировщик с квантом, прерывание и перезапуск рендера, переходы как «пометить полосой», Suspense через брошенный промис и просрочка голодающих полос."
+lead: "В поиске одна буква меняет и текст поля, и список результатов. Если обновление списка пометить как переход, React сможет отложить его, чтобы сначала показать введённый текст. Оба рендера выполняются на главном потоке."
+summary: "Как React выбирает, что обновить первым, когда может прервать рендер списка и что показывает Suspense, пока загружаются данные."
 verifiedOn: React 19.3 · Node 26.8
 nav:
   - { id: s1, label: Полосы }
@@ -98,146 +98,139 @@ import {
   NEXT_LANES_SCENE_STEPS,
 } from './data';
 
-<Section
-  variant="intro"
-  eyebrow="Срочное и несрочное"
-  lead="Поле поиска над списком из тысячи строк: если список перерисовывается одним куском, каждая следующая буква ждёт конца этой работы, и ввод залипает. В мини-рендерере [«React изнутри»](/frameworks/react-internals/) любое обновление бросает начатое и рендерит заново: срочность у всех одна. Настоящий React отличает клик от загрузки списка. Для этого у корня дерева есть одно число, где каждый бит означает свой вид срочности, и одна функция, которая выбирает из этого числа, что рендерить сейчас. Почти всё, что называют «конкурентным режимом», следует из этих двух вещей."
->
-  <Glossary items={GLOSSARY} min={240} gap={14} pad={18} />
+<Section variant="intro">
+  <Disclosure title="Словарь терминов React">
+    <Glossary items={GLOSSARY} min={240} gap={14} pad={18} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="Полосы: приоритет — это бит"
-  lead={S1_LEAD}
+  title="Что увидит пользователь, если ввод придёт посреди рендера"
+  lead="У компонента два состояния. `text` хранит введённый текст, а `query` определяет, что показать в списке. В обработчике ввода можно сразу вызвать `setText(next)`, а обновление списка пометить как переход через `startTransition(() => setQuery(next))`."
 >
+  В [пошаговом демо](#s7) эти обновления запускаются отдельно. Переход добавляет
+  `x` к началу каждой строки списка. Клик имитирует срочный ввод буквы `a`.
+  Разные буквы помогают увидеть, какое обновление уже попало на экран.
+
+  **Список ещё вычисляется.** Вначале видны строки от `0` до `5`. React успел вычислить
+  `x0`, `x1` и `x2`, затем вернул управление браузеру. Это пока черновик:
+  в DOM всё ещё шесть прежних строк.
+
+  **Во время паузы приходит клик.** React выбирает срочное обновление и показывает
+  «ввод: a» вместе с прежним списком. Изменения готового дерева попадают в DOM во время
+  **коммита**. До этого момента частично вычисленный список на экране не появлялся.
+
+  **Переход всё ещё в очереди.** React снова вызывает компонент. Теперь значение поля уже равно `a`, а для списка React применяет отложенный запрос `x`.
+  После следующего коммита на экране одновременно видны «ввод: a» и строки от `x0` до `x5`.
+
+  <ConceptDiagram data={MECHANISM_DIAGRAM} />
+
+  ### Как React помнит об отложенном списке
+
+  <Md text={S1_LEAD} />
   <Plain text={PLAIN_LANES} />
 
-  <Card title="Шаг 1 · полосы и `getNextLanes`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  <Disclosure title="Как из битов выбрать следующую полосу">
+    <Md text={WHY_BITS} />
+    <Md text={WHY_LOW_BIT} />
     <CodeBlock code={STEP_LANES} />
-  </Card>
+  </Disclosure>
 
-  <CardGrid min={280} gap={14} align="start">
-    <Card tone="ok" color="tone" pad={16} radius={4} size={15.5} lh={1.6} text={WHY_BITS} />
-    <Card pad={16} radius={4} size={15.5} lh={1.6} text={WHY_LOW_BIT} />
-  </CardGrid>
+  <Disclosure title="Что выберет getNextLanes при клике, движении мыши и таймере">
+    <Md text={NEXT_LANES_SCENE_NOTE} />
+    <CardGrid min={280} gap={14} align="start">
+      {NEXT_LANES_SCENE_STEPS.map((st) => (
+        <Card title={st.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+          <Md text={st.math} />
+          <Md text={st.what} />
+        </Card>
+      ))}
+    </CardGrid>
+  </Disclosure>
 
-  ### Три новых обновления посреди перехода
+  <Disclosure title="Значения битов и группы полос в React 19.3">
+    <Table
+      head={LANES_TABLE.head}
+      rows={LANES_TABLE.rows}
+      cols="minmax(150px,.9fr) minmax(130px,.8fr) minmax(240px,1.6fr) minmax(70px,.4fr)"
+      kinds={['prose', 'muted', 'muted', 'muted']}
+      minWidth={640}
+    />
 
-  <Md text={NEXT_LANES_SCENE_NOTE} />
-
-  <CardGrid min={280} gap={14} align="start">
-    {NEXT_LANES_SCENE_STEPS.map((st) => (
-      <Card title={st.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={st.math} />
-        <Md text={st.what} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  <Table
-    head={LANES_TABLE.head}
-    rows={LANES_TABLE.rows}
-    cols="minmax(150px,.9fr) minmax(130px,.8fr) minmax(240px,1.6fr) minmax(70px,.4fr)"
-    kinds={['prose', 'muted', 'muted', 'muted']}
-    minWidth={640}
-  />
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={LANES_NOTE} />
+    <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={LANES_NOTE} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s2"
   eyebrow="Раздел 2"
-  title="Планировщик: очередь по дедлайну и квант в 5 мс"
+  title="Когда React возвращает управление браузеру"
   lead={S2_LEAD}
 >
   <Plain text={PLAIN_SCHEDULER} />
 
-  <Disclosure title="Контракт учебного host: часы и публикация">
-  <Card title="Хост мини-версии" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={HOST_SHAPE} />
-  </Card>
+  **Почему в демо успели вычислить три строки?** Одна строка занимает на виртуальных часах
+  2 мс. После двух строк прошло 4 мс, после третьей — уже 6 мс. Только теперь проверка
+  между узлами покажет, что квант в 5 мс истёк. Если бы одна строка сама вычислялась
+  20 мс, браузер ждал бы все 20 мс, прежде чем смог бы обработать клик.
 
+  <Disclosure title="Как планировщик измеряет время и продолжает задачу">
+    <Md text={CLOCK_NOTE} />
+    <CodeBlock code={HOST_SHAPE} />
+    <Md text={CONTINUATION_NOTE} />
+    <CodeBlock code={STEP_SCHEDULER} />
+    <Md text={PRIORITIES_NOTE} />
+    <Md text={YIELD_LINK} />
   </Disclosure>
 
-  <Card title="Шаг 2 · `scheduleCallback`, `shouldYield`, `flushWork`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={STEP_SCHEDULER} />
-  </Card>
-
-  <CardGrid min={280} gap={14} align="start">
-    <Card tone="ok" color="tone" pad={16} radius={4} size={15.5} lh={1.6} text={CLOCK_NOTE} />
-    <Card pad={16} radius={4} size={15.5} lh={1.6} text={CONTINUATION_NOTE} />
-    <Card tone="warn" color="tone" pad={16} radius={4} size={15.5} lh={1.6} text={PRIORITIES_NOTE} />
-  </CardGrid>
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={YIELD_LINK} />
 </Section>
 
 <Section
   id="s3"
   eyebrow="Раздел 3"
-  title="Прерывание: срочное выбрасывает начатое"
+  title="Когда React продолжает рендер после паузы, а когда начинает заново"
   lead={S3_LEAD}
 >
-  <Card title="Шаг 3 · корень, заказ работы и рендер с корня" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock lang="jsx" code={STEP_ROOT} />
-
-
-    Прерывание целиком умещается в две строки `renderRoot`. Если пришла другая полоса,
-    `prepareFreshStack` переставляет закладку на корень, и начатое дерево выбрасывается.
-    Если полоса та же, цикл продолжает с закладки. Задача в планировщике при этом одна на корень:
-    срочная полоса отменяет задачу перехода, а после коммита срочного рендера задача перехода
-    заказывается снова.
-
-  </Card>
-
-  <Card title="Шаг 4 · единица работы и коммит" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={STEP_WORK} />
-
-
-    Обход тот же, что в [«React изнутри», раздел «Файбер и цикл»](/frameworks/react-internals/#s2):
-    вниз, вбок, вверх. Коммит здесь проще: он не ищет, какие узлы поменялись, а печатает
-    разметку целиком. Для прерывания важно другое — **когда** рендер доходит до коммита
-    и **с каким состоянием**.
-
-  </Card>
-
   <Plain text={PLAIN_RESTART} />
 
-  <ConceptDiagram data={MECHANISM_DIAGRAM} />
+  <Md text={DEFAULT_NOTE} />
 
-  <Card title="Клик посреди перехода — лог обоих рендереров" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  <Disclosure title="Журнал вызовов до клика, во время срочного рендера и после него">
     <CodeBlock lang="text" code={INTERRUPT_SHOWN} tone="ok" />
-
     <Md text={INTERRUPT_NOTE} />
-  </Card>
+  </Disclosure>
+
+  В мини-рендерере `renderRoot` хранит ссылку на следующий узел. Если полоса прежняя,
+  обход продолжается с этого узла. При смене полосы `prepareFreshStack` начинает обход с корня.
+  До коммита на экране остаётся результат предыдущего рендера.
+
+  <Disclosure title="Как мини-рендерер перезапускает работу с корня">
+    <CodeBlock lang="jsx" code={STEP_ROOT} />
+  </Disclosure>
+
+  <Disclosure title="Как мини-рендерер обходит дерево и публикует результат">
+    <CodeBlock code={STEP_WORK} />
+  </Disclosure>
 
   <CardGrid min={280} gap={14} align="start">
     <Card tone="err" color="tone" pad={16} radius={4} size={15.5} lh={1.6} text={PURE_NOTE} />
-    <Card tone="warn" title="StrictMode — репетиция прерывания" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+    <Card tone="warn" title="Почему StrictMode повторно вызывает компонент" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
       <CodeBlock code={SCENARIO_STRICT} />
 
       <Md text={STRICT_NOTE} />
     </Card>
   </CardGrid>
 
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={DEFAULT_NOTE} />
 </Section>
 
 <Section
   id="s4"
   eyebrow="Раздел 4"
-  title="Переходы: пометить полосой"
+  title="Как переход сохраняет порядок обновлений"
   lead={S4_LEAD}
 >
-  <Card title="Шаг 5 · `useState` с полосами" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={STEP_UPDATES} />
-  </Card>
-
   <Plain text={PLAIN_REBASE} />
 
   <Card title="Два обновления одного состояния в разных полосах" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
@@ -248,27 +241,33 @@ import {
     <Md text={REBASE_NOTE} />
   </Card>
 
-  <Md text={REBASE_SCENE_NOTE} />
+  <Disclosure title="Как из очереди получаются S и TS">
+    <Md text={REBASE_SCENE_NOTE} />
 
-  <CardGrid min={280} gap={14} align="start">
-    {REBASE_SCENE_STEPS.map((st) => (
-      <Card title={st.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={st.what} />
+    <CardGrid min={280} gap={14} align="start">
+      {REBASE_SCENE_STEPS.map((st) => (
+        <Card title={st.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={st.what} />
 
-    ))}
+      ))}
 
-  </CardGrid>
+    </CardGrid>
+  </Disclosure>
 
-  <Card title="Шаг 6 · `startTransition`, `useTransition`, `useDeferredValue`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  <Disclosure title="Как `useState` сохраняет отложенные обновления">
+    <CodeBlock code={STEP_UPDATES} />
+  </Disclosure>
+
+  <Disclosure title="Как устроены `startTransition`, `useTransition` и `useDeferredValue`">
     <CodeBlock code={STEP_TRANSITION} />
-  </Card>
+  </Disclosure>
 
   <CardGrid min={280} gap={14} align="start">
-    <Card title="`useTransition` — два `setState` в двух полосах" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+    <Card title="Когда меняется `isPending`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
       <CodeBlock lang="text" code={PENDING_LOG.join('\n')} tone="ok" />
 
       <Md text={PENDING_NOTE} />
     </Card>
-    <Card title="`useDeferredValue` — полоса, заказанная из рендера" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+    <Card title="Какое значение возвращает `useDeferredValue`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
       <CodeBlock lang="text" code={DEFERRED_LOG.join('\n')} tone="ok" />
 
       <Md text={DEFERRED_NOTE} />
@@ -281,14 +280,14 @@ import {
 <Section
   id="s5"
   eyebrow="Раздел 5"
-  title="Suspense: компонент бросает промис"
+  title="Что показывает Suspense, пока данных нет"
   lead={S5_LEAD}
 >
   <Plain text={PLAIN_SUSPENSE} />
 
-  <Card title="Шаг 7 · граница, бросок и пинг" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  <Disclosure title="Как Suspense обрабатывает ожидание и повторяет рендер">
     <CodeBlock lang="jsx" code={STEP_SUSPENSE} />
-  </Card>
+  </Disclosure>
 
   <CardGrid min={280} gap={14} align="start">
     <Card tone="ok" color="tone" pad={16} radius={4} size={15.5} lh={1.6} text={WHY_THROW} />
@@ -302,14 +301,14 @@ import {
 <Section
   id="s6"
   eyebrow="Раздел 6"
-  title="Голодание: у полосы есть срок"
+  title="Что происходит, если переход постоянно прерывают"
   lead={S6_LEAD}
 >
-  <Card title="Шаг 8 · `markStarvedLanesAsExpired`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={STEP_EXPIRE} />
+  <Md text={STARVE_NOTE} />
 
-    <Md text={STARVE_NOTE} />
-  </Card>
+  <Disclosure title="Как `markStarvedLanesAsExpired` отмечает просроченные полосы">
+    <CodeBlock code={STEP_EXPIRE} />
+  </Disclosure>
 
   <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={EXPIRE_NOTE} />
 </Section>
@@ -319,7 +318,7 @@ import {
   eyebrow="Раздел 7 · демо"
   eyebrowTone="demo"
   title="Полосы, кванты и перезапуск по шагам"
-  lead="Клик между двумя квантами перехода выбрасывает начатое дерево, а тот же ввод из таймера встаёт в очередь за переходом. Брошенный промис даёт заглушку на монтировании — но переход, наткнувшись на него, оставляет на экране прежнюю страницу и горящий `isPending`."
+  lead="Начните переход и дойдите до первой паузы после вызова Item 2. В этот момент добавьте срочный ввод. Первые три строки с x уже есть в журнале, но в разметке последнего коммита список ещё прежний. После срочного коммита проследите, с какой строки начнётся переход."
 >
   <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={DEMO_NOTE} />
 
@@ -329,8 +328,8 @@ import {
 <Section
   id="s8"
   eyebrow="Раздел 8"
-  title="Чего в мини-версии нет"
-  lead="На сценариях темы мини-версия выдаёт то же, что React 19.3: тот же лог, ту же разметку, те же биты в `pendingLanes`. Расходятся они там, где React добавляет оптимизации сверх самого механизма. Два таких отличия видны по выводу."
+  title="Чем мини-рендерер отличается от React"
+  lead="Мини-рендерер обрабатывает по одной полосе за раз. React может объединить несколько срочных полос в один рендер. Тогда одинаковый результат появляется за меньшее число коммитов."
 >
   <Table
     head={DIFF.head}
@@ -357,7 +356,6 @@ import {
   id="s10"
   eyebrow="Раздел 10"
   title="Источники"
-  lead="Спецификации у React нет — есть исходники. Ссылки ведут в файлы, где лежат настоящие версии функций с теми же именами, что и здесь."
 >
   <Card pad={22} radius={5} gap={14}>
     <SourceList items={SOURCES} />

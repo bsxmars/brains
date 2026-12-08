@@ -2,8 +2,8 @@
 title: "Vapor Mode во Vue"
 order: 14
 kicker: фреймворки изнутри
-lead: "Тот же однофайловый компонент, но без виртуального DOM: компилятор выдаёт строку HTML, которую достаточно клонировать, и эффекты, которые пишут прямо в узлы. Число DOM-операций от этого почти не меняется. Меньше становится работы JS перед ними: на каждое изменение не вызывается render и не строится дерево VNode."
-summary: "Что выдаёт компилятор Vapor вместо render-функции, как устроены `template`, `renderEffect`, `createFor` и `createIf`, сколько работы уходит на одно изменение у VDOM и у Vapor, как включить и смешать режимы и чего в релиз-кандидате 3.6 ещё нет."
+lead: "Обычный рендерер Vue сравнивает описания интерфейса до и после изменения. В Vapor компилятор заранее готовит шаблон и код для обновления конкретных узлов. После клика цифра в DOM может измениться одинаково в обоих режимах, хотя путь до этой записи разный."
+summary: "Каким получается один компонент в обычном режиме и в Vapor, как обновляются текст и списки и что умеет разобранная версия Vue 3.6.0-rc.9."
 verifiedOn: Vue 3.6.0-rc.9 и 3.5.42 · Node 26.8.2 · happy-dom 20.14.5
 nav:
   - { id: s1, label: Два вывода }
@@ -53,7 +53,9 @@ import {
 >
   <Plain text={PLAIN_INTRO} />
 
-  <Glossary items={GLOSSARY} min={240} />
+  <Disclosure title="Термины компилятора Vapor">
+    <Glossary items={GLOSSARY} min={240} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -74,9 +76,9 @@ import {
 
   </Disclosure>
 
-  ### Vapor-вывод: шаблон и эффекты
-
-  <CodeBlock lang="jsx" code={VAPOR_CODE} />
+  <Disclosure title="Полный вывод Vapor для компонента Cart">
+    <CodeBlock lang="jsx" code={VAPOR_CODE} />
+  </Disclosure>
 
   <Card pad={18} gap={11} size={15.5} lh={1.6} text={OUTPUT_NOTE} />
 
@@ -153,17 +155,21 @@ import {
   title="Мини-vapor: компилятор и рантайм"
   lead={MINI_LEAD}
 >
-  ### Ячейки, эффекты, блоки
+  <Disclosure title="Как учебный Vapor связывает сигналы с DOM и обновляет список">
 
-  <CodeBlock code={STEP_SIGNALS} />
+    ### Ячейки, эффекты, блоки
 
-  ### Запись в DOM с памятью
+    <CodeBlock code={STEP_SIGNALS} />
 
-  <CodeBlock code={STEP_DOM} />
+    ### Запись в DOM с памятью
 
-  ### `createIf` и `createFor`
+    <CodeBlock code={STEP_DOM} />
 
-  <CodeBlock code={STEP_BLOCKS} />
+    ### `createIf` и `createFor`
+
+    <CodeBlock code={STEP_BLOCKS} />
+
+  </Disclosure>
 
   <Disclosure title="Исходник учебного компилятора">
 

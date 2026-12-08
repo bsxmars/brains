@@ -2,7 +2,7 @@
 /**
  * Мини-реализация хуков темы «React изнутри: хуки и контекст» по шагам: дерево файберов,
  * список ячеек хуков у каждого компонента, что случилось с файбером в этом рендере
- * (вызван, пропущен, пропущен со спуском), лог компонентов и экран после каждого коммита.
+ * (вызван, пропущен, пропущен со спуском), журнал компонентов и экран после каждого коммита.
  *
  * Ничего заготовленного здесь нет. Код приходит пропом — это `MINI_HOOKS_CODE`, та же строка,
  * что напечатана в теме и исполняется тестом, — и `model/session.ts` гоняет его в браузере
@@ -46,7 +46,7 @@ const STATUS_LABEL: Record<FiberStatus, string> = {
   render: 'вызван',
   same: 'вызван, дети пропущены',
   skip: 'пропущен',
-  descend: 'пропущен, спуск ниже',
+  descend: 'вызов пропущен, обход продолжается',
   host: '',
   idle: '',
 };
@@ -146,62 +146,61 @@ const indent = (depth: number) => `padding-left:${8 + depth * 14}px`;
       </div>
     </template>
 
-    <div class="mh-split">
-      <div class="mh-pane">
-        <CodeListing :lines="codeLines" label="сценарий — исполняется как есть" />
-      </div>
+    <details class="mh-source">
+      <summary>Код сценария «{{ scenario.label }}»</summary>
+      <CodeListing :lines="codeLines" />
+    </details>
 
-      <div class="mh-pane mh-pane--right">
-        <p v-if="failure" class="mh-wait">реализация упала: {{ failure }}</p>
-        <p v-else-if="!frame" class="mh-wait">сценарий запускается…</p>
-        <template v-else>
-          <div class="mh-now" :data-phase="frame.phase" :data-kind="frame.kind">
-            <span class="mh-now__phase">{{ PHASE_LABEL[frame.phase] }}</span>
-            <span class="mh-now__text">{{ frame.text }}</span>
-          </div>
+    <div class="mh-pane mh-pane--right">
+      <p v-if="failure" class="mh-wait">Ошибка рендерера: {{ failure }}</p>
+      <p v-else-if="!frame" class="mh-wait">сценарий запускается…</p>
+      <template v-else>
+        <div class="mh-now" :data-phase="frame.phase" :data-kind="frame.kind">
+          <span class="mh-now__phase">{{ PHASE_LABEL[frame.phase] }}</span>
+          <span class="mh-now__text">{{ frame.text }}</span>
+        </div>
 
-          <div class="mh-tree">
-            <div class="t-label">файберы и их ячейки</div>
-            <div
-              v-for="row in frame.rows"
-              :key="row.id"
-              class="mh-row"
-              :class="{ 'mh-row--next': row.next }"
-              :data-status="row.status"
-              :style="indent(row.depth)"
-            >
-              <span class="mh-row__head">
-                <span class="mh-row__label">{{ row.label }}</span>
-                <span v-if="STATUS_LABEL[row.status]" class="mh-status" :data-status="row.status">
-                  {{ STATUS_LABEL[row.status] }}
-                </span>
-                <span v-if="row.renders" class="mh-row__count">×{{ row.renders }}</span>
-                <span v-if="row.lanes" class="mh-lane">lanes</span>
-                <span v-if="row.childLanes" class="mh-lane mh-lane--child">childLanes</span>
+        <div class="mh-tree">
+          <div class="t-label">файберы и их ячейки</div>
+          <div
+            v-for="row in frame.rows"
+            :key="row.id"
+            class="mh-row"
+            :class="{ 'mh-row--next': row.next }"
+            :data-status="row.status"
+            :style="indent(row.depth)"
+          >
+            <span class="mh-row__head">
+              <span class="mh-row__label">{{ row.label }}</span>
+              <span v-if="STATUS_LABEL[row.status]" class="mh-status" :data-status="row.status">
+                {{ STATUS_LABEL[row.status] }}
               </span>
-              <span v-if="row.detail" class="mh-row__detail">{{ row.detail }}</span>
-              <span v-for="cell in row.cells" :key="cell.index" class="mh-cell">
-                <span class="mh-cell__i">#{{ cell.index }}</span>
-                <span class="mh-cell__type">{{ cell.type }}</span>
-                <span class="mh-cell__value">{{ cell.value }}</span>
-                <span v-if="cell.note" class="mh-cell__note" :data-note="cell.note">{{ cell.note }}</span>
-              </span>
-              <span v-if="row.contexts.length" class="mh-row__deps">
-                dependencies: {{ row.contexts.join(', ') }} — ячейки нет
-              </span>
-            </div>
+              <span v-if="row.renders" class="mh-row__count">×{{ row.renders }}</span>
+              <span v-if="row.lanes" class="mh-lane">lanes</span>
+              <span v-if="row.childLanes" class="mh-lane mh-lane--child">childLanes</span>
+            </span>
+            <span v-if="row.detail" class="mh-row__detail">{{ row.detail }}</span>
+            <span v-for="cell in row.cells" :key="cell.index" class="mh-cell">
+              <span class="mh-cell__i">#{{ cell.index }}</span>
+              <span class="mh-cell__type">{{ cell.type }}</span>
+              <span class="mh-cell__value">{{ cell.value }}</span>
+              <span v-if="cell.note" class="mh-cell__note" :data-note="cell.note">{{ cell.note }}</span>
+            </span>
+            <span v-if="row.contexts.length" class="mh-row__deps">
+              dependencies: {{ row.contexts.join(', ') }} — ячейки нет
+            </span>
           </div>
-        </template>
-      </div>
+        </div>
+      </template>
     </div>
 
     <div class="mh-split mh-split--bottom">
       <div class="mh-pane">
-        <ConsoleView :lines="logShown" label="лог компонентов" empty-label="пока тихо" :min-height="120" />
+        <ConsoleView :lines="logShown" label="журнал компонентов" empty-label="пока нет записей" :min-height="120" />
       </div>
       <div class="mh-pane mh-pane--right">
         <div class="mh-screens">
-          <span class="t-label">экран после коммитов</span>
+          <span class="t-label">разметка после каждого коммита</span>
           <span v-if="!screensShown.length" class="mh-wait">коммитов ещё не было</span>
           <span
             v-for="item in screensShown"
@@ -262,6 +261,18 @@ const indent = (depth: number) => `padding-left:${8 + depth * 14}px`;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.mh-source {
+  padding: 14px 20px;
+}
+.mh-source > summary {
+  cursor: pointer;
+  font-size: var(--fs-6);
+  color: var(--ink);
+}
+.mh-source[open] > summary {
+  margin-bottom: 12px;
 }
 
 .mh-split {

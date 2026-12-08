@@ -2,7 +2,7 @@
 title: Ре-рендеринг в React
 order: 2
 kicker: фреймворки изнутри
-lead: "Ре-рендер в React — это повторный вызов функции компонента, а не перерисовка страницы. Между «React пересчитал» и «браузер перерисовал» стоит сравнение старого результата с новым. Почти вся работа над скоростью React-приложения — это работа с этим сравнением, а не с числом вызовов."
+lead: "Компонент описывает, как должен выглядеть интерфейс при текущих данных. Когда состояние меняется, React снова вызывает нужные компоненты, сравнивает результат с предыдущим и обновляет изменившиеся части страницы."
 summary: "Почему ре-рендер не равен обновлению DOM, когда React пропускает компонент целиком (bailout) и что на самом деле делают `memo`, `key` и батчинг."
 verifiedOn: React 19.3 · Node 24.11
 nav:
@@ -21,11 +21,7 @@ import Disclosure from '@/shared/ui/Disclosure.astro';
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
 import CardNote from '@/shared/ui/CardNote.astro';
-import CheckList from '@/shared/ui/CheckList.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
-import DarkCard from '@/shared/ui/DarkCard.astro';
-import DarkPanel from '@/shared/ui/DarkPanel.astro';
-import DarkText from '@/shared/ui/DarkText.astro';
 import Md from '@/shared/ui/Md.astro';
 import NumberedList from '@/shared/ui/NumberedList.astro';
 import Section from '@/shared/ui/Section.astro';
@@ -39,14 +35,12 @@ import ListKeys from '@/widgets/react-rerender/ui/ListKeys.tsx';
 import MemoLab from '@/widgets/react-rerender/ui/MemoLab.tsx';
 import RenderTree from '@/widgets/react-rerender/ui/RenderTree.tsx';
 import {
-  MECHANISM_DIAGRAM,
+  MECHANISM_DIAGRAM, COUNTER_CLICK,
   TREE_SOURCE, KEYS_SOURCE, BATCH_SOURCE, MEMO_SOURCE,
   BAILOUT_CODE,
   BATCH_17,
   CHILDREN_TRICK,
   COMPILER_CODE,
-  CONSEQUENCES,
-  CONSEQUENCES_NOTE,
   EFFECTS_NOTE,
   EFFECTS_ORDER,
   EFFECTS_TIMING,
@@ -70,140 +64,97 @@ import {
   SLICING,
   SLICING_NOTE,
   TRANSITIONS,
-  VUE_BATCH_NOTE,
   SOURCES,
   RELATED,
   PLAIN_FIBER,
   PLAIN_BAILOUT,
   PLAIN_KEY,
-  PLAIN_BATCH,
   PLAIN_SNAPSHOT,
-  TREE_DEMO_NOTE,
-  KEYS_DEMO_NOTE,
-  BATCH_DEMO_NOTE,
-  MEMO_DEMO_NOTE,
   PROFILER_CODE,
   PROFILER_LOG,
   PROFILER_NOTE,
   PROFILER_TRAP,
   PROFILER_PROD,
   BAILOUT_SCENE_CODE,
-  BAILOUT_SCENE_NOTE,
   BAILOUT_SCENE_STEPS,
   EFFECT_SCENE_CODE,
   EFFECT_SCENE_NOTE,
   EFFECT_SCENE_STEPS,
 } from './data';
 
-<Section
-  variant="intro"
-  eyebrow="Ре-рендер и правка DOM"
-  lead="«Компонент перерисовался» и «страница перерисовалась» — разные события, и их постоянно путают. Отсюда две крайности: паника при виде мигающих рамок в профайлере и `memo` на каждом компоненте «на всякий случай». Чтобы выбрать оптимизацию, нужно раздельно увидеть вызовы компонентов, изменения DOM и работу браузера."
->
-  <Glossary items={GLOSSARY} min={240} gap={14} pad={18} />
+<Section variant="intro">
+  <Disclosure title="Словарь терминов React">
+    <Glossary items={GLOSSARY} min={240} gap={14} pad={18} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="`UI = f(state)`: React пересчитывает, а не следит"
-lead="**React отвечает на вопрос «что теперь должно быть»**, а не «что изменилось». Для обычного состояния нет графа чтений отдельных полей объекта. `setState` сообщает одно: «вот этот компонент устарел» — точнее, его фибер. Всё остальное React выясняет пересчётом и сравнением."
+  title="Что происходит после одного клика"
+  lead="На странице заголовок «Счётчик» и кнопка с числом 0. Состояние хранится в `App`. При первом вызове `useState(0)` возвращает начальное значение счётчика и функцию для его обновления. По JSX компонентов React создаёт заголовок и кнопку."
 >
-  <Plain text={PLAIN_FIBER} />
+  <CodeBlock lang="jsx" code={COUNTER_CLICK} />
+
+  **Откуда берётся единица?** Обработчик кнопки вызывает `setCount(n => n + 1)`. Теперь в очереди есть команда «прибавить один».
+  В самом обработчике `count` по-прежнему равен нулю. Когда React снова вызовет `App`,
+  `useState` вернёт единицу.
+
+  **Зачем снова вызывать Header?** Новый JSX от `App` содержит элемент `<Header />`.
+  Чтобы узнать, что он описывает сейчас, React по умолчанию вызывает `Header` снова.
+  Результат тот же — заголовок «Счётчик». У кнопки изменилось только число.
+  Это **рендер**: React вычислил следующий вид страницы. Пока вычисление идёт, на экране ещё ноль.
+
+  **Что изменится на странице?** Заголовок и кнопка останутся теми же DOM-узлами.
+  Во время **коммита** React заменит текст кнопки на `1`, и браузер покажет единицу при следующей отрисовке.
 
   <ConceptDiagram data={MECHANISM_DIAGRAM} />
 
-  <CardGrid min={290} gap={16} align="start">
-    <Card title="Что делает React после `setState`" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  <Disclosure title="Где хранится состояние и почему рендер должен быть чистым">
+    <Plain text={PLAIN_FIBER} />
 
-      Берёт помеченный фибер, вызывает функцию компонента заново, получает новое дерево
-      элементов, спускается вниз и по умолчанию **вызывает заново все функции компонентов
-      ниже по дереву**. Затем сравнивает получившееся с тем, что было, и трогает DOM только
-      там, где есть разница.
+    React хранит состояние отдельно от локальных переменных функции. Пока `App` занимает
+    прежнее место в дереве, следующий вызов получает сохранённое состояние.
+    React может прервать вычисление и повторить его. Поэтому соединение, открытое прямо
+    в теле компонента, может открыться даже для результата, который никогда не появится на экране.
 
-      <CardNote tone="ok">
+    <Table
+      head={PHASES.head}
+      rows={PHASES.rows}
+      cols="minmax(150px,.9fr) minmax(240px,1.4fr) minmax(220px,1.2fr)"
+      kinds={['prose', 'muted', 'muted']}
+      minWidth={640}
+    />
+  </Disclosure>
 
-        Функций вызвано много, правок в документе — столько, сколько изменилось на экране.
-        Поэтому число ре-рендеров само по себе ещё не проблема: дорого становится, когда
-        функции тяжёлые или их очень много.
+  <Disclosure title="Когда выполняются эффекты и почему подсказка может сдвинуться">
+    <Card title="Порядок на первом монтировании" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+      <CodeBlock lang="jsx" code={EFFECTS_ORDER} />
 
-      </CardNote>
+      <Md text={EFFECTS_NOTE} />
     </Card>
 
-    <Card tone="info" title="Почему локальные переменные создаются заново" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-
-      В React на каждый рендер перезапускается **всё тело компонента**: заново создаются
-      локальные переменные, обработчики, объекты. (Во Vue, для сравнения, `setup()` выполняется
-      один раз за жизнь компонента.)
-
-      Вызовы `useState`, `useRef` и `useMemo` стоят в теле компонента, а сохранённые
-      значения принадлежат его фиберу. Локальная переменная появляется заново;
-      хук связывает этот вызов с сохранённой ячейкой и возвращает её значение.
-
+    <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
+      <Md text={EFFECTS_TIMING} />
     </Card>
-  </CardGrid>
 
-  ### Две фазы: сначала расчёт, потом правка DOM
+    **Пример с подсказкой под кнопкой**
 
-  <Table
-    head={PHASES.head}
-    rows={PHASES.rows}
-    cols="minmax(150px,.9fr) minmax(240px,1.4fr) minmax(220px,1.2fr)"
-    kinds={['prose', 'muted', 'muted']}
-    minWidth={640}
-  />
+    <CodeBlock lang="jsx" code={EFFECT_SCENE_CODE} />
 
-  <Callout size={17} lh={1.55} pad="20px 22px">
+    <Md text={EFFECT_SCENE_NOTE} />
 
-    Чтобы работу можно было прервать и начать заново, снаружи не должно быть видно
-    промежуточных результатов. Вычисление можно повторять сколько угодно: при тех же данных
-    оно даёт тот же ответ. А DOM посреди работы менять нельзя: пользователь увидит половину
-    изменений — визуальный мусор.
-    <b>Отсюда требование чистоты: ради одного видимого результата тело компонента может
-    выполниться дважды, трижды или ни разу.</b>
+    <CardGrid min={290} gap={14} align="start">
+      {EFFECT_SCENE_STEPS.map((e) => (
+        <Card title={e.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+          <Md text={e.what} />
+          <Md text={`**Пользователь видит:** ${e.seen}`} />
+        </Card>
 
-  </Callout>
+      ))}
 
-  ### Когда выполняются эффекты
-
-  <Card title="Порядок на первом монтировании" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock lang="jsx" code={EFFECTS_ORDER} />
-
-    <Md text={EFFECTS_NOTE} />
-  </Card>
-
-  <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-    <Md text={EFFECTS_TIMING} />
-  </Card>
-
-  #### Пример: подсказка под кнопкой
-
-  <CodeBlock lang="jsx" code={EFFECT_SCENE_CODE} />
-
-  <Md text={EFFECT_SCENE_NOTE} />
-
-  <CardGrid min={290} gap={14} align="start">
-    {EFFECT_SCENE_STEPS.map((e) => (
-      <Card title={e.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={e.what} />
-        <Md text={`**Пользователь видит:** ${e.seen}`} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  ### Какие дополнительные вычисления выполняет React
-
-  <Table
-    head={CONSEQUENCES.head}
-    rows={CONSEQUENCES.rows}
-    cols="minmax(230px,1fr) minmax(300px,1.7fr)"
-    kinds={['prose', 'muted']}
-    minWidth={620}
-  />
-
-  <Card tone="dim" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={CONSEQUENCES_NOTE} />
+    </CardGrid>
+  </Disclosure>
 
 </Section>
 
@@ -211,12 +162,17 @@ lead="**React отвечает на вопрос «что теперь долж�
   id="s2"
   eyebrow="Раздел 2 · демо"
   eyebrowTone="demo"
-  title="Какое поддерево перерисовалось и почему"
-  lead="Ре-рендер — это **вызов функции компонента**, а правка документа — отдельное событие. В демо их считают разные приборы: вызовы — счётчик в теле функции, правки — `MutationObserver`. Сколько функций вызовет одно нажатие, зависит от того, в каком компоненте лежит состояние."
+  title="Почему важно, где хранится состояние"
+  lead="В дереве семь компонентов. Кнопка находится в `Counter`, а хранить число можно в `App` или в самом `Counter`. Как и в первом примере, обновление получает владелец состояния. Место кнопки в дереве само по себе ничего не говорит о том, какие функции вызовет React."
 >
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-    <Md text={TREE_DEMO_NOTE} />
-  </Card>
+  **Счётчик в App.** После клика React снова вызывает `App`, а затем дочерние компоненты,
+  описанные в его JSX. В этом примере без `memo` React вызывает все семь компонентов,
+  включая `Header`, которому число даже не передаётся.
+
+  **Счётчик в Counter.** Та же кнопка теперь обновляет состояние самого `Counter`.
+  React знает, в какой ветви есть работа, и доходит до `Counter`, пропуская вызовы
+  `App` и `Content`. Остальные ветви сохраняют прежний результат. В обоих случаях
+  нажатие «счётчик +1» меняет один и тот же текст.
 
   <Disclosure title="Исходник демо: RenderTree">
     <CodeBlock lang="tsx" code={TREE_SOURCE} />
@@ -224,210 +180,125 @@ lead="**React отвечает на вопрос «что теперь долж�
 
   <RenderTree client:visible />
 
-  <Table
-    head={TREE_MATRIX.head}
-    rows={TREE_MATRIX.rows}
-    cols={TREE_MATRIX.cols}
-    kinds={TREE_MATRIX.kinds}
-    minWidth={TREE_MATRIX.minWidth}
-  />
-
-  <CardGrid min={280} gap={14}>
-    <Card tone="ok" color="tone" pad={16} radius={4} size={15.5}>
-
-      **В действиях этой таблицы правка DOM одна.** Меняется одно число на экране — и неважно, была вызвана
-      одна функция или семь. Ре-рендер компонента, чей вывод не изменился, стоит вызова
-      функции плюс сравнения.
-
-    </Card>
-    <Card pad={16} radius={4} size={15.5}>
-
-      **Поднятое состояние — это ре-рендер всего поддерева.** Опустите счётчик в `Counter` —
-      и из семи вызовов останется один. Самая дешёвая оптимизация в React делается не
-      `memo`, а переносом состояния вниз.
-
-    </Card>
-    <Card tone="warn" color="tone" pad={16} radius={4} size={15.5}>
-
-      **`memo` не универсален.** С поднятым состоянием `Content` и `Counter` вызываются
-      всё равно: у них изменился проп `count`. `memo` на компоненте, чьи пропсы правда
-      меняются, — чистый расход на сравнение.
-
-    </Card>
-  </CardGrid>
-
-  ### Bailout — пропуск компонента: три условия, все обязательны
-
-  <Plain text={PLAIN_BAILOUT} />
-
-  <Card title="Что React проверяет в начале `beginWork` — обработки фибера" titleSize={17} pad={20} gap={14}>
-    <CodeBlock code={BAILOUT_CODE} />
-
-    <NumberedList
-      items={[
-        '`oldProps === newProps` — не поверхностное сравнение, а **сравнение ссылок на объект пропсов целиком**. Тот же самый объект, а не эквивалентный.',
-        'Контекст, на который подписан компонент, не менялся.',
-        'У самого фибера нет запланированной работы нужного приоритета (в текущих полосах) — то есть на нём не звали `setState`.',
-      ]}
-      size={15.5}
+  <Disclosure title="Вызовы компонентов и изменения DOM во всех сценариях">
+    <Table
+      head={TREE_MATRIX.head}
+      rows={TREE_MATRIX.rows}
+      cols={TREE_MATRIX.cols}
+      kinds={TREE_MATRIX.kinds}
+      minWidth={TREE_MATRIX.minWidth}
     />
+  </Disclosure>
+
+  ### Когда React может использовать прежний результат
+
+  Если родитель вызван снова, дочерний компонент обычно тоже вызывается. Обёртка
+  `memo` позволяет React сравнить каждый проп с предыдущим значением. Например,
+  при обновлении `App` заголовок с прежними пропсами можно пропустить. Если меняется
+  состояние самого компонента или контекст, который он читает, у React есть отдельная причина его вызвать.
+
+  <Disclosure title="Как React находит обновлённый узел и пропускает остальные">
+    <Plain text={PLAIN_BAILOUT} />
+
+    <Card title="Что проверяет `beginWork`" titleSize={17} pad={20} gap={14}>
+      <CodeBlock code={BAILOUT_CODE} />
+
+      <NumberedList
+        items={[
+          'Компонент получил тот же объект пропсов (`oldProps === newProps`).',
+          'Значение контекста, который читает компонент, осталось прежним.',
+          'У самого компонента нет обновлений того приоритета, который React сейчас обрабатывает.',
+        ]}
+        size={15.5}
+      />
 
 
-    Внутри `bailoutOnAlreadyFinishedWork` есть вторая проверка, покрупнее. Если в
-    `childLanes` нет работы текущего приоритета, функция возвращает `null`, и **React
-    пропускает всё поддерево** — за одно сравнение чисел. Отметки в `childLanes` ставит сам
-    `setState`: он поднимается от своего фибера к корню и помечает каждого предка.
+      Дальше React проверяет `childLanes`. Если у потомков тоже нет работы текущего приоритета,
+      можно пропустить всю ветвь. Если обновился потомок, React спустится к нему без вызова функции родителя.
 
-    <CardNote tone="warn">
+      <CardNote tone="warn">
 
-      Первое условие само по себе почти никогда не выполняется: родитель на каждом рендере
-      заново вычисляет JSX, и каждый раз получается **новый объект `props`**. `React.memo`
-      меняет именно эту проверку: сравнивает не объект целиком, а каждый проп по отдельности
-      через `Object.is`. Это и называют поверхностным сравнением.
+        Когда родитель заново вычисляет JSX, дочерний компонент обычно получает новый объект
+        пропсов. У `memo` есть дополнительная проверка: по умолчанию React сравнивает значения
+        отдельных пропсов через `Object.is`.
 
-    </CardNote>
-  </Card>
+      </CardNote>
+    </Card>
 
-  #### Три условия на дереве из демо
+    **Как условия работают в дереве из демо**
 
-  <CodeBlock lang="text" code={BAILOUT_SCENE_CODE} />
+    <CodeBlock lang="text" code={BAILOUT_SCENE_CODE} />
 
-  <Md text={BAILOUT_SCENE_NOTE} />
+    <CardGrid min={290} gap={14} align="start">
+      {BAILOUT_SCENE_STEPS.map((b) => (
+        <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+          <Md text={`**Вызваны:** ${b.calls}.`} />
+          <Md text={b.what} />
+        </Card>
 
-  <CardGrid min={290} gap={14} align="start">
-    {BAILOUT_SCENE_STEPS.map((b) => (
-      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Вызваны:** ${b.calls}.`} />
-        <Md text={b.what} />
-      </Card>
+      ))}
 
-    ))}
-
-  </CardGrid>
+    </CardGrid>
+  </Disclosure>
 
   ### Пропуск без `memo`: компонент приходит через `children`
 
-  <Card title="Пропуск компонента без `memo` и без затрат" titleSize={17} pad={20} gap={13}>
+  <Card title="Кто создаёт элемент `<Slow />`" titleSize={17} pad={20} gap={13}>
     <CodeBlock lang="jsx" code={CHILDREN_TRICK} />
 
 
-    В `Good` элемент `<Slow />` создаётся в `Good`, а не в `Wrapper`. Когда `Wrapper`
-    перерисовывается из-за своего `setN`, `Good` заново не вызывается — значит объект
-    элемента **тот же самый**: он проходит через `props.children` без изменений. React
-    доходит до фибера `Slow` и видит, что `oldProps === newProps` буквально, а работы на
-    фибере нет. Это bailout: функция `Slow` не вызывается.
+    Вызов `setN` обновляет `Wrapper`. Элемент `<Slow />` создал его родитель `Good`,
+    который при этом обновлении не вызывается. Поэтому `Wrapper` получает через `children`
+    прежний элемент. Если у `Slow` нет собственных обновлений и контекст прежний, React пропускает его вызов.
 
-    <CardNote tone="ok">
-
-      В таблице к демо это две строки «состояние в `Content`»: `Article` внутри — вызван;
-      `Article` через `children` из `App` — ноль вызовов, **без всякого `memo`**.
-      Так вручную получается то, что Vue делает по умолчанию для слотов со статическим
-      содержимым.
-
-    </CardNote>
   </Card>
 
-  ### Контекст идёт мимо `memo`
+  ### Как смена контекста доходит до компонента с `memo`
 
-  Как провайдер находит читателей в обход `memo`, собрано своими руками в [«React изнутри: хуки и контекст», раздел «Контекст»](/frameworks/react-hooks-internals/#s5).
+  При смене темы React вызывает `ThemeLabel`, потому что тот читает контекст. С включённым
+  `memo` React проходит через `Content` к `ThemeLabel`, хотя функцию самого `Content` вызывать не требуется.
+  [«React изнутри: хуки и контекст», раздел «Контекст»](/frameworks/react-hooks-internals/#s5).
 
-  <DarkPanel eyebrow="Смена значения провайдера: с memo и без">
-    <CardGrid min={260} gap={14}>
-      <DarkCard title="memo выкл" titleTone="warn" foot="смена значения провайдера">
+  React сравнивает значение провайдера целиком через `Object.is`. Если передать объект
+  `{ user, theme, cart }`, изменение корзины обновит и компоненты, которые читают только тему.
+  Раздельные контексты позволяют подписаться на каждое значение независимо.
 
-        Перерисовалось **всё дерево** — семь вызовов из семи.
+  <Disclosure title="Первый рендер на сервере и при гидратации">
 
-      </DarkCard>
-      <DarkCard title="memo вкл" titleTone="info" foot="то же самое действие">
+    При монтировании у компонента ещё нет прежнего результата. Поэтому `memo` и передача
+    через `children` помогают только при последующих обновлениях. На сервере React вычисляет
+    начальную разметку без запуска эффектов.
 
-        Вызваны **двое**: `App` и `ThemeLabel`. Промежуточный `Content` — ноль.
+    <Table
+      head={FIRST_RENDER.head}
+      rows={FIRST_RENDER.rows}
+      cols={FIRST_RENDER.cols}
+      kinds={FIRST_RENDER.kinds}
+      minWidth={FIRST_RENDER.minWidth}
+    />
 
-      </DarkCard>
+    <Card tone="dim" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={FIRST_RENDER_NOTE} />
+
+    <CardGrid min={290} gap={16} align="start">
+      <Card tone="info" title="Как `StrictMode` влияет на число вызовов" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+        <Md text={STRICT_MODE_NOTE} />
+      </Card>
+
+      <Card tone="warn" title="Зачем `useSyncExternalStore` нужен серверный снимок" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+        <Md text={SSE_NOTE} />
+      </Card>
     </CardGrid>
-
-    <DarkText>
-
-      Подписка на контекст — отдельный механизм. При обнаружении изменения значения провайдера React
-      распространяет работу к читателям этого контекста; в React 19.3 распространение
-      может происходить лениво при обходе. Пометка ставится мимо проверки пропсов, поэтому `memo` здесь
-      бессилен. Но компоненты **между** провайдером и потребителем всё равно могут быть
-      пропущены. React пройдёт через них вниз, потому что их `childLanes` не пуст, но их
-      функции не вызовет. Обход будет, вызовов — нет. Это дёшево, но не бесплатно.
-
-    </DarkText>
-  </DarkPanel>
-
-  <Card tone="err" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-
-    Практическое следствие: **любое изменение значения провайдера перерисовывает всех
-    потребителей**, какое бы поле они ни читали. React сравнивает значение целиком через
-    `Object.is`. Положили в один провайдер `{ user, theme, cart }` — изменение корзины
-    перерисует всех, кто читает тему. Рабочие приёмы: разделить контексты по тому, как
-    часто они меняются; держать состояние и функцию его изменения (`dispatch`) в разных
-    контекстах; обернуть значение провайдера в `useMemo`.
-
-  </Card>
-
-  ### Компонент, объявленный внутри компонента
-
-  <Card tone="err" title="Компонент внутри компонента пересоздаётся на каждом рендере" titleSize={17} pad={20} gap={13}>
-    <CodeBlock lang="jsx" code={NESTED_COMPONENT} />
-
-
-    При каждом вызове `Parent` создаётся новая функция `Row`, значит `oldType === newType`
-    ложно. Компоненты разных типов React не сопоставляет: старый фибер помечается на удаление
-    (`Deletion`), новый — на вставку (`Placement`). Всё поддерево сносится: теряются
-    состояние, фокус и позиция прокрутки, все эффекты запускаются заново. Симптом обычно
-    описывают как «инпут теряет фокус при вводе».
-
-    <CardNote tone="ok">
-
-      На React 19.3 — два монтирования на каждый ре-рендер родителя. Если объявить `Row`
-      на верхнем уровне модуля — ноль. Так и лечится.
-
-    </CardNote>
-  </Card>
-
-  ### Первый рендер: пропустить вызов нельзя
-
-  Все приёмы выше избавляют от **повторного** вызова функции компонента. Самый первый вызов
-  не отменяют ни `memo`, ни приём с `children`, ни пустой `childLanes`. Проверка bailout
-  начинается со строки `if (current !== null)`, а на первом рендере `current` равен `null`:
-  сравнивать не с чем, и React проходит вниз всё дерево целиком.
-
-  <Table
-    head={FIRST_RENDER.head}
-    rows={FIRST_RENDER.rows}
-    cols={FIRST_RENDER.cols}
-    kinds={FIRST_RENDER.kinds}
-    minWidth={FIRST_RENDER.minWidth}
-  />
-
-  <Card tone="dim" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={FIRST_RENDER_NOTE} />
-
-  <CardGrid min={290} gap={16} align="start">
-    <Card tone="info" title="`StrictMode` на сервере не удваивает ничего" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
-      <Md text={STRICT_MODE_NOTE} />
-    </Card>
-
-    <Card tone="warn" title="`useSyncExternalStore` на сервере падает" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
-      <Md text={SSE_NOTE} />
-    </Card>
-  </CardGrid>
+  </Disclosure>
 </Section>
 
 <Section
   id="s3"
   eyebrow="Раздел 3 · демо"
   eyebrowTone="demo"
-  title="`key={index}` против стабильного ключа"
-  lead="Удалили из списка первую задачу, а набранный в ней текст остался на месте и теперь стоит у следующей. Причина в ключе. Ключ говорит React: «элемент с этим ключом в этом списке — та же сущность, что и в прошлый раз». Индекс в роли ключа говорит неправду при любой операции, которая меняет порядок."
+  title="Как React узнаёт ту же строку после удаления"
+  lead="У кнопки счётчика было постоянное место в дереве. В списке строки могут поменяться местами. Чтобы связать новый JSX с прежним состоянием строки, React сопоставляет детей одного родителя по типу и ключу. Без явного ключа React ориентируется на позицию. С ключом `task.id` состояние следует за задачей, с индексом — за позицией."
 >
   <Plain text={PLAIN_KEY} />
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-    <Md text={KEYS_DEMO_NOTE} />
-  </Card>
 
   <Disclosure title="Исходник демо: ListKeys">
     <CodeBlock lang="tsx" code={KEYS_SOURCE} />
@@ -435,80 +306,73 @@ lead="**React отвечает на вопрос «что теперь долж�
 
   <ListKeys client:visible />
 
-  <CardGrid min={290} gap={16} align="start">
-    <Card tone="err" title="`key={i}`: было `[A, B, C]`, удалили `A`" titleSize={16.5} pad={18} gap={11}>
-      <Table
-        head={KEY_INDEX_STEPS.head}
-        rows={KEY_INDEX_STEPS.rows}
-        cols="minmax(150px,1.1fr) minmax(52px,.35fr) minmax(160px,1.2fr) minmax(180px,1.4fr)"
-        kinds={['mono', 'mono', 'muted', 'muted']}
-        minWidth={560}
-      />
-    </Card>
+  <Card title="Почему у задачи B остался текст задачи A" titleSize={17} pad={20} gap={13}>
 
-    <Card tone="ok" title="`key={task.id}`: та же операция" titleSize={16.5} pad={18} gap={11}>
-      <Table
-        head={KEY_ID_STEPS.head}
-        rows={KEY_ID_STEPS.rows}
-        cols="minmax(150px,1.1fr) minmax(52px,.35fr) minmax(140px,1fr) minmax(160px,1.2fr)"
-        kinds={['mono', 'mono', 'muted', 'muted']}
-        minWidth={520}
-      />
-    </Card>
-  </CardGrid>
+    После удаления A у первой строки по-прежнему тип `TaskRow` и ключ `0`. React передаёт ей
+    новые пропсы для B, а `useState` возвращает сохранённый текст. Поэтому рядом с названием задачи B остаётся текст, введённый для A.
+    Номер экземпляра в демо тоже остаётся прежним.
 
-  <Card title="Что именно сломалось" titleSize={17} pad={20} gap={13} size={16.5} lh={1.6}>
-
-    `TaskRow` **не размонтировался** — значит его `useState`, его `useRef`, текст
-    в неуправляемом `input` (его значение хранит браузер, а не React) и позиция прокрутки
-    остались от прежнего жильца. Строка «B» показывается с внутренним состоянием, набранным
-    для «A».
-
-    Симптом такой: **данные съехали на одну позицию, а всё остальное осталось на месте.**
-    React здесь ничего не перемонтировал — в этом и проблема: он отдал старые фиберы
-    другим задачам.
-
-    <CardNote tone="warn">
-
-      Номер фибера в демо выдаётся один раз при монтировании и доказывает переиспользование:
-      после удаления первой строки «Задача B» стоит на фибере `#1`.
-
-    </CardNote>
   </Card>
+
+  <Disclosure title="Как React сопоставляет строки при удалении первой задачи">
+    <CardGrid min={290} gap={16} align="start">
+      <Card tone="err" title="`key={i}`: было `[A, B, C]`, удалили `A`" titleSize={16.5} pad={18} gap={11}>
+        <Table
+          head={KEY_INDEX_STEPS.head}
+          rows={KEY_INDEX_STEPS.rows}
+          cols="minmax(150px,1.1fr) minmax(52px,.35fr) minmax(160px,1.2fr) minmax(180px,1.4fr)"
+          kinds={['mono', 'mono', 'muted', 'muted']}
+          minWidth={560}
+        />
+      </Card>
+
+      <Card tone="ok" title="`key={task.id}`: та же операция" titleSize={16.5} pad={18} gap={11}>
+        <Table
+          head={KEY_ID_STEPS.head}
+          rows={KEY_ID_STEPS.rows}
+          cols="minmax(150px,1.1fr) minmax(52px,.35fr) minmax(140px,1fr) minmax(160px,1.2fr)"
+          kinds={['mono', 'mono', 'muted', 'muted']}
+          minWidth={520}
+        />
+      </Card>
+    </CardGrid>
+  </Disclosure>
 
   <CardGrid min={280} gap={14}>
     <Card tone="warn" color="tone" pad={16} radius={4} size={15.5}>
 
-      **Когда `key={index}` безопасен.** Когда список не переупорядочивается и не удаляется
-      из середины: только чтение либо добавление в конец, и у элементов нет собственного
-      состояния. Условия выполнимые, но хрупкие: любая будущая сортировка ломает всё тихо,
-      без единой ошибки в консоли.
+      **Когда подходит индекс.** В списке, куда элементы только добавляют в конец, индексы
+      прежних строк остаются прежними. Удаление в начале или сортировка нарушают это соответствие.
 
     </Card>
     <Card pad={16} radius={4} size={15.5}>
 
-      **Ключ уникален среди соседей, а не глобально.** Два элемента с `key="1"` в разных
-      списках — норма. А `Math.random()` в ключе сносит элемент на каждом рендере: новый
-      ключ означает новую сущность.
-
-    </Card>
-    <Card tone="info" pad={16} radius={4} size={15.5}>
-
-      **Vue устроен здесь идентично.** Тот же смысл `key` в `v-for` и на компоненте, тот же
-      антипаттерн с индексом, тот же приём со сменой ключа. Одно из мест, где знание
-      переносится один в один.
+      **Ключи сравниваются среди детей одного родителя.** Один ключ может встречаться
+      в разных списках. А `key={Math.random()}` меняется при каждом рендере, и React
+      каждый раз монтирует строку заново.
 
     </Card>
   </CardGrid>
+
+  <Disclosure title="Почему строка может потерять состояние даже с прежним ключом">
+    <Card tone="err" title="Компонент внутри компонента пересоздаётся на каждом рендере" titleSize={17} pad={20} gap={13}>
+      <CodeBlock lang="jsx" code={NESTED_COMPONENT} />
+
+
+      Каждый вызов `Parent` создаёт новую функцию `Row`. Даже при прежнем ключе React видит
+      другой тип, удаляет старую строку и монтирует новую. Поле ввода в такой строке теряет
+      фокус. Чтобы сохранить строку и её состояние, объявите `Row` на уровне модуля.
+
+    </Card>
+  </Disclosure>
 
   <Card tone="ok" title="Смена `key` — способ сбросить состояние целиком" titleSize={17} pad={20} gap={13}>
     <CodeBlock lang="jsx" code={KEY_RESET} />
 
 
-    Это лучше, чем `useEffect(() => resetEverything(), [userId])`: не нужно перечислять, что
-    именно сбрасывать, и нет промежуточного кадра со старыми данными. Но приём грубый —
-    сносится всё поддерево вместе с позицией скролла, фокусом и запросами всех дочерних
-    эффектов. Если сбросить нужно одно поле, `key` — избыточное лекарство.
+    При смене `userId` React заново монтирует `Profile` и его потомков. Это удобно, если
+    у нового пользователя должна открыться чистая форма. Если сбросить нужно только одно
+    поле, измените его состояние отдельно.
 
   </Card>
 </Section>
@@ -517,58 +381,26 @@ lead="**React отвечает на вопрос «что теперь долж�
   id="s4"
   eyebrow="Раздел 4 · демо"
   eyebrowTone="demo"
-  title="Батчинг: три `setState` — сколько ре-рендеров"
-  lead="Батчинг — объединение нескольких обновлений состояния в один рендер. Три `setState` подряд меняют три поля в любом случае, а вот сколько рендеров на это уйдёт, зависит от того, где их вызвали."
+  title="Как React объединяет обновления"
+  lead="Один клик по счётчику добавлял в очередь одно обновление. Здесь обработчик ставит в очередь сразу три. React может обработать их вместе и показать уже готовый результат одним коммитом. Такое объединение называется батчингом."
 >
-  <Plain text={PLAIN_BATCH} />
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-    <Md text={BATCH_DEMO_NOTE} />
-  </Card>
-
   <Disclosure title="Исходник демо: Batching">
     <CodeBlock lang="tsx" code={BATCH_SOURCE} />
   </Disclosure>
 
   <Batching client:visible />
 
-  <CardGrid min={290} gap={16} align="start">
-    <Card tone="err" title="Как было до React 18" titleSize={16.5} pad={18} gap={11}>
-      <CodeBlock code={BATCH_17} />
+  С `createRoot` обновления состояния внутри одного колбэка таймера или промиса
+  тоже могут попасть в один рендер. В React 19.3 планировщик ставит микрозадачу
+  `processRootScheduleInMicrotask`. Когда она запускается, все три обновления из примера уже в очереди.
 
+  <Disclosure title="Как работал тот же таймер в React 17">
+    <CodeBlock code={BATCH_17} />
 
-      Батчинг работал только внутри обработчиков событий, которые навешивал сам React
-      (синтетических). Всё остальное рендерилось сразу, по одному обновлению за раз. Со стороны
-      это выглядело как лишние рендеры и промежуточные состояния, где одно поле уже новое,
-      а другое ещё старое.
+    React 17 объединял обновления внутри одного обработчика события React.
+    В таймере из примера каждый вызов `setState` приводил к отдельному рендеру.
 
-    </Card>
-
-    <Card tone="ok" title="Как стало с React 18 и `createRoot`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
-
-      Батчинг **автоматический везде**: в промисах, в `setTimeout`, в нативных слушателях,
-      где угодно. `setState` не рендерит сам. Он помечает корень дерева и вызывает
-      `ensureRootIsScheduled`. Та ставит одну **микрозадачу** `processRootScheduleInMicrotask`:
-      срочную полосу (`SyncLane`) она рендерит прямо в ней, для остальных заказывает обычную
-      задачу через Scheduler, планировщик React.
-
-      <CardNote tone="ok">
-
-        Проверено запуском на React 19.3: обработчик, промис и `setTimeout` дают ровно
-        **один** ре-рендер на три `setState`. `flushSync` — **три**.
-
-      </CardNote>
-    </Card>
-  </CardGrid>
-
-  <Card tone="info" title="Почему именно микрозадача" titleSize={17} pad={20} gap={12} size={16.5} lh={1.6}>
-
-    Микрозадача выполняется после текущего синхронного кода и до следующей возможности
-    отрисовки. Поэтому последовательные `setState` успевают накопиться до планирования.
-    Это не означает, что любой render завершится до следующего paint: несрочную
-    работу React может передать Scheduler и выполнять в следующих задачах.
-
-  </Card>
+  </Disclosure>
 
   <Plain text={PLAIN_SNAPSHOT} />
 
@@ -582,58 +414,53 @@ lead="**React отвечает на вопрос «что теперь долж�
 
   </Card>
 
-  <Card tone="warn" title="`flushSync` — явный отказ от батчинга" titleSize={17} pad={20} gap={13}>
+  <Card tone="warn" title="Когда DOM нужен сразу" titleSize={17} pad={20} gap={13}>
     <CodeBlock code={FLUSH_SYNC} />
 
 
-    Нужен редко: когда надо прочитать или изменить DOM сразу после обновления состояния,
-    в том же обработчике. Цена — работа, которая гарантированно блокирует главный поток,
-    и потеря батчинга. Часто измерение можно перенести
-    в `useLayoutEffect`. Он выполняется сразу после правки DOM, и зависеть от момента
-    коммита больше не нужно.
+    К моменту возврата из `flushSync` React уже обновил DOM. Так можно, например, сразу прочитать
+    размеры добавленного элемента. Если измерение можно выполнить в `useLayoutEffect`,
+    принудительный синхронный коммит не нужен.
 
   </Card>
 
-  <Card tone="info" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-    <Md text={VUE_BATCH_NOTE} />
-  </Card>
-
-  ### Нарезка: как React прерывает долгий рендер
+  ### Если рендер занимает много времени
 
   <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
     <Md text={SLICING_NOTE} />
   </Card>
 
-  <CardGrid min={280} gap={14} align="start">
-    {SLICING.map((item) => (
-      <Card tone={item.tone} title={item.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={item.d} />
-      </Card>
+  <Disclosure title="Как React делает паузу и что можно отложить">
+    <CardGrid min={280} gap={14} align="start">
+      {SLICING.map((item) => (
+        <Card tone={item.tone} title={item.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+          <Md text={item.d} />
+        </Card>
 
-    ))}
+      ))}
 
-  </CardGrid>
+    </CardGrid>
 
-  #### Как сделать обновление несрочным
+    **Как пометить обновление несрочным**
 
-  <CardGrid min={280} gap={14} align="start">
-    {TRANSITIONS.map((item) => (
-      <Card tone={item.tone} title={item.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={item.d} />
-      </Card>
+    <CardGrid min={280} gap={14} align="start">
+      {TRANSITIONS.map((item) => (
+        <Card tone={item.tone} title={item.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+          <Md text={item.d} />
+        </Card>
 
-    ))}
+      ))}
 
-  </CardGrid>
+    </CardGrid>
 
-  <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
+    <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
 
-    **Чего нарезка не лечит.** Нарезка спасает от долгой render-фазы и больше ни от чего:
-    коммит идёт одной задачей, layout-эффекты внутри него — тоже, а обработчик события
-    целиком ваш. Пять тысяч вставок узлов останутся длинной задачей в любом режиме, и лечится
-    это виртуализацией списка, а не `startTransition`.
+      **Коммит выполняется без пауз.** Если задержку вызывают тысячи вставок в DOM,
+      `startTransition` не ускорит сами вставки. Виртуализация списка уменьшит их число,
+      потому что в DOM попадут только строки рядом с видимой областью.
 
-  </Card>
+    </Card>
+  </Disclosure>
 
 </Section>
 
@@ -642,113 +469,91 @@ lead="**React отвечает на вопрос «что теперь долж�
   eyebrow="Раздел 5 · демо"
   eyebrowTone="demo"
   title="`useMemo` и `useCallback`: когда они действительно помогают"
-  lead="Знакомая картина: после жалобы на тормоза компонент обвешан `useCallback`, а профайлер показывает те же вызовы, что и раньше. Стабильная ссылка сама по себе не запрещает вызов дочернего компонента: для этого нужна подходящая проверка, например `memo`. При этом `useMemo` полезен и без `memo`, когда позволяет повторно использовать результат дорогого вычисления при неизменных зависимостях."
+  lead="В примере со счётчиком у `Header` не было пропсов. Здесь родитель передаёт в `Child` массив и функцию. Если заново отфильтровать тот же список, получится новый массив. Для `memo` это изменившийся проп, даже когда все элементы прежние."
 >
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-    <Md text={MEMO_DEMO_NOTE} />
-  </Card>
-
   <Disclosure title="Исходник демо: MemoLab">
     <CodeBlock lang="tsx" code={MEMO_SOURCE} />
   </Disclosure>
 
   <MemoLab client:visible />
 
-  <Table
-    head={MEMO_MATRIX.head}
-    rows={MEMO_MATRIX.rows}
-    cols={MEMO_MATRIX.cols}
-    kinds={MEMO_MATRIX.kinds}
-    minWidth={MEMO_MATRIX.minWidth}
-  />
+  `useCallback` сохраняет ссылку на функцию при прежних зависимостях.
+  `useMemo` полезен и без `memo`: например, он позволяет взять готовый результат фильтрации,
+  пока список и условие фильтра прежние.
 
   <Callout size={17} lh={1.55} pad="20px 22px">
 
-    В этой таблице измеряются вызовы дешёвого дочернего компонента. <b>Без `memo`
-    стабильные ссылки на его пропсы не сокращают число вызовов. С `memo` одного
-    изменившегося пропа достаточно, чтобы компонент был вызван снова.</b>
-    Кеширование дорогого вычисления через `useMemo` — отдельная польза, которую эта таблица не измеряет.
+    Изменение счётчика вызывает `Page`. Чтобы React пропустил `Child` в этом примере,
+    нужны три условия: сам `Child` обёрнут в `memo`, массив `data` и функция `onSelect`
+    сохранили прежние ссылки. Одного нового пропса достаточно для повторного вызова.
 
   </Callout>
 
+  <Disclosure title="Результаты для восьми сочетаний memo, useMemo и useCallback">
+    <Table
+      head={MEMO_MATRIX.head}
+      rows={MEMO_MATRIX.rows}
+      cols={MEMO_MATRIX.cols}
+      kinds={MEMO_MATRIX.kinds}
+      minWidth={MEMO_MATRIX.minWidth}
+    />
+  </Disclosure>
+
   <CardGrid min={290} gap={16} align="start">
-    <Card tone="err" title="Классическая ошибка" titleSize={16.5} pad={18} gap={11}>
+    <Card tone="err" title="Новая функция в пропе" titleSize={16.5} pad={18} gap={11}>
       <CodeBlock lang="jsx" code={MEMO_TRAP} />
 
 
-      `memo` сравнивает пропсы как положено: `onClick` — новая функция, `Object.is` даёт
-      `false`, сравнение окончено. Сломан здесь не `memo`: он отработал как задумано, нашёл
-      отличие и потратил время на сравнение зря.
+      При каждом вызове `Parent` создаёт функцию `handleClick` и объект `config`. Оба пропа
+      получают новые ссылки. Даже если сохранить одну из них, изменения второй хватит, чтобы React снова вызвал `Child`.
 
     </Card>
 
-    <Card tone="ok" title="И то же самое с данными" titleSize={16.5} pad={18} gap={11}>
+    <Card tone="ok" title="Новый массив после фильтрации" titleSize={16.5} pad={18} gap={11}>
       <CodeBlock code={FILTER_FIX} />
 
 
-      `filter` вернёт новый массив, даже если в нём те же элементы в том же порядке:
-      `Object.is` сравнивает ссылки, а не содержимое. Чаще всего «`memo` не сработал»
-      означает именно это.
+      `filter` возвращает новый массив даже при тех же элементах. С помощью `useMemo`
+      можно вернуть прежний массив, пока список и условие фильтрации не изменились.
 
     </Card>
   </CardGrid>
 
   <Card tone="warn" title="`useMemo` — подсказка, а не гарантия" titleSize={17} pad={20} gap={12} size={16.5} lh={1.6}>
 
-    В документации React прямо сказано: React вправе выбросить закэшированное значение
-    и пересчитать. Значит `useMemo` не годится, чтобы что-то случилось ровно один раз.
-    Классическая ошибка — `const socket = useMemo(() => new WebSocket(url), [url])`.
-    Что сокет создастся один раз, никто не обещает, но важнее другое: **создание сокета —
-    побочный эффект в render-фазе**. Сокет откроется, даже если рендер выбросят, и `close()` никто
-    не вызовет. Правильное место — `useEffect` с cleanup.
+    React может удалить кеш и снова выполнить вычисление. Поэтому открывать соединение
+    внутри `useMemo` нельзя: сокет откроется уже во время рендера, даже если результат
+    будет отброшен. Открывайте соединение в `useEffect`, а закрывайте в его функции очистки.
 
   </Card>
 
-  <Card title="React Compiler забирает эту рутину в сборку" titleSize={17} pad={20} gap={13}>
+  ### Что мемоизирует React Compiler
+
+  При сборке компилятор может сохранить результат сортировки и повторно использовать его,
+  пока массив `posts` прежний. Так при обновлении профиля список не придётся сортировать снова.
+  Компилятор также умеет сохранять JSX-элементы.
+
+  <Disclosure title="Как выглядит кеш сортировки в скомпилированном компоненте">
     <CodeBlock lang="jsx" code={COMPILER_CODE} />
+  </Disclosure>
 
-
-    Идея: компилятор при сборке разбирает, какие данные откуда берутся внутри компонента.
-    Так он **заранее** узнаёт то, что Vue узнаёт **во время работы**, записывая чтения.
-    Запомненные значения хранятся в ячейках на том же фибере. Запоминаются не только
-    значения, но и сами JSX-элементы. А элемент, оставшийся тем же объектом, сам даёт
-    пропуск дочернему поддереву — как в приёме с `children`.
-
-    <CardNote tone="warn">
-
-      Условие работы: код должен соблюдать правила React (Rules of React). Компилятор
-      проверяет это при сборке и **отказывается оптимизировать компонент, за который не смог
-      поручиться**, — молча пропускает его. Отсюда порядок действий: сначала линтер и починка нарушений,
-      потом сам компилятор. Набор флагов меняется от версии к версии — сверяйтесь
-      с документацией компилятора.
-
-    </CardNote>
-  </Card>
-
-  ### Как мерить: `<Profiler>`
+  ### Что измеряет `<Profiler>`
 
   <Card title="Два `Profiler` на одном дереве" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={PROFILER_CODE} />
-
-    <CodeBlock code={PROFILER_LOG.join('\n')} tone="ok" />
+    <CodeBlock lang="text" code={PROFILER_LOG.join('\n')} tone="ok" />
 
     <Md text={PROFILER_NOTE} />
   </Card>
+
+  <Disclosure title="Код примера с двумя вложенными Profiler">
+    <CodeBlock code={PROFILER_CODE} />
+  </Disclosure>
 
   <CardGrid min={290} gap={16} align="start">
     <Card tone="warn" color="tone" pad={16} radius={4} size={15.5} lh={1.6} text={PROFILER_TRAP} />
     <Card tone="err" color="tone" pad={16} radius={4} size={15.5} lh={1.6} text={PROFILER_PROD} />
   </CardGrid>
 
-  <CheckList
-    items={[
-      'Сначала профайлер, потом мемоизация: стоимость вызова зависит от компонента, а `memo` добавляет сравнение пропсов при обновлении родителя.',
-      'Объём обновления можно уменьшить, переместив состояние ближе к месту использования.',
-      'Стабильный элемент, переданный через `children`, позволяет пропустить вызов без `memo`, пока у компонента нет собственной работы.',
-      'Для пропуска через `memo` должны совпасть все props. Проверяйте новые объекты и функции; примитивным значениям ради этого не нужна мемоизация.',
-    ]}
-    size={15.5}
-  />
 </Section>
 
 <Section id="s6" eyebrow="Раздел 6" title="Тонкие места">
@@ -760,7 +565,6 @@ lead="**React отвечает на вопрос «что теперь долж�
   id="s7"
   eyebrow="Раздел 7"
   title="Источники"
-  lead="У React нет спецификации — есть документация и исходники. Поэтому там, где речь о внутренностях, ссылка ведёт прямо в код: он единственный отвечает на вопрос «а как на самом деле»."
 >
   <Card pad={22} radius={5} gap={14}>
     <SourceList items={SOURCES} />

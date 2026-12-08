@@ -19,8 +19,8 @@ export interface KeyChoice {
 }
 
 export const KEYS: KeyChoice[] = [
-  { value: 'num', label: '1', expr: '1', alike: "'1'" },
   { value: 'obj', label: '{ id: 7 }', expr: '{ id: 7 }', alike: '{ id: 7 }' },
+  { value: 'num', label: '1', expr: '1', alike: "'1'" },
   { value: 'toString', label: "'toString'", expr: "'toString'", alike: "'toString'" },
   { value: 'proto', label: "'__proto__'", expr: "'__proto__'", alike: "'__proto__'" },
   { value: 'nan', label: 'NaN', expr: 'NaN', alike: 'NaN' },

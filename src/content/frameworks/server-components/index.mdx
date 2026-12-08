@@ -2,8 +2,8 @@
 title: "Server Components изнутри"
 order: 6
 kicker: фреймворки изнутри
-lead: "Серверный компонент исполняется на сервере и отправляет в браузер не HTML и не свой код, а то, что он вернул: дерево элементов в потоке Flight. По этому потоку видно, как React досылает результат `async`-компонентов, что можно передать клиентскому компоненту через границу `'use client'` и почему в браузер передаётся идентификатор серверной функции."
-summary: "Чем Server Components отличаются от SSR, формат потока Flight строка за строкой, учебный сериализатор, сверенный с настоящим React, граница 'use client' и её ошибки, серверные функции, async-компоненты, Suspense и cache()."
+lead: "У статьи есть текст и кнопка «Нравится». Серверный компонент может прочитать и подготовить текст на сервере. Через поток Flight React передаст результат и ссылку на код кнопки. Этот код выполнится в браузере и сможет реагировать на клики."
+summary: "Что React передаёт по протоколу Flight, как из результата можно получить HTML и где проходит граница между серверным компонентом и интерактивной частью страницы."
 verifiedOn: "react-server-dom-webpack 19.3.0 · React 19.3.0 · Node 26.8.2, продакшен и отладочная сборки; сентябрь 2026"
 nav:
   - { id: s1, label: Не другой SSR }
@@ -79,7 +79,9 @@ import {
 } from './data';
 
 <Section variant="intro" eyebrow="Компоненты, которые остаются на сервере" lead={INTRO_NOTE}>
-  <Glossary items={GLOSSARY} />
+  <Disclosure title="Термины серверных компонентов">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -145,7 +147,9 @@ import {
   <Plain text={PLAIN_FLIGHT} />
 
   <Card title="Сквозной пример: страница поста" titleSize={18} pad={22} gap={14}>
-    <CodeBlock code={PAGE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
+    <Disclosure title="Компоненты страницы поста целиком">
+      <CodeBlock code={PAGE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
+    </Disclosure>
 
     <CardNote tone="prose">
 

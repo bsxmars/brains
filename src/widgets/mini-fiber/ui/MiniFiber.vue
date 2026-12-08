@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Мини-рендерер темы «React изнутри» по шагам: два дерева файберов, текущая единица работы,
- * хуки каждого файбера, журнал операций хоста и лог компонентов.
+ * хуки каждого файбера, журнал операций хоста и журнал компонентов.
  *
  * Ничего заготовленного здесь нет. Код рендерера приходит пропом — это `MINI_REACT_CODE`,
  * та же строка, что напечатана в теме и исполняется тестом, — и `model/session.ts` гоняет его
@@ -126,11 +126,11 @@ const indent = (depth: number) => `padding-left:${8 + depth * 14}px`;
 
     <div class="mf-split">
       <div class="mf-pane">
-        <CodeListing :lines="codeLines" label="сценарий — исполняется как есть" />
+        <CodeListing :lines="codeLines" label="код сценария" />
       </div>
 
       <div class="mf-pane mf-pane--right">
-        <p v-if="failure" class="mf-wait">рендерер упал: {{ failure }}</p>
+        <p v-if="failure" class="mf-wait">Ошибка рендерера: {{ failure }}</p>
         <p v-else-if="!frame" class="mf-wait">рендерер запускается в вашем браузере…</p>
 
         <template v-else>
@@ -142,7 +142,7 @@ const indent = (depth: number) => `padding-left:${8 + depth * 14}px`;
           <div class="mf-trees">
             <div class="mf-tree">
               <div class="t-label">current — на экране</div>
-              <div v-if="!frame.current.length" class="mf-empty">пусто: ещё ничего не закоммичено</div>
+              <div v-if="!frame.current.length" class="mf-empty">Первого коммита ещё не было</div>
               <div
                 v-for="row in frame.current"
                 :key="`c-${row.id}`"
@@ -162,7 +162,7 @@ const indent = (depth: number) => `padding-left:${8 + depth * 14}px`;
 
             <div class="mf-tree mf-tree--wip">
               <div class="t-label">work-in-progress</div>
-              <div v-if="!frame.wip.length" class="mf-empty">нет: рендер не идёт</div>
+              <div v-if="!frame.wip.length" class="mf-empty">Сейчас рабочего дерева нет</div>
               <div
                 v-for="row in frame.wip"
                 :key="`w-${row.id}`"
@@ -189,9 +189,9 @@ const indent = (depth: number) => `padding-left:${8 + depth * 14}px`;
         <ConsoleView :lines="journalShown" label="журнал хоста" empty-label="операций ещё не было" :min-height="120" />
       </div>
       <div class="mf-pane mf-pane--right">
-        <ConsoleView :lines="logShown" label="лог компонентов" empty-label="пока тихо" :min-height="72" />
+        <ConsoleView :lines="logShown" label="журнал компонентов" empty-label="пока нет записей" :min-height="72" />
         <div class="mf-screen">
-          <span class="t-label">хост сейчас</span>
+          <span class="t-label">разметка в контейнере</span>
           <span class="mf-screen__box" data-code>{{ frame?.html || '(пусто)' }}</span>
         </div>
       </div>

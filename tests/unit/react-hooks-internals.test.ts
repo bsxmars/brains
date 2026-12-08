@@ -19,6 +19,7 @@ import {
   SAME_VALUE_CODE,
   SAME_VALUE_LOG,
   SCENARIO_CELLS,
+  SEARCH_STATES,
   SCENARIO_CONTEXT,
   SCENARIO_TEAR_MOUNT_PLAIN,
   SCENARIO_TEAR_MOUNT_SYNC,
@@ -477,6 +478,17 @@ describe('подмены: React в тесте идёт на поддельном
 });
 
 describe('ячейки хуков: форма списка у мини-версии и у файбера React', () => {
+  it('две ячейки Search после каждого действия совпадают с таблицей урока', async () => {
+    const react = await runReact(SCENARIO_CELLS);
+    for (const { action, query, tick } of SEARCH_STATES) {
+      if (action) await react.act(action);
+      const search = findFiber(reactRootFiber(react.container).child, 'Search')!;
+      const first = search.memoizedState as AnyHook;
+      expect([first.memoizedState, first.next?.memoizedState]).toEqual([query, tick]);
+      if (query === 'ш') expect(react.html()).toBe('<p>тёмная: вишня, груша</p>');
+    }
+  });
+
   it('HOOK_CELLS: восемь вызовов — восемь ячеек, но не те же восемь', async () => {
     const react = await runReact(HOOK_CELLS_CODE);
     const mini = runMini(HOOK_CELLS_CODE);

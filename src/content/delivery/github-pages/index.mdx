@@ -2,8 +2,8 @@
 title: 'GitHub Pages: публикация статики'
 order: 6
 kicker: доставка
-lead: "Опубликовать статический сайт — значит положить готовые файлы туда, откуда их будут раздавать. Главная поломка на этом пути одна, и случается она сразу везде: **сайт проекта живёт не в корне домена, а в подкаталоге**. Ссылки, адреса скриптов и пути к файлам, написанные от корня, после переезда ведут мимо сайта. А сборка при этом проходит успешно и ни о чём не предупреждает."
-summary: "Чего у Pages нет (сервера, переписывания адресов, своих заголовков); базовый путь и почему он ломает ссылки; страница 404 и адреса, которые разбирает скрипт в браузере; кеш и хеш в именах файлов; публикация через GitHub Actions и лимиты."
+lead: "На компьютере сайт открылся, а после публикации пропали стили. У сайта проекта на GitHub Pages адрес обычно содержит имя репозитория. Ссылка вида `/style.css` ведёт в корень домена и может пройти мимо опубликованного файла."
+summary: "Как базовый путь, содержимое архива и маршруты влияют на работу опубликованного сайта."
 verifiedOn: "Astro 7.3.2, Node v26.8.2 (macOS, arm64), 15 сентября 2026 — две сборки этого самого сайта, обычная и `--base /repo/`. Всё, что касается самого хостинга (заголовки, редиректы, кеш CDN, свой домен, лимиты), проверено документацией GitHub, а не прогоном, и помечено в тексте"
 nav:
   - { id: s1, label: 'Что это и чего тут нет' }
@@ -25,6 +25,7 @@ import DarkPanel from '@/shared/ui/DarkPanel.astro';
 import DarkText from '@/shared/ui/DarkText.astro';
 import Md from '@/shared/ui/Md.astro';
 import NumberedList from '@/shared/ui/NumberedList.astro';
+import Disclosure from '@/shared/ui/Disclosure.astro';
 import Section from '@/shared/ui/Section.astro';
 import Table from '@/shared/ui/Table.astro';
 import Plain from '@/shared/ui/Plain.astro';
@@ -471,7 +472,9 @@ import {
   запуск по push в main и вручную; build получает право чтения, а право публикации и
   OIDC-токен выдаются только deploy.
 
-  <CodeBlock lang="yaml" code={WORKFLOW_CODE} size={11.5} lh={1.7} pad="14px 16px" />
+  <Disclosure title="Полный workflow сборки и публикации на Pages">
+    <CodeBlock lang="yaml" code={WORKFLOW_CODE} size={11.5} lh={1.7} pad="14px 16px" />
+  </Disclosure>
 
   <Card title="Что делает каждая часть" titleSize={18} pad={22} gap={14}>
     <NumberedList items={WORKFLOW_STEPS} size={14.5} />

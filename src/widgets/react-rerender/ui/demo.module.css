@@ -56,6 +56,7 @@
   min-width: 0;
 }
 .pillsLabel {
+  margin-block-end: 10px;
   padding: 0 6px 0 0;
   font-family: var(--mono);
   font-size: var(--fs-3);
@@ -126,6 +127,9 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+.bar > .actions {
+  align-self: flex-end;
 }
 
 /* ---- Приборы ---- */

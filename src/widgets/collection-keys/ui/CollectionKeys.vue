@@ -17,7 +17,7 @@ import { SegmentedControl } from '@/shared/ui';
 import { KEYS, runKey } from '../model/run';
 import CodeView from '@/shared/ui/CodeView.vue';
 
-const props = defineProps<{ notes: Record<string, string>; caption: string }>();
+const props = defineProps<{ notes: Record<string, string> }>();
 
 const picked = ref(KEYS[0].value);
 const choice = computed(() => KEYS.find((k) => k.value === picked.value) ?? KEYS[0]);
@@ -57,7 +57,6 @@ const options = KEYS.map((k) => ({ value: k.value, label: k.label }));
     <template #footer>
       <div class="ck-foot">
         <Md :text="props.notes[choice.value]" />
-        <Md class="ck-foot__caption" :text="props.caption" />
       </div>
     </template>
   </DemoFrame>
@@ -141,8 +140,5 @@ const options = KEYS.map((k) => ({ value: k.value, label: k.label }));
   font-size: var(--fs-5);
   line-height: 1.55;
   color: var(--prose);
-}
-.ck-foot__caption {
-  color: var(--text-muted);
 }
 </style>

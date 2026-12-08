@@ -32,6 +32,16 @@ describe('elements kinds — проверка утверждений урока'
     ],
     ['[1,2,3] + push(4.5)', 'const a = [1, 2, 3]; a.push(4.5); return a;', 'PACKED_DOUBLE_ELEMENTS'],
     ['дыра за длиной', 'const c = [1, 2, 3]; c[10] = 1; return c;', 'HOLEY_SMI_ELEMENTS'],
+    [
+      'заполнили пропуски отдельными присваиваниями',
+      'const c = [1, 2, 3]; c[10] = 1; for (let i = 3; i < 10; i++) c[i] = 0; return c;',
+      'HOLEY_SMI_ELEMENTS',
+    ],
+    [
+      'вернули целое число после записи строки',
+      "const b = [1, 2, 3]; b[1] = 'str'; b[1] = 2; return b;",
+      'PACKED_ELEMENTS',
+    ],
   ];
 
   for (const [label, body, expected] of cases) {

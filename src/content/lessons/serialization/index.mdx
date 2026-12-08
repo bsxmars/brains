@@ -3,8 +3,8 @@ title: "Копирование и сериализация: JSON и structuredCl
 heading: "Копирование и сериализация: JSON и structuredClone"
 headingWidth: 24
 order: 11
-lead: "Новый внешний объект ещё не означает независимые вложенные данные. Спред сохраняет вложенные ссылки, JSON преобразует значения в текст, а structuredClone создаёт новые поддерживаемые объекты и сохраняет связи между ними. Выбор зависит от того, какие значения и отношения нужно сохранить."
-summary: "Поверхностная копия и обновление одного пути; JSON.stringify и JSON.parse, toJSON, replacer и reviver; structuredClone, общие ссылки, циклы, поддерживаемые типы, передача буфера и восстановление класса из данных; ограничения cloneDeep и учебные модели с проверкой браузером."
+lead: "В заказе две пачки кофе. Поменяем количество на пять в черновике. Как сохранить две пачки в исходном заказе? Это зависит от того, остался ли массив товаров общим после копирования. При отправке заказа в JSON возникает ещё один вопрос — какие данные получатель сможет восстановить из текста."
+summary: "Что останется общим после копирования заказа, какие данные сохранит JSON и как structuredClone обрабатывает вложенные объекты."
 verifiedOn: "Node 24.11.0 (V8 13.6), Chromium 153.0.8010.12 (Playwright 1.63), lodash-es 4.18.1, октябрь 2026: примеры и таблицы исполняет tests/unit/serialization.test.ts; учебные stringify и clone сверены с JSON.stringify и structuredClone на наборе значений и 400 случайных деревьях"
 nav:
   - { id: s1, label: Один уровень }
@@ -16,7 +16,6 @@ nav:
   - { id: s7, label: Источники }
 ---
 
-import Callout from '@/shared/ui/Callout.astro';
 import Disclosure from '@/shared/ui/Disclosure.astro';
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
@@ -34,7 +33,6 @@ import SourceList from '@/widgets/source-list/ui/SourceList.astro';
 import CloneLab from '@/widgets/clone-lab/ui/CloneLab.vue';
 import {
   GLOSSARY,
-  PLAIN_COPY,
   ORDER_CODE,
   SHALLOW_CODE,
   SHALLOW_NOTE,
@@ -63,7 +61,7 @@ import {
   CYCLE_CODE,
   CYCLE_ERROR,
   CYCLE_NOTE,
-  REVIVER_CODE,
+  ORDER_FORMAT_CODE, REVIVER_CODE,
   REVIVER_NOTE,
   PLAIN_REVIVER,
   SOURCE_NOTE,
@@ -102,26 +100,21 @@ import {
   RELATED,
 } from './data';
 
-<Section variant="intro" eyebrow="Три копии" gap={24}>
-  В копии заказа меняют количество товара — и неожиданно меняется исходный заказ.
-  Новый объект был создан, но вложенный массив остался общим. Другой способ может
-  отделить массив, зато превратить дату в строку или не сохранить экземпляр класса.
-  Нужно различать независимость данных, сохранение типов и сохранение связей.
-
-  <Plain text={PLAIN_COPY} />
-
-  <Glossary items={GLOSSARY} />
+<Section variant="intro">
+  <Disclosure title="Словарь терминов копирования и записи в JSON">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="Поверхностная копия"
-  lead="createOrder() создаёт заказ с датой, массивом товаров, множеством меток и пустым промокодом. Каждый вызов даёт новые вложенные объекты. Спред `{ ...order }` создаёт ещё один внешний объект, но сохраняет вложенные ссылки конкретного заказа."
+  title="Почему правка в черновике меняет исходный заказ"
+  lead="Спред `{ ...order }` создаёт новый объект и переносит в него значения свойств. Для `id` это число. Для `items` значение — ссылка на массив товаров. Это и есть поверхностная копия."
 >
-  <Card title="Создать исходный заказ" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  <Disclosure title="Исходный заказ с кофе, датой и метками">
     <CodeBlock code={ORDER_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-  </Card>
+  </Disclosure>
 
   <Card title="Копия спредом" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={SHALLOW_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -131,40 +124,34 @@ import {
     </CardNote>
   </Card>
 
-  <Plain text={PLAIN_SHALLOW} />
+  ### Как оставить в исходном заказе две пачки
 
-  ### Обновить один товар, сохранив исходный заказ
+  <Plain text={PLAIN_SHALLOW} />
 
   <CodeBlock code={UPDATE_CODE} />
   <Md text={UPDATE_NOTE} />
 
-  ### Что спред делает со свойствами
-
-  <Card title="Геттер и скрытое свойство" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  <Disclosure title="Что спред и Object.assign делают с геттерами и скрытыми свойствами">
     <CodeBlock code={GETTER_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    <Md text={GETTER_NOTE} />
+    <Table
+      head={['в оригинале', '`{ ...src }`', '`Object.assign({}, src)`']}
+      rows={SHALLOW_ROWS.map((r) => [r.k, r.spread, r.assign])}
+      tones={SHALLOW_ROWS.map((r) => r.tone)}
+      kinds={['prose', 'prose', 'prose']}
+      cols="minmax(200px,1fr) minmax(200px,1fr) minmax(220px,1.1fr)"
+      minWidth={640}
+    />
+    <Md text={SHALLOW_LINK} />
+  </Disclosure>
 
-    <CardNote tone="prose">
-      <Md text={GETTER_NOTE} />
-    </CardNote>
-  </Card>
-
-  <Table
-    head={['в оригинале', '`{ ...src }`', '`Object.assign({}, src)`']}
-    rows={SHALLOW_ROWS.map((r) => [r.k, r.spread, r.assign])}
-    tones={SHALLOW_ROWS.map((r) => r.tone)}
-    kinds={['prose', 'prose', 'prose']}
-    cols="minmax(200px,1fr) minmax(200px,1fr) minmax(220px,1.1fr)"
-    minWidth={640}
-  />
-
-  <Md text={SHALLOW_LINK} />
 </Section>
 
 <Section
   id="s2"
   eyebrow="Раздел 2"
-  title="Запись в JSON по шагам"
-  lead="JSON проходит всё дерево, поэтому `JSON.parse(JSON.stringify(x))` часто зовут глубокой копией. Но по пути значение превращается в текст, а в JSON есть только шесть видов значений: объект, массив, строка, число, `true`/`false` и `null`. Всё остальное во что-то превращается или пропадает."
+  title="Что остаётся от заказа в тексте JSON"
+  lead="Допустим, заказ нужно отправить на сервер. У получателя будет только текст. `JSON.stringify` запишет названия полей и значения, которые умеет представить в JSON. Ссылка на массив товаров в этот текст не попадёт."
 >
   <Card title="Заказ в JSON" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={STRINGIFY_ORDER_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -174,30 +161,30 @@ import {
     </CardNote>
   </Card>
 
-  <Plain text={PLAIN_SPEC_STEPS} />
+  Получатель увидит название «Кофе» и количество `2`. Он также увидит дату в виде строки,
+  но по пустому объекту `tags` уже не узнает, что в заказе была метка «new».
+  Чтобы передать метки, их нужно записать в подходящей для JSON форме.
 
-  <Card title="Одно свойство — пять шагов" titleSize={17} pad={20} gap={13}>
+  <Disclosure title="В каком порядке stringify вызывает геттер, toJSON и replacer">
+    <Plain text={PLAIN_SPEC_STEPS} />
     <NumberedList items={STRINGIFY_STEPS} size={15.5} />
-  </Card>
-
-  <Callout size={17} lh={1.55} pad="20px 22px">
     <Md text={STRINGIFY_STEPS_NOTE} />
-  </Callout>
+  </Disclosure>
 
-  ### Что во что превращается
-
-  <Table
-    head={['значение', '`JSON.stringify`', 'почему']}
-    rows={STRINGIFY_ROWS.map((r) => [`\`${r.expr}\``, `\`${r.out}\``, r.why])}
-    tones={STRINGIFY_ROWS.map((r) => r.tone)}
-    kinds={['prose', 'prose', 'prose']}
-    cols="minmax(220px,1.1fr) minmax(150px,.8fr) minmax(240px,1.3fr)"
-    minWidth={640}
-  />
+  <Disclosure title="Что вернёт `JSON.stringify` для разных значений">
+    <Table
+      head={['значение', '`JSON.stringify`', 'почему']}
+      rows={STRINGIFY_ROWS.map((r) => [`\`${r.expr}\``, `\`${r.out}\``, r.why])}
+      tones={STRINGIFY_ROWS.map((r) => r.tone)}
+      kinds={['prose', 'prose', 'prose']}
+      cols="minmax(220px,1.1fr) minmax(150px,.8fr) minmax(240px,1.3fr)"
+      minWidth={640}
+    />
+  </Disclosure>
 
   <Md text={STRINGIFY_ERRORS_LINK} />
 
-  ### Replacer: функция и список
+  ### Как выбрать свойства для записи
 
   <Card title="Порядок вызовов" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={REPLACER_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -256,22 +243,26 @@ import {
 <Section
   id="s3"
   eyebrow="Раздел 3"
-  title="JSON.parse и reviver"
-  lead="JSON.parse разбирает текст, но не знает историю его создания. Он не отличит строку с датой от обычной строки и не узнает, что пустой объект раньше был Set. Reviver может заменить разобранное значение, если формат сохранил достаточно данных и код знает, как их интерпретировать."
+  title="Как восстановить заказ из JSON"
+  lead="При разборе JSON получатся новые объекты и массивы. Дата в JSON выглядит как обычная строка. Чтобы восстановить дату, нужно знать, в каком поле её записали. Зато отправитель и получатель могут договориться о формате заказа."
 >
-  <Card title="Reviver восстанавливает дату" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  Запишем `tags` как массив строк, тогда в JSON попадёт `["new"]`.
+  Дату запишем строкой в формате ISO. При чтении функция `reviver` восстановит оба типа по именам полей.
+
+  <CodeBlock code={ORDER_FORMAT_CODE} />
+
+  После разбора у получателя собственный товар с количеством `5` и множество с меткой «new».
+  В исходном заказе всё ещё `2`. Поле `promo` пропущено: если важно отличать отсутствие
+  промокода от отсутствия самого поля, это различие тоже нужно предусмотреть в формате.
+
+  <Disclosure title="В каком порядке reviver получает поля и исходный текст значения">
+    <Plain text={PLAIN_REVIVER} />
     <CodeBlock code={REVIVER_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    <Md text={REVIVER_NOTE} />
+    <Md text={SOURCE_NOTE} />
+  </Disclosure>
 
-    <CardNote tone="prose">
-      <Md text={REVIVER_NOTE} />
-    </CardNote>
-  </Card>
-
-  <Plain text={PLAIN_REVIVER} />
-
-  <Md text={SOURCE_NOTE} />
-
-  ### undefined из reviver
+  ### Как удалить поле при разборе
 
   <Card titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={DROP_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -292,8 +283,8 @@ import {
 <Section
   id="s4"
   eyebrow="Раздел 4"
-  title="Structured clone по шагам"
-  lead="`structuredClone` не переводит значение в текст. Алгоритм из спецификации HTML записывает объекты во внутренний формат и сразу собирает их заново. Поэтому он знает типы, которых в JSON нет, и сохраняет граф ссылок. Тот же алгоритм копирует сообщения `postMessage`."
+  title="Как structuredClone сохраняет связи внутри копии"
+  lead="Теперь нужна независимая копия заказа в памяти. `structuredClone` пройдёт по вложенным объектам, создаст копии и свяжет их между собой. У даты и множества сохранятся их типы, так что правила восстановления для этого заказа писать не придётся."
 >
   <Card title="Тот же заказ" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={CLONE_ORDER_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -302,12 +293,6 @@ import {
       <Md text={CLONE_ORDER_NOTE} />
     </CardNote>
   </Card>
-
-  <Card title="Один объект — шесть шагов" titleSize={17} pad={20} gap={13}>
-    <NumberedList items={CLONE_STEPS} size={15.5} />
-  </Card>
-
-  <Plain text={PLAIN_SLOT} />
 
   ### Общие ссылки и циклы
 
@@ -319,27 +304,32 @@ import {
   <ConceptDiagram data={MEMORY_DIAGRAM} />
   <Md text={MEMORY_MAP_NOTE} />
 
-  ### Буферы и RegExp
+  <Disclosure title="Как алгоритм копирует объект по шагам">
+    <NumberedList items={CLONE_STEPS} size={15.5} />
+    <Plain text={PLAIN_SLOT} />
+  </Disclosure>
 
-  <Card titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={SLOTS_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+  <Disclosure title="Что сохраняется у типизированных массивов и RegExp">
+    <Card titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+      <CodeBlock code={SLOTS_CODE} size={11.5} lh={1.65} pad="14px 16px" />
 
-    <CardNote tone="prose">
-      <Md text={SLOTS_NOTE} />
-    </CardNote>
-  </Card>
+      <CardNote tone="prose">
+        <Md text={SLOTS_NOTE} />
+      </CardNote>
+    </Card>
+  </Disclosure>
 
-  ### Ошибки
+  <Disclosure title="Какие поля сохраняет копия Error">
+    <Card titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+      <CodeBlock code={ERROR_CODE} size={11.5} lh={1.65} pad="14px 16px" />
 
-  <Card titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={ERROR_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+      <CardNote tone="prose">
+        <Md text={ERROR_NOTE} />
+      </CardNote>
+    </Card>
+  </Disclosure>
 
-    <CardNote tone="prose">
-      <Md text={ERROR_NOTE} />
-    </CardNote>
-  </Card>
-
-  ### Отказ посреди обхода
+  ### Что произойдёт при встрече с неподдерживаемым значением
 
   <Card tone="warn" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={THROW_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -361,15 +351,13 @@ import {
 
   ### Экземпляр класса
 
-  <Card titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  <Md text={MONEY_NOTE} />
+
+  <Disclosure title="Код класса Money и восстановление цены из данных">
     <CodeBlock code={MONEY_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+  </Disclosure>
 
-    <CardNote tone="prose">
-      <Md text={MONEY_NOTE} />
-    </CardNote>
-  </Card>
-
-  ### Что доезжает, что падает, что теряется
+  ### Какие типы и свойства сохраняются
 
   <CardGrid min={290} gap={14} align="start">
     <Card tone="ok" title={CLONE_GROUPS[0].t} titleSize={16.5} pad={20} gap={10} size={15} lh={1.6} text={CLONE_GROUPS[0].d} />
@@ -393,31 +381,30 @@ import {
   id="s5"
   eyebrow="Раздел 5 · демо"
   eyebrowTone="demo"
-  title="Три способа рядом"
-  lead="JSON туда и обратно, structuredClone и cloneDeep из lodash дают разные результаты на одном значении. Важно проверить не только успешное завершение, но и типы, общие ссылки, свойства и поведение полученного объекта."
+  title="Что сохранится при копировании одного заказа"
+  lead="Спред оставляет общий массив товаров. После записи в JSON и разбора массив будет новым, но типы придётся восстанавливать. После `structuredClone` у копии свой товар, дата остаётся датой, а метки — множеством."
 >
-  <Table
-    head={COMPARE_HEAD}
-    rows={COMPARE_ROWS.map((r) => [r.k, r.json, r.clone, r.lodash])}
-    kinds={['prose', 'prose', 'prose', 'prose']}
-    cols="minmax(170px,.9fr) minmax(160px,.9fr) minmax(170px,1fr) minmax(220px,1.3fr)"
-    minWidth={760}
-  />
-
-  <Md text={COMPARE_NOTE} />
-
-  <Card tone="warn" title="cloneDeep и приватные поля" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={LODASH_CLASS_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-  </Card>
-
-  ### Практика: спред и учебные алгоритмы против браузера
-
   <CloneLab client:visible stringifyCode={STRINGIFY_CODE} cloneCode={CLONE_CODE} samples={DEMO_SAMPLES} caption={DEMO_CAPTION} />
 
+  <Disclosure title="Чем cloneDeep из lodash отличается от JSON и structuredClone">
+    <Table
+      head={COMPARE_HEAD}
+      rows={COMPARE_ROWS.map((r) => [r.k, r.json, r.clone, r.lodash])}
+      kinds={['prose', 'prose', 'prose', 'prose']}
+      cols="minmax(170px,.9fr) minmax(160px,.9fr) minmax(170px,1fr) minmax(220px,1.3fr)"
+      minWidth={760}
+    />
+
+    <Md text={COMPARE_NOTE} />
+
+    <Card tone="warn" title="cloneDeep и приватные поля" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+      <CodeBlock code={LODASH_CLASS_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    </Card>
+  </Disclosure>
+
   Если нужно сохранить поведение класса, задайте формат его данных и функцию восстановления,
-  как `Money.toDTO()` и `Money.from()` в разделе [«Structured clone по шагам»](#s4).
-  Для обновления состояния достаточно скопировать изменяемый путь. Для передачи в сеть
-  выбирают формат данных; наличие подходящей функции копирования этот выбор не заменяет.
+  как `Money.toDTO()` и `Money.from()` в [примере с классом Money](#s4).
+  Для обновления количества товара достаточно скопировать путь от заказа до этого товара.
 </Section>
 
 <Section id="s6" eyebrow="Раздел 6" title="Тонкие места">
@@ -425,7 +412,7 @@ import {
 </Section>
 
 <Section id="s7" eyebrow="Раздел 7" title="Источники">
-  <Card title="Источники" titleSize={18} pad={22} gap={14}>
+  <Card pad={22} gap={14}>
 
     <SourceList items={SOURCES} />
   </Card>

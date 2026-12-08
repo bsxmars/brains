@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFlash, useRenderCount } from '@/features/count-renders';
 import { Btn, Frame, Pills } from './parts';
 import s from './demo.module.css';
@@ -28,29 +28,26 @@ const INITIAL: Item[] = [
   { id: 'c', title: 'Задача C', seed: 'ccc' },
 ];
 
-/** Сквозная нумерация смонтированных строк: номер выдаётся один раз и живёт с фибером. */
-let mounted = 0;
-
-function Row({ row }: { row: Item }) {
+function Row({ row, allocateNumber }: { row: Item; allocateNumber: () => number }) {
   const renders = useRenderCount();
   const ref = useFlash<HTMLLIElement>();
-  const [fiber] = useState(() => ++mounted);
+  const [fiber] = useState(allocateNumber);
   const [text, setText] = useState(row.seed);
 
-  const own = text === row.seed;
+  const matchesSeed = text === row.seed;
 
   return (
     <li className={s.listRow} ref={ref} data-flash="off">
       <span className={s.rowTitle}>{row.title}</span>
-      <span className={s.rowId} data-meter>{`фибер #${fiber} · вызовов: ${renders}`}</span>
+      <span className={s.rowId} data-meter>{`экземпляр #${fiber} · вызовов: ${renders}`}</span>
       <input
         className={s.input}
         value={text}
         aria-label={`состояние строки «${row.title}»`}
         onChange={(event) => setText(event.target.value)}
       />
-      <span className={s.badge} data-tone={own ? 'ok' : 'err'}>
-        {own ? 'своё' : 'чужое'}
+      <span className={s.badge} data-tone={matchesSeed ? 'ok' : 'err'}>
+        {matchesSeed ? 'исходный текст' : 'текст отличается'}
       </span>
     </li>
   );
@@ -61,6 +58,10 @@ export default function ListKeys() {
   const [rows, setRows] = useState<Item[]>(INITIAL);
   const [generation, setGeneration] = useState(0);
 
+  const mounted = useRef(0);
+  const nextItemId = useRef(0);
+  const allocateNumber = () => ++mounted.current;
+
   const reset = (mode: 'index' | 'id' = keyMode) => {
     setKeyMode(mode);
     setRows(INITIAL);
@@ -68,8 +69,10 @@ export default function ListKeys() {
   };
 
   const removeFirst = () => setRows((list) => list.slice(1));
-  const insertFirst = () =>
-    setRows((list) => [{ id: `n${generation}-${list.length}`, title: 'Новая', seed: 'новое' }, ...list]);
+  const insertFirst = () => {
+    const item = { id: `new-${++nextItemId.current}`, title: 'Новая', seed: 'новое' };
+    setRows((list) => [item, ...list]);
+  };
   const reverse = () => setRows((list) => [...list].reverse());
 
   return (
@@ -98,21 +101,21 @@ export default function ListKeys() {
       }
       foot={
         <span>
-          «Своё» значит, что текст в поле — тот, что задан этой строке при монтировании.
-          «Чужое» — состояние досталось от прежнего жильца фибера.
+          Номер присваивается при монтировании строки. Метка показывает, совпадает ли текст поля
+          с исходным текстом текущей задачи.
         </span>
       }
     >
       <ul className={s.list} key={`${keyMode}-${generation}`}>
         {rows.map((row, index) => (
-          <Row key={keyMode === 'index' ? index : row.id} row={row} />
+          <Row key={keyMode === 'index' ? index : row.id} row={row} allocateNumber={allocateNumber} />
         ))}
       </ul>
 
       <p className={s.verdict} data-tone={keyMode === 'index' ? 'err' : 'ok'}>
         {keyMode === 'index'
-          ? 'Ключ — позиция. Удалили первую — и React переиспользовал фибер «Задачи A» для «Задачи B»: тип совпал, значит обновились только пропсы, а хуки остались от прежней сущности.'
-          : 'Ключ — идентичность. React находит фибер каждой задачи по её id, состояние едет вместе с ней, а удаляется ровно тот компонент, который исчез из списка.'}
+          ? 'С индексом в качестве ключа состояние остаётся на прежней позиции. После удаления A первая строка получит данные B, но сохранит текст A.'
+          : 'С ключом task.id номер экземпляра и введённый текст сохраняются за задачей при перестановке.'}
       </p>
     </Frame>
   );

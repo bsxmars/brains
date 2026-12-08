@@ -4,8 +4,8 @@ heading: "Внедрение зависимостей во фреймворка�
 headingWidth: 24
 order: 25
 kicker: фреймворки изнутри
-lead: "Компонент просит «дайте логгер» — и получает чей-то. Чей именно, решает не он, а дерево над ним: Angular обходит иерархию инжекторов с флагами, Vue ищет по цепочке прототипов, React — ближайший провайдер. Как устроен каждый поиск, где они расходятся и почему один и тот же запрос в трёх фреймворках даёт разные ответы."
-summary: "Зачем DI — замена реализации в тестах и экземпляр на поддерево, Vue — объект provides с прототипом родителя, ключ-символ, значение по умолчанию и ref, React — ближайший провайдер, `Object.is` и `use(Context)`, Angular — EnvironmentInjector и ElementInjector, `providedIn: 'root'`, четыре вида провайдеров, `multi`, `InjectionToken`, флаги `optional`/`self`/`skipSelf`/`host`, `NG0200` и `NG0201`, и учебный инжектор, сверенный с Angular 21, Vue 3.5 и React 19."
+lead: "Корзине нужен клиент API, чтобы узнать цены. Если корзина получает его извне, приложение может передать настоящий клиент, а тест — клиент с заранее известными ценами. За выбор отвечает провайдер. Angular, Vue и React по-разному ищут его в дереве."
+summary: "Как компонент получает зависимость, почему у соседних веток могут быть разные экземпляры и где начинается поиск в Angular, Vue и React."
 verifiedOn: "@angular/core 21.2.25 (JIT), Vue 3.5.42, React 19.3.0, pinia 4.0.3, happy-dom 20.14.5, TypeScript 6.0.3, Node 24.11.0, октябрь 2026: примеры исполнены, учебный инжектор и учебные provide/inject и контекст сверены с настоящими фреймворками на одних деревьях в tests/unit/dependency-injection.test.ts"
 nav:
   - { id: s1, label: Зачем }
@@ -21,7 +21,6 @@ nav:
 
 import Disclosure from '@/shared/ui/Disclosure.astro';
 import ConceptDiagram from '@/shared/ui/ConceptDiagram.astro';
-import Callout from '@/shared/ui/Callout.astro';
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
 import CardNote from '@/shared/ui/CardNote.astro';
@@ -97,20 +96,7 @@ import {
 } from './data';
 
 <Section variant="intro" eyebrow="Кто даёт зависимость" gap={24}>
-  <Callout size={19} pad="24px 26px">
-
-    Класс не создаёт то, что ему нужно, а **просит по токену**. Ответ даёт дерево над ним:
-    ближайшее подходящее место, где для этого токена записан провайдер. Поменяли провайдер — поменялся
-    ответ, а код того, кто просит, остался прежним.
-
-  </Callout>
-
-  Во всех трёх фреймворках это одна идея: компонент называет токен, а значение находится
-  по правилам иерархии. Angular дополнительно использует инжекторы окружения, которые
-  не совпадают с деревом компонентов. Различаются правила поиска. Angular держит отдельный
-  инжектор у каждого элемента с компонентом, умеет создавать объекты сам и понимает флаги
-  «только у себя», «начиная с родителя», «не дальше хоста». Vue хранит провайдеры в объектах,
-  связанных прототипами, и ищет оператором `in`. React берёт ближайший `<Ctx value>` выше.
+  Токен — ключ, по которому компонент просит зависимость. Можно задать один клиент API для всего приложения и другой для отдельной ветки. Чтобы понять, какой клиент получит корзина, нужно знать, откуда фреймворк начинает поиск.
 
   <Plain text={PLAIN_DI} />
 
@@ -159,7 +145,9 @@ import {
   <Plain text={PLAIN_PROVIDES} />
 
   <Card title="Одно приложение, четыре компонента" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock lang="ts" code={VUE_CHAIN_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    <Disclosure title="Как компоненты Vue передают тему друг другу">
+      <CodeBlock lang="ts" code={VUE_CHAIN_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    </Disclosure>
 
     <CodeBlock code={VUE_CHAIN_OUT.join('\n')} tone="ok" size={11.5} lh={1.65} pad="14px 16px" />
   </Card>
@@ -194,7 +182,9 @@ import {
   ### Реактивность — не от inject
 
   <Card title="Число и ref рядом" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock lang="ts" code={VUE_REACTIVE_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    <Disclosure title="Как меняются обычное число и ref после передачи через provide">
+      <CodeBlock lang="ts" code={VUE_REACTIVE_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    </Disclosure>
 
     <CodeBlock code={VUE_REACTIVE_OUT.join('\n')} tone="ok" size={11.5} lh={1.65} pad="14px 16px" />
 
@@ -292,7 +282,9 @@ import {
   ### Флаги: вложенное меню
 
   <Card title="Меню в меню: родитель через skipSelf" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={MENU_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    <Disclosure title="Как вложенное меню находит родителя через skipSelf">
+      <CodeBlock code={MENU_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    </Disclosure>
 
     <CodeBlock code={MENU_OUT.join('\n')} tone="ok" size={11.5} lh={1.65} pad="14px 16px" />
   </Card>

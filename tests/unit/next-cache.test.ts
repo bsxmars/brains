@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import * as t from '@/content/frameworks/next-cache/data';
@@ -200,6 +201,9 @@ it('редакционная граница: четыре кеша не обяз
   expect(t.LAYERS_NOTE).toContain('не четыре обязательных шага');
   expect(t.DEMO_CAPTION).toContain('без нового render');
   expect(t.USE_CACHE_NOTE).toContain('пререндерятся автоматически без директивы');
+  // Вступление к разделу тоже должно допускать статику без 'use cache'.
+  const lesson = readFileSync(new URL('../../src/content/frameworks/next-cache/index.mdx', import.meta.url), 'utf8');
+  expect(lesson).not.toContain('всё остальное считается динамическим');
   expect(t.USE_CACHE_NOTE).not.toContain('Всё, что не помечено');
   expect(t.USE_CACHE_NOTE).toContain('существовала и в Next 15');
   // Источник: nextjs.org/docs/app/api-reference/directives/use-cache → Version History:

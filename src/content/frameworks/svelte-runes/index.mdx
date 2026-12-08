@@ -4,8 +4,8 @@ heading: "Svelte 5 изнутри: руны и компилятор"
 headingWidth: 24
 order: 22
 kicker: фреймворки изнутри
-lead: "Компилятор Svelte превращает шаблон в копирование готового HTML и прямые записи в узлы, а руны — в граф сигналов. Как граф отмечает устаревшее битами флагов и одним счётчиком записей, как запись откладывает эффекты, а чтение derived может пересчитать значение синхронно, чем `$state` с объектом отличается от `$state.raw` и что стало с `let` и `$:`."
-summary: "Настоящий вывод `svelte/compiler` 5.57.1 для компонента со списком, флаги `CLEAN`/`DIRTY`/`MAYBE_DIRTY` и номера записей, пакет и `flushSync`, порядок шаблона и `$effect`, Proxy против `$state.raw`, `{#each}` с ключом и без, режим совместимости — и мини-руны, которые на девяти сценариях дают тот же журнал, что Svelte."
+lead: "Когда меняется число в счётчике, Svelte может обновить только надпись. Компилятор заранее создаёт код, который находит её в DOM, а при запуске связывает надпись с состоянием. Затем запись в `$state` запускает нужное обновление."
+summary: "Что Svelte 5 делает с `$state`, `$derived` и `$effect`, когда пересчитывается значение и какие узлы меняются при обновлении списка."
 verifiedOn: "svelte 5.57.1, happy-dom 20.14.5, Chromium 153.0.8010.12 (Playwright 1.63), Node 24.11.0, октябрь 2026: вывод компилятора, журналы сценариев и счётчики компонентов пересобираются tests/unit/svelte-runes.test.ts; мини-руны сверены с svelte/internal/client на всех сценариях"
 nav:
   - { id: s1, label: Вывод компилятора }
@@ -114,7 +114,9 @@ import {
 
   <Plain text={PLAIN_INTRO} />
 
-  <Glossary items={GLOSSARY} />
+  <Disclosure title="Термины Svelte">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -128,9 +130,9 @@ import {
       <CodeBlock lang="svelte" code={TODOS_SRC} size={11.5} lh={1.65} pad="14px 16px" />
     </Card>
 
-    <Card title="Вывод компилятора" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+    <Disclosure title="Во что Svelte компилирует список дел">
       <CodeBlock lang="jsx" code={TODOS_OUT} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+    </Disclosure>
   </CardGrid>
 
   <CardGrid min={290} gap={14} align="start">
@@ -257,7 +259,9 @@ import {
 >
   <Plain text={PLAIN_PROXY} />
 
-  <CodeBlock code={STEP_PROXY} />
+  <Disclosure title="Как учебная версия отслеживает чтения и записи свойств">
+    <CodeBlock code={STEP_PROXY} />
+  </Disclosure>
 
   <Card title="Конец мини-рун: корень эффектов и экспорт" titleSize={16} pad={18} radius={5} gap={10} size={15.5}>
     <CodeBlock code={STEP_EXPORT} size={11.5} lh={1.65} pad="14px 16px" />
@@ -274,9 +278,9 @@ import {
       <CodeBlock lang="svelte" code={CART_SRC} size={11.5} lh={1.65} pad="14px 16px" />
     </Card>
 
-    <Card title="Вывод компилятора" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+    <Disclosure title="Код корзины после компиляции">
       <CodeBlock lang="jsx" code={CART_OUT} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+    </Disclosure>
   </CardGrid>
 
   <Table

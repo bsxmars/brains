@@ -32,7 +32,7 @@ function Child({ data, withMemo }: ChildProps) {
       renders={renders}
       memo={withMemo}
       innerRef={ref}
-      note="тяжёлый список — тот, чей ре-рендер и хочется убрать"
+      note="получает список и обработчик выбора"
       value={`получил элементов: ${data.length}`}
     />
   );
@@ -67,7 +67,7 @@ function Lab({ withMemo, stableData, stableCallback }: LabProps) {
       name="Page"
       renders={renders}
       innerRef={ref}
-      note="родитель: держит фильтр и постороннее состояние"
+      note="хранит фильтр и отдельный счётчик"
       value={`постороннее состояние: ${unrelated}`}
       extra={
         <>
@@ -136,8 +136,7 @@ export default function MemoLab() {
       }
       foot={
         <span>
-          Кнопка меняет состояние, от которого ребёнок не зависит вовсе. Всё, что решает
-          его судьбу, — сравнение ссылок в пропсах.
+          Кнопка обновляет счётчик в Page. Фильтр остаётся прежним.
         </span>
       }
     >
@@ -155,13 +154,13 @@ export default function MemoLab() {
           tone={stableData === 'on' && stableCallback === 'on' ? 'ok' : 'warn'}
         />
         <Stat
-          label="ребёнок уйдёт в bailout"
+          label="пропуск вызова Child при нажатии"
           value={all ? 'да' : 'нет'}
           tone={all ? 'ok' : 'warn'}
           note={
             withMemo === 'off'
-              ? 'без memo сравнивать пропсы некому: useMemo и useCallback здесь — чистый расход'
-              : 'memo сравнивает каждый проп через Object.is; одного отличия достаточно'
+              ? 'без memo обновление Page вызывает Child даже при прежних пропсах'
+              : 'memo сравнивает каждый проп через Object.is'
           }
         />
       </div>

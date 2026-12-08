@@ -2,8 +2,8 @@
 title: "Числа в JS: IEEE 754, Smi и BigInt"
 headingWidth: 24
 order: 5
-lead: "Значения типа `number` подчиняются формату IEEE 754 binary64: он определяет точность, округление и особые значения. Отсюда `0.1 + 0.2` и потеря больших целых. Как движок физически хранит число — отдельный вопрос: V8 использует Smi, HeapNumber и массивы double. Для точных целых произвольной длины есть `BigInt`."
-summary: "Биты double и его точное десятичное значение; почему `0.1 + 0.2 !== 0.3` и как сравнивать с допуском; `MAX_SAFE_INTEGER` и JSON с большими id; `-0` и `NaN`; печать, `toFixed` и банковское округление; `BigInt` и `asIntN`; побитовые операции и `ToInt32`; Smi и HeapNumber в V8 — границы в Node и Chrome и байты на элемент; деньги в целых."
+lead: "Почему `0.1 + 0.2` даёт `0.30000000000000004`? У числа типа `number` ограниченная точность: некоторые десятичные дроби в нём представлены приближённо. Округление затрагивает и большие целые числа, для которых в JS есть отдельный тип `BigInt`."
+summary: "Откуда берутся ошибки округления, когда целое число теряет точность и как считать суммы в копейках."
 verifiedOn: "Node 24.11.0 (V8 13.6) и 26.8.2 (V8 14.6), Chromium 153.0.8010.12, Firefox 155, WebKit 26.6, октябрь 2026: таблицы выражений исполняет tests/unit/numbers.test.ts; учебные функции сверены с Float64Array, toFixed и x | 0 на сотнях тысяч чисел; Smi и байты на элемент — %IsSmi, %DebugPrint и heapUsed в отдельном процессе Node, колонка Chromium — стенд. Без таймерных замеров"
 nav:
   - { id: s1, label: Устройство double }
@@ -106,7 +106,9 @@ import {
 
   <Plain text={PLAIN_DOUBLE} />
 
-  <Glossary items={GLOSSARY} />
+  <Disclosure title="Обозначения числовых форматов">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -477,7 +479,9 @@ import {
 
   Пример ограничивает число получателей диапазоном от 1 до 1000.
 
-  <CodeBlock code={MONEY_EXACT_CODE} />
+  <Disclosure title="Как разобрать цену и разделить сумму в копейках">
+    <CodeBlock code={MONEY_EXACT_CODE} />
+  </Disclosure>
 
   <CodeBlock code={MONEY_EXAMPLE_CODE} />
 

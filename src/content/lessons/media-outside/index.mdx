@@ -2,8 +2,8 @@
 title: "Плеер вне вкладки: Picture-in-Picture, Media Session и захват экрана"
 headingWidth: 24
 order: 26
-lead: "`requestPictureInPicture` выносит видео в маленькое окно поверх всех программ, а `documentPictureInPicture` — целый кусок страницы с кнопками. Media Session отдаёт кнопки плеера шторке телефона, клавиатуре и наушникам. `getDisplayMedia` показывает экран человека в вашем `<video>`. Окна и захват открываются только сразу после клика, а отказы у них в разных движках разные."
-summary: "`requestPictureInPicture` и `PictureInPictureWindow`; почему окно открывается только по клику и сколько живёт временная активация; Document PiP — перенос элемента и стилей, одно окно на вкладку; Media Session — метаданные, действия и `setPositionState`, что из этого знает каждый движок; `getDisplayMedia`, `displaySurface`, звук вкладки, `CaptureController` и два способа закончить показ; как проверить всё это в Chromium без окна."
+lead: "Когда пользователь переключается на другую вкладку, видео можно оставить в плавающем окне. Через Media Session страница может реагировать на кнопку паузы в наушниках. А для демонстрации экрана браузер просит пользователя выбрать окно или вкладку."
+summary: "Как оставить видео в плавающем окне, поставить его на паузу с наушников и включить демонстрацию экрана."
 verifiedOn: "Playwright 1.63: Chromium 153, Firefox 155, WebKit 26.6, ноябрь 2026. Каждый пример с выводом и каждая таблица отказов исполняются tests/e2e/media-outside.spec.ts; захват экрана — на поддельном экране Chromium"
 nav:
   - { id: s1, label: Картинка в картинке }
@@ -140,7 +140,9 @@ import {
   lead="В обычное окно «картинка в картинке» помещается только кадр видео. `documentPictureInPicture.requestWindow` открывает поверх всех программ окно с целым документом. Туда переносят плеер с кнопками, субтитры, таймер, окошко звонка."
 >
   <CodeBlock lang="html" code={DPIP_MARKUP} />
-  <CodeBlock code={DPIP_CODE} />
+  <Disclosure title="Как перенести плеер в отдельное окно и вернуть на страницу">
+    <CodeBlock code={DPIP_CODE} />
+  </Disclosure>
 
   <CodeBlock lang="text" code={DPIP_OUT} tone="ok" />
 
@@ -160,7 +162,9 @@ import {
   lead="Кнопки «пауза» и «следующий трек» есть в шторке телефона, на клавиатуре, на наушниках и на экране блокировки. Нажимает их человек, а сигнал получает браузер. `navigator.mediaSession` говорит браузеру, что сейчас играет и что делать по каждой кнопке."
 >
   <CodeBlock lang="html" code={MS_MARKUP} />
-  <CodeBlock code={MS_CODE} />
+  <Disclosure title="Как связать кнопки плеера с Media Session">
+    <CodeBlock code={MS_CODE} />
+  </Disclosure>
 
   <CodeBlock lang="text" code={MS_OUT} tone="ok" />
 
@@ -209,7 +213,9 @@ import {
   lead="`getDisplayMedia` просит человека выбрать, что показать: весь экран, окно программы или вкладку. Ответ — `MediaStream`, такой же, как с камеры. Его показывают в `<video>`, записывают в файл или отправляют собеседнику."
 >
   <CodeBlock lang="html" code={GDM_MARKUP} />
-  <CodeBlock code={GDM_CODE} />
+  <Disclosure title="Как начать и остановить показ экрана">
+    <CodeBlock code={GDM_CODE} />
+  </Disclosure>
 
   <CodeBlock lang="text" code={GDM_OUT} tone="ok" />
 

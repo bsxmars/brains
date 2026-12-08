@@ -2,8 +2,8 @@
 title: "Vue 3 изнутри: своя реактивность"
 order: 11
 kicker: фреймворки изнутри
-lead: "После трёх записей компонент обновляется один раз, а закрытая ветка перестаёт зависеть от своих данных. Эти наблюдения можно получить из небольшой реализации: Proxy замечает чтения, Dep хранит подписчиков и версии, эффект перестраивает связи, планировщик объединяет задания. На разобранных сценариях её поведение сверено с Vue 3.5."
-summary: "Мини-Vue за шесть шагов — `reactive`, `track`/`trigger`, `effect`, `ref`, `computed`, планировщик — исполняется в демо и сверяется тестом с `@vue/runtime-core` 3.5 в обеих сборках."
+lead: "Пока блок раскрыт, его шаблон читает текст и зависит от него. Когда блок закрывают, следующее выполнение пропускает это чтение. Vue обновляет подписки, поэтому дальнейшая правка скрытого текста сама по себе больше не вызывает этот рендер."
+summary: "Как `reactive` замечает чтения и записи, как эффект меняет свои подписки и почему три записи подряд могут дать одно обновление компонента."
 verifiedOn: Vue 3.5.42 · Node 26.8.2
 nav:
   - { id: s1, label: reactive }
@@ -65,7 +65,9 @@ import {
 >
   <Plain text={PLAIN_PROXY} />
 
-  <CodeBlock code={STEP_REACTIVE} />
+  <Disclosure title="Как reactive создаёт прокси">
+    <CodeBlock code={STEP_REACTIVE} />
+  </Disclosure>
 
   ### Почему `Reflect` и `receiver`
 
@@ -94,7 +96,9 @@ import {
 
   <CodeBlock lang="text" code={TABLE_SHAPE} />
 
-  <CodeBlock code={STEP_TRACK} />
+  <Disclosure title="Как track и trigger работают с таблицей подписок">
+    <CodeBlock code={STEP_TRACK} />
+  </Disclosure>
 
   <CardGrid min={290} gap={16} align="start">
     <Card title="`activeEffect`: кого записывать" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={ACTIVE_NOTE} />
@@ -137,7 +141,9 @@ import {
   title="`effect`: запуск, сбор, очистка"
   lead="Эффект — функция плюс память о том, что она прочитала. Запуск устроен в четыре хода: стереть старые связи, объявить себя `activeEffect`, выполнить функцию — все чтения запишутся на него, — вернуть `activeEffect` прежнему владельцу."
 >
-  <CodeBlock code={STEP_EFFECT} />
+  <Disclosure title="Как effect обновляет подписки при каждом вызове">
+    <CodeBlock code={STEP_EFFECT} />
+  </Disclosure>
 
   ### Зачем стирать связи перед каждым запуском
 
@@ -183,7 +189,9 @@ import {
 >
   <Plain text={PLAIN_COMPUTED} />
 
-  <CodeBlock code={STEP_COMPUTED} />
+  <Disclosure title="Как computed хранит результат и проверяет зависимости">
+    <CodeBlock code={STEP_COMPUTED} />
+  </Disclosure>
 
   <CardGrid min={290} gap={16} align="start">
     <Card title="Ленивость и кеш" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={LAZY_NOTE} />
@@ -224,7 +232,9 @@ import {
 >
   <Plain text={PLAIN_QUEUE} />
 
-  <CodeBlock code={STEP_SCHEDULER} />
+  <Disclosure title="Как планировщик объединяет задания">
+    <CodeBlock code={STEP_SCHEDULER} />
+  </Disclosure>
 
   <CardGrid min={260} gap={14} align="start">
     {QUEUE_FACTS.map((fact) => (

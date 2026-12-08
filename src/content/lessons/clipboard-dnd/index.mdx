@@ -2,8 +2,8 @@
 title: "Буфер обмена и перетаскивание"
 headingWidth: 24
 order: 27
-lead: "Как скопировать команду по кнопке, обработать вставку и перенести карточку или файл. Браузер ограничивает доступ к данным: у Async Clipboard это разрешения и действие человека, у событий — ещё и время, когда обработчик может прочитать или записать содержимое."
-summary: "`writeText` и `readText`: жест, фокус, разрешение и `NotAllowedError`; события `copy`, `cut`, `paste` и подмена копируемого; картинка из буфера файлом; `ClipboardItem`, разрешённые типы в трёх движках, чистка HTML и свои форматы `web `; `draggable`, `dragover` и `drop`, `effectAllowed` и `dropEffect`; что видно в каком событии; файлы и папки из системы, `webkitGetAsEntry`; перетаскивание и клавиатура."
+lead: "Кнопка «Скопировать» записывает текст в буфер обмена. При вставке или перетаскивании браузер передаёт данные обработчику события. От выбранного способа зависит, какие данные страница может прочитать и в какой момент."
+summary: "Как скопировать текст по кнопке, получить данные при вставке и принять перетащенный файл."
 verifiedOn: "Chromium 153, Firefox 155 и WebKit 26.6 из Playwright 1.63, macOS arm64, ноябрь 2026: каждый пример исполняет tests/e2e/clipboard-dnd.spec.ts, файлы из системы бросаются настоящим drop через DevTools"
 nav:
   - { id: s1, label: Копировать по кнопке }
@@ -345,7 +345,9 @@ import {
 >
   <CodeBlock lang="html" code={FILE_DROP_MARKUP} />
 
-  <CodeBlock code={FILE_DROP_CODE} />
+  <Disclosure title="Обработчики перетаскивания и чтения файлов">
+    <CodeBlock code={FILE_DROP_CODE} />
+  </Disclosure>
 
   <CodeBlock lang="text" code={FILE_DROP_OUT.join('\n')} tone="ok" />
 

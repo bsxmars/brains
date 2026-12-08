@@ -221,79 +221,78 @@ const indent = (depth: number) => `padding-left:${6 + depth * 14}px`;
       </div>
     </template>
 
-    <div class="ml-split">
-      <div class="ml-pane">
-        <CodeListing :lines="codeLines" label="сценарий — исполняется как есть" />
-      </div>
+    <details class="ml-source">
+      <summary>Код сценария «{{ scenario.label }}»</summary>
+      <CodeListing :lines="codeLines" />
+    </details>
 
-      <div class="ml-pane ml-pane--right">
-        <p v-if="failure" class="ml-wait">мини-реализация упала: {{ failure }}</p>
-        <p v-else-if="!frame" class="ml-wait">мини-реализация запускается в вашем браузере…</p>
+    <div class="ml-pane ml-pane--right">
+      <p v-if="failure" class="ml-wait">Ошибка рендерера: {{ failure }}</p>
+      <p v-else-if="!frame" class="ml-wait">Сценарий запускается…</p>
 
-        <template v-else>
-          <div class="ml-now" :data-kind="frame.kind">
-            <span class="ml-now__head">
-              <span class="ml-now__kind">{{ KIND_LABEL[frame.kind] }}</span>
-              <span class="ml-now__time">t = {{ frame.time }} мс</span>
-            </span>
-            <span class="ml-now__text">{{ frame.text }}</span>
+      <template v-else>
+        <div class="ml-now" :data-kind="frame.kind">
+          <span class="ml-now__head">
+            <span class="ml-now__kind">{{ KIND_LABEL[frame.kind] }}</span>
+            <span class="ml-now__time">t = {{ frame.time }} мс</span>
+          </span>
+          <span class="ml-now__text">{{ frame.text }}</span>
+        </div>
+
+        <div class="ml-block">
+          <div class="t-label">полосы корня</div>
+          <div class="ml-bits" data-code>
+            pendingLanes = {{ frame.pending }} · {{ binary(frame.pending) }}
+          </div>
+          <div class="ml-lanes">
+            <div
+              v-for="lane in laneRows"
+              :key="lane.bit"
+              class="ml-lane"
+              :data-tone="lane.tone"
+              :data-on="lane.pending || undefined"
+              :data-render="lane.rendering || undefined"
+            >
+              <span class="ml-lane__bit">{{ lane.pending ? '1' : '0' }}</span>
+              <span class="ml-lane__name">{{ lane.name }}</span>
+              <span class="ml-lane__shift">{{ lane.shift }}</span>
+              <span v-if="lane.rendering" class="ml-tag ml-tag--render">рендерится</span>
+              <span v-if="lane.suspended" class="ml-tag ml-tag--sleep">спит на промисе</span>
+              <span v-if="lane.expired" class="ml-tag ml-tag--late">просрочена</span>
+              <span v-if="lane.expires" class="ml-lane__due">{{ lane.expires }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ml-cols">
+          <div class="ml-block">
+            <div class="t-label">
+              дерево в работе{{ frame.renderLane ? ` · ${laneName(frame.renderLane)}` : '' }}
+            </div>
+            <div v-if="!frame.wip.length" class="ml-empty">нет: рендер не идёт</div>
+            <div
+              v-for="(row, i) in frame.wip"
+              :key="i"
+              class="ml-row"
+              :data-state="row.state"
+              :style="indent(row.depth)"
+            >
+              <span class="ml-row__mark">{{ row.state === 'done' ? '✓' : row.state === 'next' ? '→' : '·' }}</span>
+              {{ row.label }}
+            </div>
           </div>
 
           <div class="ml-block">
-            <div class="t-label">полосы корня</div>
-            <div class="ml-bits" data-code>
-              pendingLanes = {{ frame.pending }} · {{ binary(frame.pending) }}
-            </div>
-            <div class="ml-lanes">
-              <div
-                v-for="lane in laneRows"
-                :key="lane.bit"
-                class="ml-lane"
-                :data-tone="lane.tone"
-                :data-on="lane.pending || undefined"
-                :data-render="lane.rendering || undefined"
-              >
-                <span class="ml-lane__bit">{{ lane.pending ? '1' : '0' }}</span>
-                <span class="ml-lane__name">{{ lane.name }}</span>
-                <span class="ml-lane__shift">{{ lane.shift }}</span>
-                <span v-if="lane.rendering" class="ml-tag ml-tag--render">рендерится</span>
-                <span v-if="lane.suspended" class="ml-tag ml-tag--sleep">спит на промисе</span>
-                <span v-if="lane.expired" class="ml-tag ml-tag--late">просрочена</span>
-                <span v-if="lane.expires" class="ml-lane__due">{{ lane.expires }}</span>
-              </div>
+            <div class="t-label">очередь планировщика</div>
+            <div v-if="!frame.tasks.length && !frame.micro" class="ml-empty">пусто</div>
+            <div v-if="frame.micro" class="ml-task ml-task--micro">микрозадач: {{ frame.micro }}</div>
+            <div v-for="task in frame.tasks" :key="task.id" class="ml-task">
+              #{{ task.id }} {{ task.priority }} · дедлайн t={{ task.expires }}
+              <span class="ml-task__what">{{ task.what }}</span>
             </div>
           </div>
-
-          <div class="ml-cols">
-            <div class="ml-block">
-              <div class="t-label">
-                дерево в работе{{ frame.renderLane ? ` · ${laneName(frame.renderLane)}` : '' }}
-              </div>
-              <div v-if="!frame.wip.length" class="ml-empty">нет: рендер не идёт</div>
-              <div
-                v-for="(row, i) in frame.wip"
-                :key="i"
-                class="ml-row"
-                :data-state="row.state"
-                :style="indent(row.depth)"
-              >
-                <span class="ml-row__mark">{{ row.state === 'done' ? '✓' : row.state === 'next' ? '→' : '·' }}</span>
-                {{ row.label }}
-              </div>
-            </div>
-
-            <div class="ml-block">
-              <div class="t-label">очередь планировщика</div>
-              <div v-if="!frame.tasks.length && !frame.micro" class="ml-empty">пусто</div>
-              <div v-if="frame.micro" class="ml-task ml-task--micro">микрозадач: {{ frame.micro }}</div>
-              <div v-for="task in frame.tasks" :key="task.id" class="ml-task">
-                #{{ task.id }} {{ task.priority }} · дедлайн t={{ task.expires }}
-                <span class="ml-task__what">{{ task.what }}</span>
-              </div>
-            </div>
-          </div>
-        </template>
-      </div>
+        </div>
+      </template>
     </div>
 
     <div class="ml-timeline">
@@ -379,6 +378,18 @@ const indent = (depth: number) => `padding-left:${6 + depth * 14}px`;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.ml-source {
+  padding: 14px 20px;
+}
+.ml-source > summary {
+  cursor: pointer;
+  font-size: var(--fs-6);
+  color: var(--ink);
+}
+.ml-source[open] > summary {
+  margin-bottom: 12px;
 }
 
 .ml-split {

@@ -1,17 +1,18 @@
 ---
-title: "Diff: как git и фреймворки находят разницу"
-heading: "Diff: как git и фреймворки находят разницу"
+title: "Diff: как Git и фреймворки находят разницу"
+heading: "Diff: как Git и фреймворки находят разницу"
 headingWidth: 24
 order: 1
 kicker: алгоритмы во фронтенде
-lead: "Сравнение версий начинается с выбора операций и их цены. Майерс минимизирует число удалений и вставок, git дополнительно ищет читаемые границы изменений, Vue сокращает перестановки через LIS, а React использует жадный проход. Один новый элемент и перенос старого могут выглядеть одинаково, но стоят по-разному."
-summary: "Скрипт правок и связь с LCS, таблица динамического программирования и почему она дорога, алгоритм Майерса по шагам — граф правок, диагонали, змейки, массив v, — patience и histogram в git, перестановки в списках с ключами: LIS у Vue и `lastPlacedIndex` у React на настоящих фреймворках."
+lead: "Каждый коммит в Git сохраняет снимок файлов проекта. Когда вы просите показать изменения в тексте, Git сравнивает две версии файла по строкам. Он находит общие строки, отмечает удалённые минусом, а добавленные — плюсом."
+summary: "Как Git отмечает добавленные и удалённые строки и почему для перестановки узлов на странице нужны другие правила."
 verifiedOn: "jsdiff 9.0.0, git 2.44.0, Vue 3.5.42, React 19.3.0, happy-dom 20.14.5, Node 24.11.0, октябрь 2026: myers темы совпадает с jsdiff скрипт в скрипт, вывод git пересобирается, перемещения сверены с настоящими Vue и React в tests/unit/diff.test.ts"
 nav:
-  - { id: s1, label: Скрипт правок }
-  - { id: s2, label: LCS и таблица }
+  - { id: git-diff, label: Как Git видит правку }
+  - { id: s1, label: Удаление и вставка }
+  - { id: s2, label: Общая часть }
   - { id: s3, label: Майерс }
-  - { id: s4, label: git diff }
+  - { id: s4, label: Режимы Git }
   - { id: s5, label: Списки с ключами }
   - { id: s6, label: Тонкие места }
   - { id: practice, label: Где применять }
@@ -20,13 +21,9 @@ nav:
 
 import ConceptDiagram from '@/shared/ui/ConceptDiagram.astro';
 import Disclosure from '@/shared/ui/Disclosure.astro';
-import Callout from '@/shared/ui/Callout.astro';
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
-import CardNote from '@/shared/ui/CardNote.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
-import DarkPanel from '@/shared/ui/DarkPanel.astro';
-import DarkText from '@/shared/ui/DarkText.astro';
 import Md from '@/shared/ui/Md.astro';
 import Section from '@/shared/ui/Section.astro';
 import Table from '@/shared/ui/Table.astro';
@@ -37,320 +34,145 @@ import SourceList from '@/widgets/source-list/ui/SourceList.astro';
 import MyersLab from '@/widgets/diff-lab/ui/MyersLab.vue';
 import MoveLab from '@/widgets/diff-lab/ui/MoveLab.vue';
 import {
-  GLOSSARY,
-  MECHANISM_DIAGRAM,
-  PRACTICE,
-  PRACTICE_CASES,
-  PLAIN_DIFF,
-  SCRIPT_PRINT,
-  PLAIN_SCRIPT,
-  SCRIPT_FORMULA_NOTE,
-  SCRIPT_FACTS,
-  LCS_CODE,
-  PLAIN_DP,
-  LCS_TABLE_PRINT,
-  LCS_TABLE_NOTE,
-  COST_ROWS,
-  COST_NOTE,
-  PLAIN_GRAPH,
-  GRAPH_FACTS,
-  MYERS_CODE,
-  MYERS_NOTE,
-  V_ROWS,
-  V_NOTE,
-  DEMO_PAIRS,
-  DEMO_CAPTION,
-  COMPLEXITY_NOTE,
-  GIT_OLD,
-  GIT_NEW,
-  GIT_CHANGE_NOTE,
-  GIT_MYERS,
-  GIT_PATIENCE,
-  GIT_ROWS,
-  PLAIN_PATIENCE,
-  PLAIN_LIS,
-  PATIENCE_STEPS,
-  GIT_NOTE,
-  KEYED_INTRO_NOTE,
-  PERM_NOTE,
-  LIS_CODE,
-  LIS_NOTE,
-  FRAMEWORK_FACTS,
-  VUE_MOVES_CODE,
-  REACT_MOVES_CODE,
-  MOVE_SCENARIOS,
-  MOVES_NOTE,
-  MOVE_CAPTION,
-  RANDOM_NOTE,
-  MOVES_SUMMARY,
-  PITFALLS,
-  SOURCES,
-  RELATED,
+  GLOSSARY, GIT_PET_DIFF, GIT_COMPARISONS, SCRIPT_PRINT, SCRIPT_FORMULA_NOTE,
+  LCS_CODE, LCS_TABLE_PRINT, LCS_TABLE_NOTE, COST_ROWS, COST_NOTE,
+  PLAIN_GRAPH, MYERS_CODE, MYERS_NOTE, V_ROWS, V_NOTE, DEMO_PAIRS, DEMO_CAPTION, COMPLEXITY_NOTE,
+  GIT_OLD, GIT_NEW, GIT_CHANGE_NOTE, GIT_MYERS, GIT_PATIENCE, GIT_ROWS, PATIENCE_STEPS,
+  MECHANISM_DIAGRAM, PERM_NOTE, LIS_CODE, FRAMEWORK_FACTS, VUE_MOVES_CODE, REACT_MOVES_CODE,
+  MOVE_SCENARIOS, MOVE_CAPTION, RANDOM_NOTE, PITFALLS, PRACTICE_CASES, SOURCES, RELATED,
 } from './data';
 
-<Section variant="intro" eyebrow="Разница" gap={24}>
-  <Callout size={19} pad="24px 26px">
+<Section id="git-diff" variant="intro" title="Как Git видит правку" gap={24}>
 
-    **Минимум зависит от того, что считается операцией.** Для удаления и вставки кратчайший
-    скрипт сохраняет наибольшую общую подпоследовательность. Для DOM существующий узел
-    можно переместить целиком; для ревью важны ещё и понятные границы изменений.
+  В последнем коммите в файле `pets.txt` две строки — «кот» и «пёс». Вы исправили в редакторе «кот» на «кит» и сохранили файл. Что покажет `git diff`?
 
-  </Callout>
+  <CodeBlock lang="text" code={GIT_PET_DIFF} />
 
-  Одна и та же задача встречается во фронтенде трижды. `git diff` сравнивает строки файлов.
-  Ревью кода подсвечивает изменённые буквы внутри строки. Vue и React сравнивают старый
-  и новый список элементов, чтобы переиспользовать совместимые узлы. Алгоритмы у них
-  разные, а вопрос один — и ответ на него не всегда тот, которого ждёшь.
+  Git находит строки, которые встречаются в обеих версиях в том же порядке. Строка «пёс» совпала, поэтому перед ней пробел. На месте первой строки Git показывает старое содержимое с минусом и новое с плюсом. По этим двум версиям невозможно узнать, заменили вы одну букву или заново набрали всю строку.
 
-  <Plain text={PLAIN_DIFF} />
+  ### Какие две версии сравниваются?
 
-  <Glossary items={GLOSSARY} />
+  До правки в последнем коммите и в **индексе** было одно и то же слово — «кот». Индекс хранит то, что попадёт в следующий коммит. Вызовите `git add pets.txt`, и Git запишет туда текущее содержимое файла. Теперь и в индексе, и на диске «кит», поэтому обычный `git diff` ничего не покажет.
+
+  Допустим, после `git add` вы передумали и написали «лис». Теперь в коммите **кот**, в индексе **кит**, на диске **лис**. От команды зависит, какую пару вы увидите.
+
+  <Table head={['Команда', 'Какую замену покажет']} rows={GIT_COMPARISONS.map(([command, versions, change]) => [command, `**${change}** (${versions})`])} cols="minmax(0,0.85fr) minmax(0,1.3fr)" minWidth={0} />
+
+  Если сейчас сделать обычный коммит, в него попадёт «кит». Чтобы включить «лис», нужно ещё раз вызвать `git add pets.txt`.
+
+  <Disclosure title="Словарь обозначений">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
-<Section
-  id="s1"
-  eyebrow="Раздел 1"
-  title="Задача: кратчайший скрипт правок"
-  lead="Есть старая последовательность и новая. Разрешены две операции: удалить элемент старой и вставить элемент новой. Нужно найти список операций, после которого из старой получится новая, — и чтобы операций было как можно меньше."
->
-  <Plain text={PLAIN_SCRIPT} />
+<Section id="s1" eyebrow="Раздел 1" title="Сколько правок в одной замене?">
 
-  <Card title="Пример из статьи Майерса" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock lang="text" code={SCRIPT_PRINT} size={12} lh={1.7} pad="14px 16px" />
+  Сравним слова `кот` и `кит`. Первая и последняя буквы совпадают, поэтому их оставляем как есть. В середине удаляем `о` и вставляем `и`.
 
-    <CardNote tone="prose">
-      <Md text={SCRIPT_FORMULA_NOTE} />
-    </CardNote>
-  </Card>
+  **Получилось две правки — одно удаление и одна вставка.** Список шагов, по которому из старого слова можно получить новое, называют *скриптом правок*.
 
-  <CardGrid min={260} gap={14} align="start">
-    {SCRIPT_FACTS.map((fact) => (
-      <Card tone={fact.tone ?? 'neutral'} title={fact.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={fact.d} />
-    ))}
+  Результат зависит от единицы сравнения. Внутри слова мы сохранили две буквы. Git в примере с файлом смог сохранить целую строку «пёс».
 
-  </CardGrid>
 </Section>
 
-<Section
-  id="s2"
-  eyebrow="Раздел 2"
-  title="LCS: таблица n × m"
-  lead="Школьное решение — динамическое программирование. Длина общей подпоследовательности для первых i элементов одной строки и первых j другой выражается через ответы для чуть более коротких начал. Ответы складываются в таблицу, и каждая клетка считается за один шаг."
->
-  <Plain text={PLAIN_DP} />
+<Section id="s2" eyebrow="Раздел 2" title="Какие буквы можно сохранить?">
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Таблица LCS" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <Disclosure title="Исходный код: lcs">
-        <CodeBlock code={LCS_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-      </Disclosure>
-    </Card>
+  В словах `кот` и `кит` буквы `к` и `т` встречаются в одном порядке. Между ними можно пропустить букву. Такая цепочка называется **общей подпоследовательностью**. Самую длинную из таких цепочек обозначают **LCS**.
 
-    <Card title="lcsTable('ABCABBA', 'CBABAC')" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-      <CodeBlock lang="text" code={LCS_TABLE_PRINT} size={12} lh={1.7} pad="14px 16px" />
+  Сохранить все три буквы нельзя — слова различаются. Если оставить две общие буквы, придётся удалить одну старую и вставить одну новую. Так длина общей подпоследовательности подсказывает минимальное число правок.
 
-      <Md text={LCS_TABLE_NOTE} />
-    </Card>
-  </CardGrid>
+  <Disclosure title="Как посчитать LCS по таблице и получить число правок">
 
-  ### Почему это дорого
+    В каждой клетке записана длина общей подпоследовательности для двух начальных фрагментов слов. Если их последние буквы совпали, берём ответ для фрагментов без этих букв и прибавляем один. Иначе пробуем укоротить каждый из фрагментов на одну букву и выбираем больший из двух ответов.
 
-  <Table
-    head={['способ', 'работа', 'откуда число']}
-    rows={COST_ROWS.map((r) => [r.k, r.v, r.d])}
-    kinds={['prose', 'mono', 'prose']}
-    cols="minmax(130px,.6fr) minmax(170px,.8fr) minmax(300px,2fr)"
-    minWidth={640}
-  />
-
-  <Md text={COST_NOTE} />
+    <CodeBlock lang="text" code={SCRIPT_PRINT} />
+    <Md text={SCRIPT_FORMULA_NOTE} />
+    <CodeBlock lang="text" code={LCS_TABLE_PRINT} />
+    <Md text={LCS_TABLE_NOTE} />
+    <CodeBlock code={LCS_CODE} />
+  </Disclosure>
 </Section>
 
-<Section
-  id="s3"
-  eyebrow="Раздел 3"
-  title="Алгоритм Майерса: граф правок и змейки"
-  lead="Юджин Майерс в 1986 году посмотрел на задачу как на поиск пути по сетке. Если правок мало, хороший путь почти весь идёт по бесплатным диагоналям, и искать его можно, перебирая не клетки, а число правок: сначала все пути без правок, потом с одной, с двумя — пока какой-то не дойдёт до конца."
->
+<Section id="s3" eyebrow="Раздел 3" title="Как Майерс находит кратчайший путь">
+
+  Таблица LCS сравнивает каждую букву одного слова с каждой буквой другого. Для двух версий большого файла это много работы, даже если изменили всего одну строку. Алгоритм Майерса начинает с другого вопроса — до какого места можно дойти, если разрешить сначала ноль правок, затем одну, затем две?
+
   <Plain text={PLAIN_GRAPH} />
 
-  <CardGrid min={260} gap={14} align="start">
-    {GRAPH_FACTS.map((fact) => (
-      <Card title={fact.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={fact.d} />
-    ))}
+  Для `кот → кит` при нуле правок проходим по общей букве `к`. Дальше `о` и `и` различаются. За одну правку можно удалить `о` или вставить `и`, но ни один путь ещё не закончен. За две правки можно и удалить `о`, и вставить `и`. Буквы `т` совпадают, и путь доходит до конца. **Первый путь, достигший конца, даёт минимум правок.**
 
-  </CardGrid>
-
-  <Card title="Майерс целиком" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <Disclosure title="Исходный код: myers">
-      <CodeBlock code={MYERS_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-    </Disclosure>
-
-    <CardNote tone="prose">
-      <Md text={MYERS_NOTE} />
-    </CardNote>
-  </Card>
-
-  ### Фронт по шагам
-
-  <Table
-    head={['d', 'самые дальние точки на диагоналях']}
-    rows={V_ROWS}
-    kinds={['mono', 'mono']}
-    cols="minmax(40px,.15fr) minmax(420px,2fr)"
-    minWidth={560}
-  />
-
-  <Md text={V_NOTE} />
-
-  ### Майерс по шагам
+  <Disclosure title="Как устроен поиск по диагоналям в JavaScript">
+    <Md text={MYERS_NOTE} />
+    <CodeBlock code={MYERS_CODE} />
+    <Md text={COMPLEXITY_NOTE} />
+  </Disclosure>
 
   <MyersLab client:visible myersCode={MYERS_CODE} pairs={DEMO_PAIRS} caption={DEMO_CAPTION} />
 
-  <Md text={COMPLEXITY_NOTE} />
+  <Disclosure title="Поиск для ABCABBA → CBABAC и стоимость на большом файле">
+    <Table head={['Число правок', 'Достижимые точки на диагоналях']} rows={V_ROWS} cols="minmax(100px,.4fr) minmax(340px,2fr)" kinds={['mono', 'mono']} />
+    <Md text={V_NOTE} />
+    <Md text={COST_NOTE} />
+    <Table head={['Способ', 'Объём работы', 'Что считали']} rows={COST_ROWS.map((r) => [r.k, r.v, r.d])} kinds={['prose', 'mono', 'prose']} />
+  </Disclosure>
 </Section>
 
-<Section
-  id="s4"
-  eyebrow="Раздел 4"
-  title="git diff: минимальный — не значит понятный"
-  lead="git по умолчанию считает diff Майерсом, но умеет ещё три режима: `minimal`, `patience` и `histogram`. На большинстве правок они совпадают. Расходятся там, где в файле много одинаковых строк — скобок, пустых, повторяющихся проверок."
->
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Было: api.js" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={GIT_OLD} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
-
-    <Card title="Стало: api.js" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={GIT_NEW} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
-  </CardGrid>
-
+<Section id="s4" eyebrow="Раздел 4" title="Почему Git по-разному показывает одну правку">
   <Md text={GIT_CHANGE_NOTE} />
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card tone="warn" title="--diff-algorithm=myers" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={GIT_MYERS} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+  Обычный `git diff` находит одинаковые строки даже в разных функциях. Здесь он сопоставил повторяющиеся проверки и закрывающие скобки. Вышло семь удалений и семь вставок. По такому выводу легко решить, что `load` переписали в `save`.
 
-    <Card tone="ok" title="--diff-algorithm=patience" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={GIT_PATIENCE} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
-  </CardGrid>
+  Режим `patience` сначала ищет строки, которые встречаются в каждом файле по одному разу и идут в прежнем порядке. Заголовок `function save(item) {` помогает сопоставить функцию с ней самой. Теперь видно, какую строку поправили внутри `save`, хотя весь diff стал длиннее — девять удалений и девять вставок.
 
-  <Table
-    head={['режим', 'строк − / +', 'что вышло']}
-    rows={GIT_ROWS.map((r) => [r.k, r.v, r.d])}
-    tones={GIT_ROWS.map((r) => r.tone)}
-    kinds={['prose', 'mono', 'prose']}
-    cols="minmax(150px,.7fr) minmax(110px,.5fr) minmax(320px,2fr)"
-    minWidth={640}
-  />
+  <Disclosure title="Обе версии файла и вывод git diff">
+    <Card title="api.js до правки"><CodeBlock code={GIT_OLD} /></Card>
+    <Card title="api.js после правки"><CodeBlock code={GIT_NEW} /></Card>
+    <Card title="git diff --diff-algorithm=myers"><CodeBlock lang="text" code={GIT_MYERS} /></Card>
+    <Card title="git diff --diff-algorithm=patience"><CodeBlock lang="text" code={GIT_PATIENCE} /></Card>
+  </Disclosure>
 
-  ### Как patience выбирает якоря
-
-  <Plain text={PLAIN_PATIENCE} />
-
-  <Plain text={PLAIN_LIS} />
-
-  <CardGrid min={260} gap={14} align="start">
-    {PATIENCE_STEPS.map((step) => (
-      <Card title={step.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={step.d} />
-    ))}
-
-  </CardGrid>
-
-  <Md text={GIT_NOTE} />
+  <Disclosure title="Как patience выбирает опорные строки и чем отличаются режимы Git">
+    {PATIENCE_STEPS.map((step) => <Card title={step.k} text={step.d} />)}
+    <Table head={['Режим', 'Удалено / добавлено', 'Результат на этом файле']} rows={GIT_ROWS.map((r) => [r.k, r.v, r.d])} kinds={['prose', 'mono', 'prose']} />
+  </Disclosure>
 </Section>
 
-<Section
-  id="s5"
-  eyebrow="Раздел 5"
-  title="Списки с ключами: перестановки вместо правок"
-  lead="Во фреймворке элементы списка — живые узлы DOM с ключами. Задача та же, что у diff, но цена другая: узел с тем же ключом не удаляют и не создают заново, а переставляют, и считают перестановки."
->
-  <Md text={KEYED_INTRO_NOTE} />
+<Section id="s5" eyebrow="Раздел 5" title="Какие элементы списка нужно передвинуть?">
 
-  <Md text={PERM_NOTE} />
+  У каждой строки списка задач есть постоянный ключ, например ID задачи. По ключу и типу элемента Vue и React узнают прежнюю строку среди соседей. Её DOM-узел можно использовать снова, даже если задача теперь стоит первой.
 
-  <Card title="LIS за O(n log n)" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <Disclosure title="Исходный код: lis">
-      <CodeBlock code={LIS_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-    </Disclosure>
+  Представьте список `A B C D E F`. Если добавить перед ним новый `X`, достаточно вставить один узел. Все старые элементы стоят на одну позицию дальше, хотя ни один из них двигать не пришлось. А если первым должен стать прежний `F`, у фреймворка есть выбор.
 
-    <CardNote tone="prose">
-      <Md text={LIS_NOTE} />
-    </CardNote>
-  </Card>
-
-  ### Vue и React
-
-  <CardGrid min={290} gap={16} align="start">
-    {FRAMEWORK_FACTS.map((fact) => (
-      <Card title={fact.t} titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={fact.d} />
-    ))}
-
+  <CardGrid min={290} gap={16}>
+    {FRAMEWORK_FACTS.map((fact) => <Card title={fact.t} text={fact.d} />)}
   </CardGrid>
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Перестановки Vue" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <Disclosure title="Исходный код: vue moves">
-        <CodeBlock code={VUE_MOVES_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-      </Disclosure>
-    </Card>
-
-    <Card title="Перестановки React" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <Disclosure title="Исходный код: react moves">
-        <CodeBlock code={REACT_MOVES_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-      </Disclosure>
-    </Card>
-  </CardGrid>
-
-  ### На настоящих фреймворках
-
-  <Table
-    head={['перестановка', 'Vue двигает', 'React двигает']}
-    rows={MOVE_SCENARIOS.map((s) => [`\`${s.from} → ${s.to}\` — ${s.label}`, `${[...s.vue].join(', ')} — ${s.vue.length}`, `${[...s.react].join(', ')} — ${s.react.length}`])}
-    kinds={['prose', 'mono', 'mono']}
-    cols="minmax(260px,1.6fr) minmax(130px,.7fr) minmax(150px,.8fr)"
-    minWidth={600}
-  />
-
-  <Md text={MOVES_NOTE} />
-
-  <ConceptDiagram data={MECHANISM_DIAGRAM} />
+  <Disclosure title="Как вычислить перемещения в JavaScript">
+    <Md text={PERM_NOTE} />
+    <Card title="Поиск самой длинной возрастающей цепочки"><CodeBlock code={LIS_CODE} /></Card>
+    <Card title="Перемещения в модели Vue"><CodeBlock code={VUE_MOVES_CODE} /></Card>
+    <Card title="Перемещения в модели React"><CodeBlock code={REACT_MOVES_CODE} /></Card>
+  </Disclosure>
 
   <MoveLab client:visible lisCode={LIS_CODE} vueCode={VUE_MOVES_CODE} reactCode={REACT_MOVES_CODE} scenarios={MOVE_SCENARIOS} caption={MOVE_CAPTION} />
 
-  <Md text={RANDOM_NOTE} />
-
-  <DarkPanel eyebrow="Что из этого следует">
-    <DarkText size={18} lh={1.55} tone="prose">
-      <Md text={MOVES_SUMMARY} />
-    </DarkText>
-  </DarkPanel>
+  <Disclosure title="Вставка и перенос на схеме. Замеры на случайных перестановках">
+    <ConceptDiagram data={MECHANISM_DIAGRAM} />
+    <Md text={RANDOM_NOTE} />
+  </Disclosure>
 </Section>
 
 <Section id="s6" eyebrow="Раздел 6" title="Тонкие места">
   <Pitfalls items={PITFALLS} />
-
-
 </Section>
 
 <Section id="practice" eyebrow="Практика" title="Где применять">
-  <Md text={PRACTICE} />
   <CardGrid min={300} gap={16}>
     {PRACTICE_CASES.map((item) => <Card title={item.t} text={item.d} />)}
   </CardGrid>
 </Section>
 
 <Section id="s7" eyebrow="Раздел 7" title="Источники">
-  <Card title="Источники" titleSize={18} pad={22} gap={14}>
-
-    <SourceList items={SOURCES} />
-  </Card>
-
-  <Card tone="dim" color="tone" pad="14px 16px" radius={4} size={14.5} lh={1.55}>
-    <Md text={RELATED} />
-  </Card>
+  <SourceList items={SOURCES} />
+  <Md text={RELATED} />
 </Section>

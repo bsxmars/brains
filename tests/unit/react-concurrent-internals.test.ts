@@ -414,7 +414,13 @@ describe('мини-версия и React 19.3 на одних и тех же с�
     // Четыре строки лога — и планировщик говорит «отдай поток»: App и три строки списка.
     Scheduler.unstable_flushNumberOfYields(4);
     expect(react.logs).toEqual(INTERRUPT_LOG.slice(0, 4));
+    const beforeClick = react.html();
+    expect(beforeClick).toContain('<li>0</li>');
+    expect(beforeClick).not.toContain('x0');
     react.fire('input', 'discrete');
+    await microtasks();
+    expect(react.html()).toBe(beforeClick.replace('ввод: </p>', 'ввод: a</p>'));
+    expect(react.html()).toContain('ввод: a');
     await settle();
     expect(react.logs).toEqual(INTERRUPT_LOG);
 

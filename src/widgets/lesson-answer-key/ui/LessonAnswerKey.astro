@@ -13,7 +13,6 @@ const { answerKey } = Astro.props;
 <section class="key" aria-labelledby="summary">
   <h2 id="summary" class="heading">Саммари</h2>
   <div class="block" data-summary-core>
-    <h3 class="title">Ядро</h3>
     <ul class="list">
       {answerKey.items.map((item) => (
         <li>
@@ -52,13 +51,6 @@ const { answerKey } = Astro.props;
     border-radius: var(--r2);
     background: var(--surface);
     box-shadow: var(--shadow-card);
-  }
-  .title {
-    margin: 0;
-    font-size: var(--fs-7);
-    line-height: 1.4;
-    font-weight: 600;
-    color: var(--text);
   }
   .list {
     margin: 0;

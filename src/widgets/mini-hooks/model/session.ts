@@ -52,7 +52,7 @@ const STATUS_TEXT: Record<FiberStatus, string> = {
   render: 'функция вызвана',
   same: 'вызвана, результат тот же — дети пропущены',
   skip: 'пропущен целиком',
-  descend: 'пропущен, но работа ниже',
+  descend: 'вызов пропущен, у потомков есть обновления',
   host: 'хост',
   idle: 'не тронут',
 };
@@ -241,9 +241,9 @@ export function createSession(code: string, scenario: HooksScenario): HooksSessi
         called.add(wip);
         statuses.set(wip, current === null ? 'mount' : 'render');
       }
-      if (name === 'commitRoot') snap('commit', 'commitRoot: дерево в работе становится текущим — это и есть новый экран');
+      if (name === 'commitRoot') snap('commit', 'commitRoot делает рабочее дерево текущим');
       if (name === 'flushPassiveEffects' && mini.inspect().pendingPassive) {
-        snap('passive', 'flushPassiveEffects: эффекты после коммита — здесь подписываются и сторы');
+        snap('passive', 'flushPassiveEffects запускает эффекты, в том числе подписку компонентов на стор');
       }
     },
     (name, args, result) => {
@@ -259,7 +259,7 @@ export function createSession(code: string, scenario: HooksScenario): HooksSessi
       }
       if (name === 'propagateContextChange') {
         const [provider] = args as [HooksFiber];
-        snap('unit', `${fiberLabel(provider)}: value изменилось — читатели ниже помечены работой`);
+        snap('unit', `${fiberLabel(provider)}: изменилось значение контекста, его читатели отмечены для обновления`);
       }
       if (name === 'commitRoot') {
         commits += 1;
@@ -284,7 +284,7 @@ export function createSession(code: string, scenario: HooksScenario): HooksSessi
     (name, fn) => exposed.set(name, fn),
   );
 
-  snap('event', 'render(<App />) — рендер заказан, но ещё не начат', 'event');
+  snap('event', 'Вызываем render(<App />)', 'event');
   mini.render(mini.h(App));
   drain();
   snap('event', 'очереди пусты — ждём следующего обновления', 'event');
@@ -300,15 +300,15 @@ export function createSession(code: string, scenario: HooksScenario): HooksSessi
     snap(
       'event',
       scheduler.pending()
-        ? 'обработчик закончился — рендер заказан, но ещё не начат'
-        : 'обработчик закончился — и рендер не заказан вовсе',
+        ? 'обработчик завершился, рендер запланирован'
+        : 'обработчик завершился без нового рендера',
       'event',
     );
     if (action.interleave) {
       const base = logs.length;
       while (logs.length - base < action.interleave.afterLogs && runOne());
       const then = exposed.get(action.interleave.then);
-      snap('interleave', `рендер отдал поток — и в этот момент приходит событие: ${action.interleave.label}`, 'event');
+      snap('interleave', `во время паузы в рендере выполняется ${action.interleave.label}`, 'event');
       then?.();
     }
     drain();

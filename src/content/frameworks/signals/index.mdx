@@ -2,8 +2,8 @@
 title: "Сигналы: третья модель реактивности"
 order: 8
 kicker: фреймворки изнутри
-lead: "Цена изменилась — итог нужно пересчитать, а несвязанный текст трогать незачем. Сигнал помнит свои чтения и направляет обновление по этим связям. Производные значения в push-pull модели пересчитываются при чтении; эффекты запускаются после пометки графа."
-summary: "`signal`, `computed`, `effect` и `batch` на push-pull, глитч наивного push на ромбе и рендер без виртуального DOM — мини-реализация в демо, сверенная тестом с Vue 3.5 и alien-signals; что предлагает TC39."
+lead: "Итог в корзине равен цене, умноженной на количество. При расчёте итог читает два сигнала и становится их подписчиком. Если цена изменится, сохранённый итог устареет. При следующем чтении его можно вычислить заново."
+summary: "Как чтение создаёт подписку, запись помечает устаревшие вычисления и один эффект обновляет текст в DOM."
 verifiedOn: Vue 3.5.42 · alien-signals 3.2.1 · Node 26.8.2
 nav:
   - { id: s1, label: Сигнал }
@@ -54,7 +54,9 @@ import {
 >
   <Plain text={PLAIN_INTRO} />
 
-  <Glossary items={GLOSSARY} min={240} />
+  <Disclosure title="Термины реактивных вычислений">
+    <Glossary items={GLOSSARY} min={240} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -92,9 +94,9 @@ import {
 
   <Card pad={18} gap={11} size={15.5} lh={1.6} text={PUSH_NOTE} />
 
-  ### Pull: досчёт по версиям
-
-  <CodeBlock code={STEP_PULL} />
+  <Disclosure title="Как computed проверяет версии и пересчитывает значение">
+    <CodeBlock code={STEP_PULL} />
+  </Disclosure>
 
   <Card tone="ok" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={PULL_NOTE} />
 
@@ -165,7 +167,9 @@ import {
 >
   <Plain text={PLAIN_DOM} />
 
-  <CodeBlock code={STEP_DOM} />
+  <Disclosure title="Как эффект находит и обновляет текстовый узел">
+    <CodeBlock code={STEP_DOM} />
+  </Disclosure>
 
   <Card pad={18} gap={11} size={15.5} lh={1.6} text={DOM_NOTE} />
 

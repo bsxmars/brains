@@ -57,23 +57,19 @@ const rounds = computed(() =>
     points: frontier(res.value, d, n.value, m.value),
   })),
 );
-const current = computed(() => rounds.value[rounds.value.length - 1].points);
-
 const roundText = (pts: { k: number; x: number; y: number; inside: boolean }[]) =>
   pts.map((p) => `k = ${minus(p.k)}: ${p.inside ? `(${p.x}, ${p.y})` : 'за краем'}`).join(' · ');
 
 const status = computed(() => {
-  const d = step.value;
-  const D = res.value.d;
-  const corner = `(${n.value}, ${m.value})`;
-  if (d === 0 && D > 0) {
-    return `Шаг 0: без единой правки, по одним совпадениям с начала, путь дошёл до ${roundText(current.value)}. До угла ${corner} далеко — нужны правки.`;
+  if (res.value.d === 0) return 'Обе последовательности совпадают. Число правок — 0.';
+  if (step.value === 0) {
+    const matched = res.value.script.findIndex(([op]) => op !== '=');
+    return matched > 0
+      ? `Общее начало — «${A.value.slice(0, matched).join('')}». Чтобы продолжить, нужна правка.`
+      : 'Общего начала нет. Первый шаг потребует вставки или удаления.';
   }
-  if (d < D) {
-    const word = d === 1 ? 'одной правки' : `${d} правок`;
-    return `Шаг ${d}: пути из ${word} дошли до точек ${roundText(current.value.filter((p) => p.inside)) || '—'}. До угла ${corner} не дошёл никто — нужна ещё правка.`;
-  }
-  return `Шаг ${D}: диагональ k = ${minus(n.value - m.value)} дошла до угла ${corner}. Кратчайший скрипт — **${D}** ${D === 1 ? 'правка' : D >= 2 && D <= 4 ? 'правки' : 'правок'}; путь восстановлен обратным ходом по снимкам \`v\`.`;
+  if (!atEnd.value) return 'Ни один путь пока не дошёл до конца. Попробуем добавить ещё одну правку.';
+  return `Путь дошёл до конца обеих строк. Минимальное число правок — ${res.value.d}.`;
 });
 
 // ─── Геометрия сетки ───────────────────────────────────────────────────────────────────────
@@ -128,7 +124,7 @@ const script = computed(() =>
       </div>
 
       <StepToolbar
-        :counter="`шаг d = ${step} из ${res.d}`"
+        :counter="`правок: ${step} из ${res.d}`"
         :at-start="atStart"
         :at-end="atEnd"
         @prev="prev"
@@ -177,7 +173,7 @@ const script = computed(() =>
         </div>
 
         <div class="ml-front">
-          <span class="ml-label">фронт: самый дальний x на каждой диагонали</span>
+          <span class="ml-label">Координаты точек после каждого шага</span>
           <div v-for="r in rounds" :key="r.d" class="ml-round" :data-now="r.d === step ? 'yes' : 'no'">
             <span class="ml-round__d">d = {{ r.d }}</span>
             <span class="ml-round__pts">{{ roundText(r.points) }}</span>
@@ -185,7 +181,7 @@ const script = computed(() =>
         </div>
       </div>
 
-      <Md class="ml-status" :text="status" />
+      <div class="ml-status">{{ status }}</div>
 
       <div v-if="atEnd" class="ml-script" aria-label="Скрипт правок">
         <span v-for="s in script" :key="s.i" class="ml-op" :data-op="s.op">{{ s.sign }}{{ s.v }}</span>

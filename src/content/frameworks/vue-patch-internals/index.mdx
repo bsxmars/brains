@@ -2,8 +2,8 @@
 title: "Vue 3 изнутри: рендерер и patch"
 order: 12
 kicker: фреймворки изнутри
-lead: "После перестановки списка поле ввода должно сохранить своё состояние рядом с тем же элементом. Рендерер узнаёт элементы по типу и ключу, сверяет старые VNode с новыми и переносит настоящие узлы. Учебный createRenderer показывает эти операции в журнале; разобранные сценарии сверены с Vue 3.5."
-summary: "Свой `createRenderer` — VNode, `patch`, дети без ключей и с ключами, LIS, флаги патча и блоки, компонент как эффект — на журналирующем хосте, сверенный по операциям с `@vue/runtime-core` 3.5 в обеих сборках."
+lead: "Вы вводите текст в строке списка, затем переносите её наверх. По стабильному ключу и типу Vue узнаёт ту же строку и может передвинуть её вместе с полем ввода. Журнал показывает, какие узлы при этом переместились."
+summary: "Как `patch` сравнивает два описания интерфейса и выбирает, где обновить текст, создать, удалить или переместить узел."
 verifiedOn: Vue 3.5.42 · Node 26.8.2
 nav:
   - { id: s1, label: VNode }
@@ -55,7 +55,9 @@ import {
 >
   <Plain text={PLAIN_INTRO} />
 
-  <Glossary items={GLOSSARY} min={240} />
+  <Disclosure title="Термины рендерера Vue">
+    <Glossary items={GLOSSARY} min={240} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -66,7 +68,9 @@ import {
 >
   <Plain text={PLAIN_VNODE} />
 
-  <CodeBlock code={STEP_VNODE} />
+  <Disclosure title="Как устроены h и создание VNode">
+    <CodeBlock code={STEP_VNODE} />
+  </Disclosure>
 
   <Card title="Какой узел получается из `h`" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={VNODE_CODE} />
@@ -105,7 +109,9 @@ import {
 
   <CodeBlock code={RENDERER_SHAPE} />
 
-  <CodeBlock code={STEP_PATCH} />
+  <Disclosure title="Как patch выбирает операцию для узла">
+    <CodeBlock code={STEP_PATCH} />
+  </Disclosure>
 
   <Card title="Тот же тип — сверить, другой — заменить" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={MOUNT_CODE} />
@@ -126,9 +132,11 @@ import {
   id="s3"
   eyebrow="Раздел 3"
   title="Дети без ключей: сверка по позиции"
-  lead="`patchChildren` решает, как сравнивать детей: текст с текстом, массив с массивом, одно на другое. Для массивов без ключей всё просто — общая длина патчится попарно, лишние старые удаляются, лишние новые добавляются."
+  lead="При обновлении списка без ключей Vue сравнивает элементы по позиции: первый с первым, второй со вторым. Если строк стало меньше, он удалит лишние узлы в конце. Поэтому после удаления первой записи её DOM-узел может остаться на месте и показать данные следующей строки."
 >
-  <CodeBlock code={STEP_CHILDREN} />
+  <Disclosure title="Как patchChildren сравнивает детей без ключей">
+    <CodeBlock code={STEP_CHILDREN} />
+  </Disclosure>
 
   <Plain text={PLAIN_KEY} />
 
@@ -151,7 +159,9 @@ import {
   title="Дети с ключами: края, карта, LIS"
   lead="Ключ связывает старый узел с новым даже после перестановки. Сначала Vue сопоставляет совпавшее начало и конец. Если один список кончился — остаток можно добавить или удалить. Только оставшаяся середина требует карты ключей и выбора узлов, которые не придётся переносить."
 >
-  <CodeBlock code={STEP_KEYED} />
+  <Disclosure title="Как Vue сверяет детей по ключам">
+    <CodeBlock code={STEP_KEYED} />
+  </Disclosure>
 
   ### Синхронизация с начала и с конца
 
@@ -173,7 +183,9 @@ import {
 
   <PatchLisDiagram from={PATCH_SCENARIOS[0].from} to={PATCH_SCENARIOS[0].to} />
 
-  <CodeBlock code={STEP_LIS} />
+  <Disclosure title="Как найти элементы, которые можно оставить на месте">
+    <CodeBlock code={STEP_LIS} />
+  </Disclosure>
 
   <CardGrid min={290} gap={16} align="start">
     <Card title="Почему LIS — это минимум перемещений" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={LIS_NOTE} />
@@ -254,7 +266,9 @@ import {
     <Md text={COMPILED_NOTE} />
   </Card>
 
-  <CodeBlock code={STEP_FLAGS} />
+  <Disclosure title="Как рендерер использует флаги компилятора">
+    <CodeBlock code={STEP_FLAGS} />
+  </Disclosure>
 
   ### Что будет, если флаг неверен
 
@@ -303,7 +317,9 @@ import {
 >
   <CodeBlock code={STEP_QUEUE} />
 
-  <CodeBlock code={STEP_COMPONENT} />
+  <Disclosure title="Как компонент готовит и применяет обновление">
+    <CodeBlock code={STEP_COMPONENT} />
+  </Disclosure>
 
   <Card title="Три записи, пропс, два компонента" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={COMPONENT_CODE} />

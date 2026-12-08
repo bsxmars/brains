@@ -2,8 +2,8 @@
 title: "Видео в браузере"
 headingWidth: 24
 order: 23
-lead: "`<video>` — проигрыватель, которым управляют из JS. `play()` возвращает промис и бывает отклонён: автозапуск со звуком может быть запрещён политикой браузера. Что браузер сумеет показать, решает кодек, а не расширение файла. При потоковом воспроизведении плеер может подавать сегменты через MediaSource, а `waiting` и `readyState` показывают, где кончился буфер."
-summary: "Первый ролик из JS: события по порядку и промис `play()`; контейнер и кодек, `canPlayType`, `isTypeSupported` и `mediaCapabilities` в трёх движках; автоплей и `NotAllowedError`; MediaSource, куски HLS из фрагментированного mp4 и смена качества; буфер, `readyState` и почему перемотка ждёт; `requestVideoFrameCallback`."
+lead: "Кнопка воспроизведения вызывает `video.play()`. Обновлять её подпись на «Пауза» можно, когда промис выполнится: до этого браузер ещё может отказать в запуске. Для просмотра также нужны поддерживаемый формат видео и данные для следующего кадра."
+summary: "От нажатия кнопки до первого кадра. Когда браузер может начать воспроизведение и почему ролик иногда останавливается."
 verifiedOn: "Chromium 153, Firefox 155 и WebKit 26.6 из Playwright 1.63 на Apple M1, ноябрь 2026: каждый пример с выводом исполняет tests/e2e/media-video.spec.ts на роликах из tests/fixtures/media-video, снятых ffmpeg"
 nav:
   - { id: s1, label: Первый ролик }
@@ -99,7 +99,9 @@ import {
 
   <Plain text={PLAIN_VIDEO} />
 
-  <Glossary items={GLOSSARY} />
+  <Disclosure title="Термины видеоплеера">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -154,7 +156,7 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="Контейнер и кодек: что браузер сумеет показать"
-  lead="Расширение файла говорит только о контейнере. Сыграет ли ролик, зависит от кодека внутри — и спрашивать браузер надо точной строкой с кодеком."
+  lead="В двух файлах с расширением `.mp4` видеодорожки могут быть закодированы по-разному. Для проверки воспроизведения укажите браузеру тип контейнера и кодек нужной дорожки."
 >
   <Plain text={PLAIN_CODEC} />
 
@@ -204,7 +206,9 @@ import {
   title="Автоплей: запуск зависит от политики браузера"
   lead="Пример пробует запустить ролик со звуком, затем без звука. Каждая попытка может быть отклонена: код обрабатывает оба отказа и оставляет пользователю кнопку запуска."
 >
-  <CodeBlock lang="html" code={AUTOPLAY_CODE} />
+  <Disclosure title="Пример запуска видео с обработкой отказа">
+    <CodeBlock lang="html" code={AUTOPLAY_CODE} />
+  </Disclosure>
 
   <CodeBlock lang="text" code={AUTOPLAY_OUT} tone="ok" />
 
@@ -249,7 +253,9 @@ import {
 
   ### Куски в буфер
 
-  <CodeBlock lang="html" code={MSE_SETUP_CODE} />
+  <Disclosure title="Как подключить MediaSource и загрузить сегменты">
+    <CodeBlock lang="html" code={MSE_SETUP_CODE} />
+  </Disclosure>
 
   <CodeBlock lang="jsx" code={MSE_FEED_CODE} />
 

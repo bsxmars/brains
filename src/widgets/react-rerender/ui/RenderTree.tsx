@@ -67,7 +67,7 @@ function Article({ withMemo }: Flags) {
       renders={renders}
       memo={withMemo}
       innerRef={ref}
-      note="«тяжёлый» блок — тот, ради которого всё и затевается"
+      note="содержимое статьи"
     />
   );
 }
@@ -150,7 +150,7 @@ function Content({ withMemo, stateIn, count, onInc, children }: ContentProps) {
       renders={renders}
       memo={withMemo}
       innerRef={ref}
-      note={stateIn === 'Content' ? 'состояние здесь' : 'просто узел на пути вниз'}
+      note={stateIn === 'Content' ? 'состояние здесь' : 'родитель счётчика и статьи'}
     >
       <C withMemo={withMemo} stateIn={stateIn} count={value} onInc={stateIn === 'Counter' ? null : inc} />
       <T withMemo={withMemo} />
@@ -179,7 +179,7 @@ function App({ withMemo, stateIn, viaChildren, theme }: AppProps) {
 
   return (
     <ThemeCtx.Provider value={theme}>
-      <Node name="App" renders={renders} innerRef={ref} note="провайдер контекста; memo на корень не вешают">
+      <Node name="App" renders={renders} innerRef={ref} note="передаёт тему через контекст">
         <H withMemo={withMemo} />
         <C withMemo={withMemo} stateIn={stateIn} count={count} onInc={stateIn === 'App' ? inc : null}>
           {viaChildren ? <A withMemo={withMemo} /> : undefined}
@@ -253,8 +253,8 @@ export default function RenderTree() {
       }
       foot={
         <span>
-          Мигнул узел — значит его функцию вызвали заново. Счётчики обнуляются при смене
-          тумблера и по кнопке «сброс».
+          Первый вызов каждого компонента — монтирование. После «счётчик +1» число вызовов
+          вырастет только у тех компонентов, которые React вызвал снова.
         </span>
       }
     >
@@ -280,19 +280,18 @@ export default function RenderTree() {
           <div className={s.stats}>
             <DomMeter targetRef={treeRef} resetKey={signature} />
             <Stat
-              label="что здесь важно"
+              label="режим обновления"
               value={withMemo === 'on' ? 'memo' : 'по умолчанию'}
               note={
                 withMemo === 'on'
-                  ? 'memo останавливает спуск там, где пропсы не изменились, — и не останавливает потребителя контекста'
-                  : 'ре-рендер идёт вниз по всему поддереву'
+                  ? 'memo позволяет пропустить вызов при прежних пропсах. Смена темы обновит её потребителя.'
+                  : 'при обновлении родителя React обычно вызывает его дочерние компоненты'
               }
             />
           </div>
 
           <p className={s.verdict} data-tone="muted">
-            Кнопка «счётчик +1» меняет одно число. Сравните, сколько функций после этого было
-            вызвано и сколько правок получил документ.
+            При нажатии «счётчик +1» обновление получает {stateIn}. В DOM меняется текст со значением счётчика.
           </p>
         </div>
       </div>

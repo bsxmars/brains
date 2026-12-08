@@ -4,8 +4,8 @@ heading: "Наблюдатели: Intersection, Resize, Mutation — когда 
 headingWidth: 24
 order: 23
 kicker: браузер и рендеринг
-lead: "Колбэки трёх наблюдателей вызываются на разных этапах цикла событий. `MutationObserver` доставляет записи микрозадачей, `ResizeObserver` — после раскладки внутри обновления рендеринга. `IntersectionObserver` вычисляет пересечения при обновлении, а вызывает колбэк отдельной задачей. От момента вызова зависит, какие размеры получает колбэк, почему начальная запись приходит и для невидимой цели, откуда берётся `ResizeObserver loop completed` и почему видимая цель бывает «не пересекается»."
-summary: "Порядок наблюдателей относительно задач, микрозадач и `rAF`, снятый в Chromium; IntersectionObserver: `root`, `rootMargin`, пороги, `intersectionRatio`, первый вызов и `isIntersecting` ниже первого порога, v2 кратко; ResizeObserver: три коробки, `transform`, цикл по глубине и ошибка; MutationObserver: виды записей, `subtree`, `oldValue`, `takeRecords`, почему стили не видны; ленивая загрузка, лента со сторожем, `@container` против ResizeObserver."
+lead: "В ленту добавили карточку, затем картинка внутри загрузилась и увеличила её высоту. Добавление узла заметит `MutationObserver`, изменение размера — `ResizeObserver`. Чтобы узнать, когда метка в конце ленты приблизилась к экрану, нужен `IntersectionObserver`."
+summary: "Как узнать, что в список добавили строку, карточка изменила размер или метка загрузки попала в видимую область."
 verifiedOn: "Chromium 153.0.8010.12 (Playwright 1.63, headless), Node 24.11.0, октябрь 2026; порог и isIntersecting — ещё Firefox 155.0 и WebKit 26.6. Порядок вызовов, записи MutationObserver и примеры кода снимаются заново в tests/unit/observers.test.ts; модель IntersectionObserver сверена с Chromium на сетке случайных геометрий, модель кругов ResizeObserver — на случайных деревьях"
 nav:
   - { id: s1, label: Место в кадре }
@@ -317,15 +317,15 @@ import {
   id="s4"
   eyebrow="Раздел 4"
   title="Изменения DOM"
-  lead="MutationObserver сообщает о правках дерева: узлы, атрибуты, текст. Колбэк — микрозадача: он выполнится, когда закончится текущий код, ещё до любого таймера и до кадра, и получит все записи разом."
+  lead="Если в одном обработчике добавить три строки в список, наблюдатель сможет получить записи обо всех трёх добавлениях за один вызов. Браузер доставляет их в микрозадаче после синхронного кода. Размеры новых строк в записях не указаны."
 >
   <Card title="Разметка" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
     <CodeBlock lang="html" code={MO_HTML} size={11.5} lh={1.65} pad="14px 16px" />
   </Card>
 
-  <Card title="Шесть правок и одно отключение" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  <Disclosure title="Код эксперимента с шестью изменениями DOM">
     <CodeBlock code={MO_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-  </Card>
+  </Disclosure>
 
   <Card title="Журнал в Chromium 153" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock lang="text" code={MO_LOG.join('\n')} size={11.5} lh={1.65} pad="14px 16px" />
@@ -377,7 +377,11 @@ import {
 
   ### Бесконечная лента
 
-  <CardGrid min={300} gap={16} align="start">
+  Когда метка попала в видимую область, можно запросить следующую страницу. Пока запрос выполняется,
+  повторное уведомление не должно загружать ту же страницу ещё раз. После ошибки дайте пользователю
+  повторить запрос, а после последней страницы отключите наблюдение.
+
+  <Disclosure title="Два варианта подгрузки следующей страницы: простой и с обработкой повтора">
     <Card tone="err" title="Лента со сторожем останавливается" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
       <CodeBlock code={SENTINEL_CODE} size={11.5} lh={1.65} pad="14px 16px" />
     </Card>
@@ -385,7 +389,7 @@ import {
     <Card tone="ok" title="Повтор, ошибка, конец данных и очистка" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
       <CodeBlock code={SENTINEL_FIX_CODE} size={11.5} lh={1.65} pad="14px 16px" />
     </Card>
-  </CardGrid>
+  </Disclosure>
 
   <Md text={SENTINEL_NOTE} />
 

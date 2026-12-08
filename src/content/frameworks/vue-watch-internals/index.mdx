@@ -2,8 +2,8 @@
 title: "Vue 3 изнутри: watch, effectScope и computed 3.5"
 order: 13
 kicker: фреймворки изнутри
-lead: "Пользователь допечатал запрос, а старый ответ пришёл позже нового. Watcher должен запустить очистку предыдущего действия; при уходе компонента — остановиться сам. Watch, области эффектов и версии computed решают разные части этой задачи: когда действовать, кто отвечает за остановку и где можно пропустить пересчёт."
-summary: "`watch` с `deep`, `once` и `onCleanup`, режимы `flush`, дерево `effectScope` и `computed` на версиях и узлах `Link` — мини-реализация в демо, сверенная тестом с `@vue/runtime-core` 3.5 в обеих сборках."
+lead: "Вы допечатали слово, а ответ на предыдущий поисковый запрос пришёл позже нового. Через `watch` можно запустить поиск при изменении строки и зарегистрировать очистку, которая отменит прежний запрос, когда он потеряет смысл."
+summary: "Что отслеживает `watch`, когда запускает обработчик и как остановить связанную работу. Почему `computed` может проверить зависимости и сохранить прежний результат."
 verifiedOn: Vue 3.5.42 · Node 26.8.2
 nav:
   - { id: s1, label: watch }
@@ -52,7 +52,9 @@ import {
 >
   <Plain text={PLAIN_INTRO} />
 
-  <Glossary items={GLOSSARY} min={240} />
+  <Disclosure title="Термины наблюдения и реактивности">
+    <Glossary items={GLOSSARY} min={240} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -63,7 +65,9 @@ import {
 >
   <Plain text={PLAIN_WATCH} />
 
-  <CodeBlock code={STEP_WATCH} />
+  <Disclosure title="Полная реализация watch в учебной модели">
+    <CodeBlock code={STEP_WATCH} />
+  </Disclosure>
 
   ### Четыре вида источника
 
@@ -135,7 +139,9 @@ import {
   title="`flush`: куда встаёт задание"
   lead={FLUSH_LEAD}
 >
-  <CodeBlock code={STEP_QUEUE} />
+  <Disclosure title="Как учебный планировщик запускает наблюдателей">
+    <CodeBlock code={STEP_QUEUE} />
+  </Disclosure>
 
   <Card title="Три режима и `watchEffect` на одной записи" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={FLUSH_CODE} />
@@ -164,7 +170,9 @@ import {
 >
   <Plain text={PLAIN_SCOPE} />
 
-  <CodeBlock code={STEP_SCOPE} />
+  <Disclosure title="Как effectScope собирает и останавливает эффекты">
+    <CodeBlock code={STEP_SCOPE} />
+  </Disclosure>
 
   <Card title="Вложенная и отсоединённая области" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={SCOPE_CODE} />
@@ -213,7 +221,9 @@ import {
 
   <CodeBlock lang="text" code={LINK_SHAPE} />
 
-  <CodeBlock code={STEP_LINK} />
+  <Disclosure title="Как Vue связывает подписчика с источником">
+    <CodeBlock code={STEP_LINK} />
+  </Disclosure>
 
   <Card tone="ok" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={LINK_NOTE} />
 
@@ -227,9 +237,9 @@ import {
 
   </Disclosure>
 
-  ### `refreshComputed`
-
-  <CodeBlock code={STEP_COMPUTED} />
+  <Disclosure title="Как refreshComputed решает, нужен ли новый расчёт">
+    <CodeBlock code={STEP_COMPUTED} />
+  </Disclosure>
 
   <CardGrid min={260} gap={14} align="start">
     {REFRESH_FACTS.map((fact) => (

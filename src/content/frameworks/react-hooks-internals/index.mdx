@@ -2,17 +2,17 @@
 title: "React изнутри: хуки и контекст"
 order: 4
 kicker: фреймворки изнутри
-lead: "Почему `setState` тем же значением иногда всё же вызывает функцию компонента, почему `memo` не останавливает контекст и почему стор, прочитанный в рендере, показывает на одном экране два разных числа. Ответы связывают хуки, контекст и планировщик. Здесь соответствующие механизмы собраны в учебном рендерере по шагам, и тест сверяет их с React 19.3 — вплоть до формы ячеек на файбере."
-summary: "Хуки изнутри: диспетчер и список ячеек, useRef и useMemo, очередь useReducer и ранний выход useState, контекст как стек и пометка читателей мимо memo, useSyncExternalStore и разрыв экрана без него."
+lead: "При следующем вызове компонента его локальные переменные создаются заново. Значения состояния React хранит отдельно для каждого экземпляра. Порядок вызовов `useState` определяет, какое значение получит каждый хук."
+summary: "Как React хранит хуки, обрабатывает очередь обновлений и находит компоненты, которые читают контекст. Почему внешний стор нуждается в подписке и проверке снимка."
 verifiedOn: React 19.3 · Node 26.8
 nav:
-  - { id: s1, label: Каркас }
-  - { id: s2, label: Диспетчер }
+  - { id: s1, label: Где хранится состояние }
+  - { id: s2, label: Порядок хуков }
   - { id: s3, label: useRef и useMemo }
   - { id: s4, label: useReducer и useState }
   - { id: s5, label: Контекст }
   - { id: s6, label: Внешний стор }
-  - { id: s7, label: Против React }
+  - { id: s7, label: Сравнение с React }
   - { id: s8, label: Тонкие места }
   - { id: s9, label: Источники }
 ---
@@ -31,22 +31,18 @@ import Pitfalls from '@/widgets/pitfalls/ui/Pitfalls.astro';
 import SourceList from '@/widgets/source-list/ui/SourceList.astro';
 import MiniHooks from '@/widgets/mini-hooks/ui/MiniHooks.vue';
 import {
-  MECHANISM_DIAGRAM,
+  MECHANISM_DIAGRAM, SEARCH_STATE_CODE, SEARCH_STATES,
   CELLS_NOTE,
   COND_CONTEXT_CODE,
   COND_CONTEXT_NOTE,
-  CONTEXT_LINK,
   CONTEXT_NOTE,
-  CONTEXT_TRACE,
   DEMO_CELLS,
   DEMO_CONTEXT,
-  DEMO_NOTE,
   DEMO_TEAR,
   DEPS_IS_CODE,
   DEPS_IS_TRACE,
   DEPS_NOTE,
   DIFF,
-  DIFF_NOTE,
   DISPATCHER_REACT_NOTE,
   EAGER_NOTE,
   EFFECT_LINK,
@@ -59,21 +55,15 @@ import {
   NO_MEMO_NOTE,
   PITFALLS,
   PLAIN_CHILD_LANES,
-  PLAIN_DISPATCHER,
-  PLAIN_EAGER,
   PLAIN_PROVIDER_STACK,
-  PLAIN_TEARING,
   QUEUE_LINK,
   REDUCER_NOTE,
   REDUCER_SAME_CODE,
   REDUCER_SAME_TRACE,
-  REDUCER_WHY,
   REF_NOTE,
   RELATED,
   SAME_VALUE_CODE,
   SAME_VALUE_TRACE,
-  SCENARIO_CONTEXT,
-  SCENARIO_TEAR_PLAIN,
   SKELETON_NOTE,
   SOURCES,
   STEP_BAILOUT,
@@ -87,90 +77,95 @@ import {
   STEP_STORE,
   STORE_NOTE,
   TEAR_MOUNT_TRACE,
-  TEAR_TRACE,
-  TEAR_WHY,
   UNCACHED_NOTE,
   UNCACHED_SNAPSHOT_CODE,
-  EAGER_SCENE_NOTE,
   EAGER_SCENE_STEPS,
-  TEAR_SCENE_STEPS,
 } from './data';
 
-<Section
-  variant="intro"
-  eyebrow="Хуки: когда именно"
-  lead="Снаружи хуки описывают глаголами: `useMemo` запоминает, контекст пробрасывает, `useSyncExternalStore` подписывает. Каждый глагол верен, пока не спросишь, **когда именно** — когда запомненное пересчитается, кого контекст разбудит, в какой момент подписка успеет. Механику связывают список ячеек, `dependencies` и пометки работы. Учебный рендерер делает эти связи видимыми; его результаты на сценариях сопоставлены с React 19.3, а упрощения названы отдельно."
->
-  <Glossary items={GLOSSARY} min={240} gap={14} pad={18} />
+<Section variant="intro">
+  <Disclosure title="Словарь терминов React">
+    <Glossary items={GLOSSARY} min={240} gap={14} pad={18} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="Каркас: как React решает, вызывать ли компонент"
-  lead="Всё, что делают `memo`, контекст и ранний выход `setState`, сводится к одному решению — вызывать ли функцию компонента. Его принимает `beginWork` по двум числам на файбере: `lanes` — есть ли работа у него самого, `childLanes` — есть ли она где-то ниже. `setState` ставит `lanes` своему файберу и `childLanes` каждому предку до корня."
+  title="Где хранится запрос между вызовами Search"
+  lead="Компонент `Search` фильтрует список фруктов. У него два независимых значения: строка поиска `query` и счётчик `tick`. Что произойдёт, если сначала задать запрос «ш», а затем увеличить счётчик?"
 >
-  <Plain text={PLAIN_CHILD_LANES} />
+  <CodeBlock code={SEARCH_STATE_CODE} />
 
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={SKELETON_NOTE} />
+  **При первом вызове** React выделяет каждому из этих двух `useState` свою ячейку в списке `Search`.
+  Ячейка — запись, в которой React сохраняет данные хука между вызовами функции.
+  В первой ячейке хранится запрос (пока пустая строка), во второй — счётчик (пока ноль). При пустом запросе видны все фрукты.
 
-  <Card title="Шаг 1 · файбер, `beginWork` и пропуск поддерева" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  **При вводе буквы «ш»** вызов `setQuery('ш')` добавляет новый запрос в очередь первого `useState`.
+  Переменная `query` в уже запущенном обработчике сохраняет старое значение.
+  При следующем вызове `Search` первый `useState` вернёт «ш», второй — по-прежнему `0`.
+  В результатах останутся два фрукта с буквой «ш» — вишня и груша.
+
+  **При нажатии «увеличить tick на 1»** меняется только счётчик. Когда React снова вызовет `Search`,
+  первый `useState('')` вернёт сохранённое «ш», а второй `useState` вернёт `1`.
+  Пустая строка нужна только при первом вызове. Поэтому в списке останутся вишня и груша.
+
+  Если вывести два компонента `<Search />` рядом, у каждого будет свой список ячеек.
+  Изменение запроса в одном поиске оставит запрос второго прежним.
+
+  В [демо с ячейками поиска](#s3) видны оба значения и журнал вызовов `Search`.
+
+  <Disclosure title="Как React находит Search в дереве компонентов">
+    <Plain text={PLAIN_CHILD_LANES} />
+
+    При прежних пропсах и контексте React проверяет, есть ли обновление у самого компонента
+    или у его потомков. Если обновился только потомок, React спускается к нему и пропускает
+    вызов родителя. Если работы нет во всей ветви, можно использовать её прежний результат.
+
     <CodeBlock code={STEP_BAILOUT} />
+  </Disclosure>
 
-
-    Пропусков два. Если ни пропсы, ни своя работа не изменились, `beginWork` зовёт `bailout`:
-    при пустых `childLanes` он возвращает `null`, и поддерево не обходится вовсе, а иначе
-    переносит детей из текущего дерева с их **прежними** пропсами — и каждого ребёнка можно
-    пропустить по той же проверке. `memo` меняет только первую проверку: если пропсы равны по
-    `Object.is`, их подменяют прежним объектом, и дальше всё идёт так, будто родитель передал
-    те же пропсы, что и в прошлый раз.
-
-  </Card>
-
-  <Card title="Шаг 2 · корень: полосы, нарезка и коммит" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  <Disclosure title="Как мини-рендерер планирует рендер и выполняет коммит">
+    <Md text={LANES_NOTE} />
     <CodeBlock code={STEP_ROOT} />
-
-
-    `scheduleUpdateOnFiber` — единственный путь, которым работа попадает в дерево: пометить
-    файбер, пометить дорожку к корню, заказать рендер. Синхронное обновление рендерится одним
-    куском в микрозадаче, переходное — задачами, и между файберами цикл спрашивает `shouldYield`.
-    Две строки в конце `performWork` проверяют внешние сторы; они понадобятся в разделе
-    [«Внешний стор»](#s6). Без нарезки рендера эти строки были бы не нужны.
-
-  </Card>
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={LANES_NOTE} />
+    <Md text={SKELETON_NOTE} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s2"
   eyebrow="Раздел 2"
-  title="Диспетчер: один `useState`, две реализации"
-  lead="`useState`, который импортирует приложение, ничего не хранит и ничего не считает: он спрашивает у текущего диспетчера, что делать. Перед вызовом компонента `renderWithHooks` ставит нужный диспетчер: для монтирования, если у файбера ещё нет списка ячеек, или для обновления, если список есть. После вызова диспетчер снимается. Отсюда и ошибка «хук вне компонента»: вне рендера спрашивать некого."
+  title="Как два вызова `useState` находят каждый своё значение"
+  lead="Имена `query` и `tick` нужны только внутри функции. Если переименовать обе переменные, для React ничего не изменится. Каждое состояние он находит по месту вызова `useState` в списке хуков этого компонента."
 >
-  <Plain text={PLAIN_DISPATCHER} />
+  При каждом вызове `Search` React начинает читать список с первой ячейки.
+  После первого `useState` он переходит к следующей. Обновления каждого состояния
+  попадают в свою очередь. Поэтому ввод буквы меняет запрос, а нажатие на кнопку увеличивает счётчик.
 
-  <Card title="Шаг 3 · диспетчер и курсор по списку ячеек" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  <Table
+    head={['Когда вызван Search', 'Первый useState (query)', 'Второй useState (tick)']}
+    rows={SEARCH_STATES.map((step) => [step.label, JSON.stringify(step.query), String(step.tick)])}
+    kinds={['prose', 'mono', 'mono']}
+    cols="minmax(90px,1.3fr) repeat(2, minmax(75px,1fr))"
+    minWidth={270}
+  />
+
+  **Что случится, если пропустить вызов?** Представьте, что первый `useState` вызывается только при
+  открытом поле поиска. Поле закрыли, и первым теперь вызывается хук счётчика.
+  На этом месте React ожидает состояние запроса. Порядок нарушен, и рендер может завершиться
+  ошибкой. Оба `useState` должны вызываться при каждом рендере, даже если само поле скрыто.
+
+  <Disclosure title="Как диспетчер выбирает между созданием и чтением ячейки">
+    При монтировании текущий диспетчер направляет вызов `useState` в функцию,
+    которая создаёт ячейку. При обновлении другая функция читает список прошлого рендера.
+    Указатель `next` связывает каждую ячейку со следующей.
+
     <CodeBlock code={STEP_DISPATCHER} />
+    <Md text={DISPATCHER_REACT_NOTE} />
+  </Disclosure>
 
-
-    `mountWorkInProgressHook` заводит ячейку и цепляет её в конец списка.
-    `updateWorkInProgressHook` делает шаг по списку **прошлого** рендера и копирует ячейку
-    в новый. Это тот же принцип, что и в [массиве ячеек из «React изнутри: свой рендерер
-    и хуки»](/frameworks/react-internals/#s5), но уже в форме React: связный список с первой
-    ячейкой в `fiber.memoizedState`. Кончился прошлый список раньше, чем вызовы, — «more hooks»;
-    вызовы кончились раньше списка — «fewer hooks». Тексты этих двух ошибок и ошибки вне рендера
-    у мини-версии начинаются теми же словами, что у React, — их легко узнать в своей консоли.
-
-  </Card>
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={DISPATCHER_REACT_NOTE} />
-
-  ### Что лежит в ячейках
-
-  <Card title="Компонент со всеми хуками темы" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  <Disclosure title="Какие записи создают useContext и useSyncExternalStore">
+    <Md text={CELLS_NOTE} />
     <CodeBlock code={HOOK_CELLS_CODE} />
-
     <Table
       head={HOOK_CELLS_TABLE.head}
       rows={HOOK_CELLS_TABLE.rows}
@@ -178,132 +173,107 @@ import {
       kinds={['mono', 'prose', 'muted']}
       minWidth={520}
     />
-
-    <Md text={CELLS_NOTE} />
-  </Card>
+  </Disclosure>
 </Section>
 
 <Section
   id="s3"
   eyebrow="Раздел 3"
-  title="`useRef`, `useMemo`, `useCallback`: ячейка без очереди"
-  lead="У этих трёх хуков нет ни очереди, ни `dispatch`: они не умеют заказать рендер. `useRef` хранит объект, созданный один раз. `useMemo` и `useCallback` хранят пару «значение, зависимости» и на каждом рендере решают одно — отдать старое значение или положить новое."
+  title="Почему один хук запускает рендер, а другой только запоминает"
+  lead="В том же поиске есть результат фильтрации и объект `clicks` для подсчёта нажатий. При смене запроса, увеличении счётчика и записи в `clicks.current` в журнале видны три разных результата."
 >
-  <CardGrid min={280} gap={14} align="start">
-    <Card title="Шаг 4 · `useRef`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-      <CodeBlock code={STEP_REF} />
-
-      <Md text={REF_NOTE} />
-    </Card>
-
-    <Card title="Зависимости сравнивает `Object.is`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-      <CodeBlock code={DEPS_IS_CODE} />
-
-      <CodeBlock lang="text" code={DEPS_IS_TRACE} tone="ok" />
-
-      <Md text={DEPS_NOTE} />
-    </Card>
-  </CardGrid>
-
-  <Card title="Шаг 5 · `useMemo` и `useCallback`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={STEP_MEMO} />
-
-    <Md text={MEMO_NOTE} />
-  </Card>
-
-  ### Ячейки одного компонента по шагам
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={DEMO_NOTE} />
+  - **Состояние.** `setTick(t => t + 1)` меняет число и вызывает новый рендер. После первого увеличения в журнале появится `render Search tick=1`.
+  - **Результат вычисления.** `useMemo` хранит список найденных фруктов и зависимость `[query]`. При изменении запроса фильтр выполняется снова. При изменении счётчика запрос прежний, и хук возвращает уже найденный список. По тому же принципу `useCallback` сохраняет функцию выбора фрукта.
+  - **Ссылка.** `useRef` возвращает один и тот же объект `clicks`. Запись `clicks.current += 1` меняет его содержимое. У такого присваивания нет очереди обновлений, поэтому нового вызова `Search` в журнале не появится.
 
   <MiniHooks client:visible code={MINI_HOOKS_CODE} scenarios={DEMO_CELLS} />
+
+  <Disclosure title="Что лежит в ячейках useRef, useMemo и useCallback">
+    <Md text={REF_NOTE} />
+    <CodeBlock code={STEP_REF} />
+    <Md text={MEMO_NOTE} />
+    <CodeBlock code={STEP_MEMO} />
+  </Disclosure>
+
+  <Disclosure title="Как Object.is сравнивает зависимости, включая объекты и NaN">
+    <CodeBlock code={DEPS_IS_CODE} />
+    <CodeBlock lang="text" code={DEPS_IS_TRACE} tone="ok" />
+    <Md text={DEPS_NOTE} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s4"
   eyebrow="Раздел 4"
-  title="`useReducer` и `useState`: очередь и ранний выход"
-  lead="`useState` — это `useReducer` с готовым редьюсером: `action` либо новое значение, либо функция от старого. Ячейка, очередь и свёртка очереди в рендере у них общие. Отличие одно, и оно в `dispatch`: `setState` пробует посчитать новое состояние сразу и, если оно то же, не заказывает рендер вовсе."
+  title="Что происходит, если новое состояние совпало с прежним"
+  lead="В поиске уже задан запрос «ш». Ещё один вызов `setQuery(query)` передаёт то же значение. Список фруктов останется прежним. Придётся ли для этого снова вызвать `Search`?"
 >
-  <Card title="Шаг 6 · очередь, редьюсер и eager state" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  Если у компонента нет ожидающих обновлений, React может вычислить новое состояние
+  прямо при вызове `setQuery` и сравнить его с текущим через `Object.is`. Если запрос по-прежнему «ш»,
+  React может пропустить вызов `Search`. Иногда сравнение происходит уже во время рендера.
+  Тогда React вызовет `Search`, а при прежнем состоянии и неизменившихся пропсах и контексте сможет пропустить вызовы дочерних компонентов.
+
+  У `useReducer` в очередь попадает действие. Во время рендера React передаёт редьюсеру
+  текущее состояние и действие, а результат становится следующим состоянием.
+
+  <Disclosure title="Как мини-рендерер обрабатывает очередь обновлений">
+    В учебной реализации обработанные записи удаляются при коммите. Если приходится
+    начать рендер сначала, обновления всё ещё доступны.
+
     <CodeBlock code={STEP_REDUCER} />
+    <Md text={QUEUE_LINK} />
+  </Disclosure>
 
+  ### Почему второй и третий вызовы `setN(1)` дают разный результат
 
-    `updateReducerImpl` сворачивает очередь от состояния последнего коммита и сравнивает
-    результат с ним же. Совпало — `didReceiveUpdate` остаётся `false`, и `updateFunctionComponent`
-    уходит в `bailout`: функция вызвана, но её дети не сверяются. Очередь чистит коммит, а не
-    рендер: брошенный рендер не должен терять обновления.
-
-  </Card>
-
-  <Plain text={PLAIN_EAGER} />
-
-  <CardGrid min={290} gap={14} align="start">
-    <Card tone="warn" title="`setState` тем же значением: ноль, один, ноль" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
-      <CodeBlock code={SAME_VALUE_CODE} />
-
-      <CodeBlock lang="text" code={SAME_VALUE_TRACE} tone="ok" />
-
-      <Md text={EAGER_NOTE} />
-    </Card>
-
-    <Card tone="err" title="`dispatch` тем же состоянием: каждый раз" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
-      <CodeBlock code={REDUCER_SAME_CODE} />
-
-      <CodeBlock lang="text" code={REDUCER_SAME_TRACE} tone="ok" />
-
-      <Md text={REDUCER_NOTE} />
-
-      <Md text={REDUCER_WHY} />
-    </Card>
-  </CardGrid>
-
-  ### Почему выходит «ноль, один, ноль»: клик за кликом
-
-  <Md text={EAGER_SCENE_NOTE} />
+  <Md text={EAGER_NOTE} />
 
   <CardGrid min={260} gap={14} align="start">
     {EAGER_SCENE_STEPS.map((st) => (
-      <Card title={st.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Файберы:** ${st.bufs}.`} />
-        <Md text={st.what} />
-      </Card>
-
+      <Card title={st.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={st.what} />
     ))}
-
   </CardGrid>
 
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={QUEUE_LINK} />
+  <Disclosure title="Код счётчика и журнал вызовов App и Child">
+    <CodeBlock code={SAME_VALUE_CODE} />
+    <CodeBlock lang="text" code={SAME_VALUE_TRACE} tone="ok" />
+  </Disclosure>
+
+  <Card title="Что происходит при повторном `dispatch`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+    <Md text={REDUCER_NOTE} />
+    <CodeBlock lang="text" code={REDUCER_SAME_TRACE} tone="ok" />
+
+    <Disclosure title="Код компонента с `useReducer`">
+      <CodeBlock code={REDUCER_SAME_CODE} />
+    </Disclosure>
+  </Card>
+
 </Section>
 
 <Section
   id="s5"
   eyebrow="Раздел 5"
-  title="Контекст: стек значений и пометка читателей"
-  lead="У контекста нет ячейки и нет очереди. Значение лежит в поле самого объекта контекста, и провайдер подменяет его на время обхода своего поддерева. Чтение записывает контекст в `fiber.dependencies`. Когда значение провайдера меняется, читателям ставят `lanes`, а дорожке к ним — `childLanes`, и пропуск по пропсам их уже не остановит."
+  title="Как смена темы доходит до компонента"
+  lead="Запрос в `Search` менялся через `setQuery`. Тему ему передаёт провайдер выше в дереве. При вызове `useContext(Theme)` React возвращает текущее значение ближайшего провайдера и запоминает, что этот компонент читает `Theme`. Смена темы приведёт к новому вызову читателя, даже если его пропсы прежние."
 >
   <Plain text={PLAIN_PROVIDER_STACK} />
 
+  ### Кого обновит смена темы или пользователя
+
+  Здесь два контекста: `Settings` содержит тему и язык, а `User` — имя пользователя.
+
+  <Md text={CONTEXT_NOTE} />
   <ConceptDiagram data={MECHANISM_DIAGRAM} />
 
-  <Card title="Шаг 7 · провайдер, `readContext` и распространение" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock lang="jsx" code={STEP_CONTEXT} />
+  <MiniHooks client:visible code={MINI_HOOKS_CODE} scenarios={DEMO_CONTEXT} />
 
+  <Disclosure title="Как рендерер входит во вложенный провайдер и выходит из него">
+    При входе в провайдер учебный рендерер сохраняет прежнее значение контекста.
+    При выходе он его восстанавливает. Если у вложенной ветви свой провайдер того же
+    контекста, его читатели получают значение от него.
 
-    Стек нужен потому, что обход идёт по одному файберу. Провайдер кладёт значение на спуске
-    (`pushProvider` в начале `beginWork` — **до** любого пропуска) и снимает на подъёме
-    (`popProvider` в `completeUnitOfWork`). Всё, что обходится между этими двумя точками, видит
-    его значение, а соседнее поддерево — прежнее. Вложенный провайдер того же контекста —
-    граница: `propagateContextChange` за неё не идёт, там свои читатели.
-
-  </Card>
-
-  <Card title="Кто вызван: тема, пользователь, постороннее состояние" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={SCENARIO_CONTEXT} />
-
-    <CodeBlock lang="text" code={CONTEXT_TRACE} tone="ok" />
-
-    <Md text={CONTEXT_NOTE} />
-  </Card>
+    <CodeBlock code={STEP_CONTEXT} />
+  </Disclosure>
 
   <CardGrid min={290} gap={14} align="start">
     <Card tone="err" color="tone" pad={16} radius={4} size={15.5} lh={1.6} text={NO_MEMO_NOTE} />
@@ -315,93 +285,72 @@ import {
     </Card>
   </CardGrid>
 
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={CONTEXT_LINK} />
-
-  ### Контекст мимо `memo` по шагам
-
-  <MiniHooks client:visible code={MINI_HOOKS_CODE} scenarios={DEMO_CONTEXT} />
 </Section>
 
 <Section
   id="s6"
   eyebrow="Раздел 6"
-  title="Внешний стор: снимок, подписка и разрыв"
-  lead="Стор вне React меняется, когда захочет, — в том числе посреди нарезанного рендера. Компонент, который читает его прямо в теле, получает значение на момент своего вызова, и соседние компоненты одного рендера могут прочитать разные версии. `useSyncExternalStore` не даёт такому экрану дойти до коммита."
+  title="Как нескольким компонентам прочитать одну версию внешних данных"
+  lead="Теперь число хранится за пределами React, во внешнем хранилище (сторе). У стора свой способ менять данные. Через `useSyncExternalStore` компонент сообщает React, как читать текущее значение и как подписаться на изменения."
 >
-  <Plain text={PLAIN_TEARING} />
-
-  <Card title="Разрыв: переход, и после первой ячейки — `store.set`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={SCENARIO_TEAR_PLAIN} />
-
-    <CodeBlock lang="text" code={TEAR_TRACE} tone="ok" />
-
-
-    Без хука `A` прочитала `0`, событие сменило стор, `B` и `C` прочитали `1` — и коммит
-    показал экран, которого не было ни в одной версии стора. С хуком тот же экран в коммит
-    не попадает: слушатель видит устаревший снимок, ставит синхронное обновление, и оно
-    бросает недостроенный переход. React коммитит два раза — срочное, затем сам переход, —
-    и оба экрана целые. Мини-версия коммитит один раз, но разорванного экрана нет ни у кого:
-    чем отличается число коммитов, сказано в разделе [«Чего в мини-версии нет»](#s7).
-
-  </Card>
-
-  ### Тот же сценарий по шагам
+  Три компонента показывают одно и то же число. Что получится, если A уже прочитал `0`,
+  а до вызова B и C значение в сторе сменилось на `1`?
 
   <CardGrid min={290} gap={14} align="start">
-    {TEAR_SCENE_STEPS.map((st) => (
-      <Card title={st.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Без хука.** ${st.plain}`} />
-        <Md text={`**С \`useSyncExternalStore\`.** ${st.sync}`} />
-      </Card>
+    <Card title="Прямое чтение через `store.get()`" pad={18}>
 
-    ))}
+      A читает `0`. Пока рендер приостановлен, стор меняется. Когда React продолжает обход,
+      B и C читают `1`. Подписки нет, поэтому React завершает начатую работу. На экране
+      одновременно оказываются **A=0, B=1 и C=1**. Такое расхождение называют разрывом (tearing).
 
+    </Card>
+    <Card title="Подписка через `useSyncExternalStore`" pad={18}>
+
+      A тоже успевает прочитать `0`. Но у компонентов уже есть подписка. Стор уведомляет
+      их об изменении, и React запускает синхронное обновление. Все три компонента читают
+      `1`, прежде чем результат попадёт на экран: **A=1, B=1 и C=1**.
+
+    </Card>
   </CardGrid>
 
-  <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={TEAR_WHY} />
+  <MiniHooks client:visible code={MINI_HOOKS_CODE} scenarios={DEMO_TEAR} />
 
-  <Card title="Шаг 8 · `useSyncExternalStore`" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={STEP_STORE} />
-
+  <Card title="Когда React перепроверяет прочитанное значение" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
     <Md text={STORE_NOTE} />
+
+    <Disclosure title="Полный код шага 8: `useSyncExternalStore`">
+      <CodeBlock code={STEP_STORE} />
+    </Disclosure>
   </Card>
 
-  <Card title="Разрыв на монтировании: подписки ещё нет" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
+  <Card title="Что защищает первый рендер до установки подписки" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
     <CodeBlock lang="text" code={TEAR_MOUNT_TRACE} tone="ok" />
 
 
-    Ячейки монтируются в переходе, а стор меняется после первой из них. Подписка — эффект, она
-    появится только после коммита, поэтому слушателя ещё нет. Спасает проверка в конце
-    нарезанного рендера. Она находит устаревший снимок, и все три ячейки рендерятся
-    заново, синхронно. В коммит уходит только второй проход.
+    При монтировании компоненты ещё не подписались на стор. Поэтому уведомить их об изменении
+    некому. Перед коммитом React повторно читает снимок, обнаруживает расхождение и синхронно
+    вызывает A, B и C заново. На экран попадает только результат второго прохода.
 
   </Card>
 
-  <Disclosure title="Исходник эффекта подписки учебного renderer">
-  <Card title="Шаг 9 · эффект, на котором держится подписка" titleSize={17} pad={20} gap={13} size={15.5} lh={1.6}>
-    <CodeBlock code={STEP_EFFECT} />
-
+  <Disclosure title="Как учебный рендерер устанавливает и снимает подписку">
     <Md text={EFFECT_LINK} />
-  </Card>
-
+    <CodeBlock code={STEP_EFFECT} />
   </Disclosure>
 
-  <Card tone="err" title="Снимок обязан быть тем же объектом" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+  <Card tone="err" title="Почему `getSnapshot` должен возвращать стабильное значение" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
     <CodeBlock code={UNCACHED_SNAPSHOT_CODE} />
 
     <Md text={UNCACHED_NOTE} />
   </Card>
 
-  ### Разрыв по шагам: стор без хука и с ним
-
-  <MiniHooks client:visible code={MINI_HOOKS_CODE} scenarios={DEMO_TEAR} />
 </Section>
 
 <Section
   id="s7"
   eyebrow="Раздел 7"
-  title="Чего в мини-версии нет"
-  lead="На сценариях этой темы мини-версия вызывает те же компоненты в том же порядке и показывает ту же разметку, что React 19.3. Но устроена она проще, и в трёх местах это видно по выводу."
+  title="Чем учебный рендерер отличается от React"
+  lead="Учебный рендерер и React 19.3 сохраняют согласованность снимков, но могут сделать это за разное число коммитов. Различается и способ, которым они находят читателей изменившегося контекста."
 >
   <Table
     head={DIFF.head}
@@ -410,8 +359,6 @@ import {
     kinds={['prose', 'muted', 'muted']}
     minWidth={640}
   />
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={DIFF_NOTE} />
 </Section>
 
 <Section id="s8" eyebrow="Раздел 8" title="Тонкие места">
@@ -422,7 +369,6 @@ import {
   id="s9"
   eyebrow="Раздел 9"
   title="Источники"
-  lead="Спецификации у React нет — есть исходники. Ссылки ведут в файлы, где лежат настоящие версии функций с теми же именами, что и здесь."
 >
   <Card pad={22} radius={5} gap={14}>
     <SourceList items={SOURCES} />

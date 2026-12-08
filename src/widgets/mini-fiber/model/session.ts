@@ -157,7 +157,7 @@ export function createSession(code: string, scenario: MiniScenario): Session {
       }
       if (name === 'commitRoot') {
         commits += 1;
-        snap('commit', 'commitRoot: дерево достроено — коммит одним заходом, без перерывов');
+        snap('commit', 'commitRoot применяет изменения без пауз');
       }
       if (name === 'flushPassiveEffects' && react!.inspect().pendingPassive) {
         snap('passive', 'flushPassiveEffects: очистки и эффекты useEffect');
@@ -179,9 +179,9 @@ export function createSession(code: string, scenario: MiniScenario): Session {
     (name, fn) => exposed.set(name, fn),
   );
 
-  snap('event', 'render(<App />, контейнер) — рендер заказан, но ещё не начат', 'event');
+  snap('event', 'Вызываем render(<App />, контейнер)', 'event');
   react.render(react.createElement(App), journal.container);
-  snap('event', 'render() вернул управление: DOM-операций пока ноль', 'event');
+  snap('event', 'render() вернул управление. Контейнер пока пуст.', 'event');
   journal.drain();
   snap('event', 'очереди пусты — рендерер ждёт следующего обновления', 'event');
 
@@ -191,7 +191,7 @@ export function createSession(code: string, scenario: MiniScenario): Session {
     if (!fn || !journal) return start;
     snap('event', `обработчик: ${scenario.action?.label ?? name}`, 'event');
     fn();
-    snap('event', 'обработчик закончился — очередь хука заполнена, рендера ещё не было', 'event');
+    snap('event', 'обработчик закончился, обновления в очереди. Рендер ещё не начался.', 'event');
     journal.drain();
     snap('event', 'очереди пусты — рендерер ждёт следующего обновления', 'event');
     return start;

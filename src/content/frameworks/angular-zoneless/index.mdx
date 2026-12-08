@@ -4,8 +4,8 @@ heading: "Angular без zone.js: от подмены функций к сигн
 headingWidth: 24
 order: 21
 kicker: фреймворки изнутри
-lead: "Шаблон Angular читает обычные поля класса, а записать в них можно откуда угодно. С zone.js Angular узнаёт о завершении части асинхронной работы через обёртки API и может начать проверку от корня. Без зоны обновление заказывают известные Angular источники: прочитанный шаблоном сигнал, обработчик шаблона, markForCheck и другие уведомления. Что это меняет, видно по счётчикам настоящего Angular 21 на одном и том же приложении."
-summary: "Что подменяет zone.js и как прячет подмену, мини-зона и `onMicrotaskEmpty`, цена проверки всего дерева и `OnPush`, `NG0100`, почему родной `await` теряет зону и CLI переписывает `async`, планировщик без зоны: кто заказывает тик и почему три записи — один тик, сигналы Angular среди других."
+lead: "После загрузки компонент меняет надпись на «загружено». Если это обычное поле, сама запись ещё не подскажет Angular, что пора обновить экран. Если надпись хранится в сигнале, прочитанном шаблоном, его изменение запланирует проверку даже без zone.js."
+summary: "Как Angular узнаёт, что пора проверить шаблон, какую часть дерева проверяет и почему несколько изменений могут попасть в одно обновление."
 verifiedOn: "@angular/core 21.2.25, zone.js 0.16.3, esbuild 0.28.2, Chromium 153.0.8010.12 (Playwright 1.63), Node 24.11.0, октябрь 2026: приложение темы собрано и запущено в Chromium с зоной и без, на десяти сценариях; мини-версия сверена с этими счётчиками в tests/unit/angular-zoneless.test.ts"
 nav:
   - { id: s1, label: Обычные поля }
@@ -105,10 +105,12 @@ import {
   id="s1"
   eyebrow="Раздел 1"
   title="Шаблон читает обычные поля"
-  lead="Сквозной пример темы — четыре компонента. Counter и List держат данные в сигналах, Clock — в обычном поле и в сигнале, App их собирает. Одно и то же приложение запускается с зоной и без, с `Default` и с `OnPush`."
+  lead="В компоненте `Clock` можно менять обычное поле и сигнал по отдельности. Счётчики вызовов показывают, обновились ли сами часы и проверил ли Angular соседние компоненты `Counter` и `List`."
 >
   <Card title="Приложение: app.ts" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock lang="jsx" code={ANGULAR_APP_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    <Disclosure title="Четыре компонента приложения и счётчики проверок">
+      <CodeBlock lang="jsx" code={ANGULAR_APP_CODE} size={11.5} lh={1.65} pad="14px 16px" />
+    </Disclosure>
 
     <CardNote tone="prose">
       <Md text={APP_NOTE} />
@@ -245,9 +247,9 @@ import {
       <CodeBlock code={ASYNC_SOURCE_CODE} size={11.5} lh={1.65} pad="14px 16px" />
     </Card>
 
-    <Card title="esbuild с `'async-await': false`" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+    <Disclosure title="Код, в который esbuild преобразовал async-функцию">
       <CodeBlock code={ASYNC_LOWERED_CODE} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+    </Disclosure>
   </CardGrid>
 
   <Md text={LOWERED_NOTE} />

@@ -2,8 +2,8 @@
 title: "Компиляторы фреймворков"
 order: 9
 kicker: фреймворки изнутри
-lead: "Компилятор фреймворка переносит работу из браузера в сборку: выделяет изменчивые места компонента и генерирует проверки кеша или привязки к узлам. Новые значения и фактически выполненные чтения становятся известны при исполнении. React Compiler расставляет мемоизацию, Svelte 5 и Solid превращают шаблон в клонирование HTML и эффекты на узлах."
-summary: "Учебный компилятор шаблонов в «клонируй и обнови точечно»; настоящий вывод React Compiler (`_c(n)`, `$[i] !== x`, отказы с диагностиками), Svelte 5 (руны → `$.state`, `template_effect`) и Solid (`template`, `insert`) — и сколько вызовов и записей в DOM стоит одно изменение у каждого."
+lead: "Кнопка меняет число на экране. Уже при сборке компилятор видит, где шаблон использует это число. React Compiler может сохранить независимую часть компонента в кеше, а Svelte и Solid — подготовить код, который обновит текст в нужном узле."
+summary: "Как из одного счётчика получается разный код в React, Svelte и Solid. Что компилятор вычисляет заранее и какую работу браузер выполняет при клике."
 verifiedOn: "babel-plugin-react-compiler 1.0.0 · @babel/core 7.29.7 · React 19.3.0 · svelte 5.57.1 · babel-preset-solid 1.9.15 · solid-js 1.9.15 · happy-dom 20.14.5 · Node 26.8.2"
 nav:
   - { id: s1, label: Где делается работа }
@@ -54,7 +54,9 @@ import {
 >
   <Plain text={PLAIN_INTRO} />
 
-  <Glossary items={GLOSSARY} min={240} />
+  <Disclosure title="Термины компиляции">
+    <Glossary items={GLOSSARY} min={240} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -86,29 +88,33 @@ import {
 
   <CodeBlock lang="html" code={MINI_PRESETS[0].source} />
 
-  ### Разбор
+  <Disclosure title="Как из шаблона получается функция обновления, шаг за шагом">
 
-  <CodeBlock code={STEP_PARSE} />
+    ### Разбор
 
-  <Card pad={18} gap={11} size={15.5} lh={1.6} text={PARSE_NOTE} />
+    <CodeBlock code={STEP_PARSE} />
 
-  ### Анализ зависимостей
+    <Card pad={18} gap={11} size={15.5} lh={1.6} text={PARSE_NOTE} />
 
-  <CodeBlock code={STEP_ANALYZE} />
+    ### Анализ зависимостей
 
-  <Card pad={18} gap={11} size={15.5} lh={1.6} text={ANALYZE_NOTE} />
+    <CodeBlock code={STEP_ANALYZE} />
 
-  ### Генерация
+    <Card pad={18} gap={11} size={15.5} lh={1.6} text={ANALYZE_NOTE} />
 
-  <CodeBlock code={STEP_GENERATE} />
+    ### Генерация
 
-  <Card pad={18} gap={11} size={15.5} lh={1.6} text={GENERATE_NOTE} />
+    <CodeBlock code={STEP_GENERATE} />
 
-  ### Рантайм обновляет известный узел
+    <Card pad={18} gap={11} size={15.5} lh={1.6} text={GENERATE_NOTE} />
 
-  <CodeBlock code={STEP_RUNTIME} />
+    ### Рантайм обновляет известный узел
 
-  <Card pad={18} gap={11} size={15.5} lh={1.6} text={RUNTIME_NOTE} />
+    <CodeBlock code={STEP_RUNTIME} />
+
+    <Card pad={18} gap={11} size={15.5} lh={1.6} text={RUNTIME_NOTE} />
+
+  </Disclosure>
 
   <Disclosure title="Интерпретатор: тот же шаблон без генерации кода">
 
@@ -141,9 +147,9 @@ import {
 
   <Card tone="dim" color="tone" pad="14px 16px" radius={4} size={15} lh={1.55} text={TRACK_NOTE} />
 
-  ### Вывод `babel-plugin-react-compiler` 1.0.0
-
-  <CodeBlock lang="jsx" code={REACT_COUNTER_OUT} />
+  <Disclosure title="Полный вывод React Compiler для счётчика">
+    <CodeBlock lang="jsx" code={REACT_COUNTER_OUT} />
+  </Disclosure>
 
   <CardGrid min={290} gap={16} align="start">
     {REACT_OUT_NOTES.map((note) => (
@@ -255,9 +261,9 @@ import {
 
   <CodeBlock lang="jsx" code={SOLID_COUNTER_SRC} />
 
-  ### Вывод `babel-preset-solid` 1.9.15
-
-  <CodeBlock lang="jsx" code={SOLID_COUNTER_OUT} />
+  <Disclosure title="Полный вывод компилятора Solid для счётчика">
+    <CodeBlock lang="jsx" code={SOLID_COUNTER_OUT} />
+  </Disclosure>
 
   <CardGrid min={290} gap={16} align="start">
     {SOLID_OUT_NOTES.map((note) => (

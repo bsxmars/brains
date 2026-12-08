@@ -4,8 +4,8 @@ heading: "Слои кеша в Next.js: от fetch до роутера"
 headingWidth: 22
 order: 20
 kicker: фреймворки изнутри
-lead: "Данные в базе поменялись, а страница показывает старое. В Next.js это почти всегда не ошибка кеша: здесь важны четыре разных кеша, и у каждого свой срок и свой способ сброса. Чтобы понять, почему страница не обновилась, нужно найти, какой из четырёх кешей держит старую копию."
-summary: "Склейка одинаковых `fetch` в рендере, кеш данных (`force-cache`, `revalidate`, теги, `unstable_cache`), кеш маршрута (статика, ISR, `x-nextjs-cache`: `HIT`, `STALE`, `MISS`), кеш роутера во вкладке (префетч, переходы без запроса), `revalidateTag`, `updateTag`, `revalidatePath`, что сменилось по умолчанию в 15-й версии и новая модель `'use cache'`. Учебная модель четырёх слоёв сверена тестом с журналом настоящего Next 16.3.8."
+lead: "Цена в базе уже новая, а во вкладке видна старая. Готовый ответ мог сохраниться во вкладке, на сервере для всего маршрута или в кеше данных. Если сервер всё же строит страницу заново, он может объединить одинаковые запросы внутри одного рендера."
+summary: "Как проследить запрос от вкладки до базы в Next.js App Router, найти сохранённую копию и понять, что изменят повторный переход или сброс кеша."
 verifiedOn: "next 16.3.8 (Turbopack), React 19.3.0, Node 24.11.0, Chromium 153 (Playwright 1.63), октябрь 2026: приложение темы собрано next build и запущено next start рядом со счётчиком-бэкендом; запросы к бэкенду, x-nextjs-cache, Cache-Control, содержимое страниц и запросы вкладки пересобирает tests/unit/next-cache-stand.test.ts, модель четырёх слоёв сверена с этим журналом шаг в шаг. История значений по умолчанию, сроки кеша роутера числами и поведение next dev — по документации 16.3.8"
 nav:
   - { id: s1, label: Четыре слоя }
@@ -20,7 +20,6 @@ nav:
   - { id: s10, label: Источники }
 ---
 
-import Callout from '@/shared/ui/Callout.astro';
 import ConceptDiagram from '@/shared/ui/ConceptDiagram.astro';
 import Disclosure from '@/shared/ui/Disclosure.astro';
 import Card from '@/shared/ui/Card.astro';
@@ -87,18 +86,9 @@ import {
 } from './data';
 
 <Section variant="intro" eyebrow="Почему не обновилось" gap={24}>
-  <Callout size={19} pad="24px 26px">
-
-    Старые данные на экране — значит, их отдал один из четырёх кешей: склейка запросов
-    в рендере, кеш данных на сервере, готовый снимок страницы или память роутера во вкладке.
-    Одной кнопки «сбросить кеш» нет: у каждого слоя свой срок и свой способ сброса.
-
-  </Callout>
-
-  Next.js кеширует много, и многое — по умолчанию. Поэтому статические страницы открываются быстро,
-  а до базы доходит мало запросов. Обратная сторона — вопрос, который рано или поздно задаёт каждый:
-  «я обновил данные, почему страница старая?» Ответ зависит от того, где лежит старая копия. Чтобы
-  её найти, нужно знать, какой результат хранится на каждой границе и какая работа нужна при промахе.
+  Чтобы найти сохранённую копию, проследите один переход. Отправила ли вкладка запрос?
+  Если да, начал ли сервер строить страницу? Если начал, понадобилось ли ему обращаться к данным?
+  На каждом шаге готовый ответ может избавить от следующего запроса.
 
   <Plain text={PLAIN_LAYERS} />
 
@@ -127,23 +117,25 @@ import {
 
   <Md text={STAND_INTRO} />
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="app/lib.js" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={APP_FILES['app/lib.js']} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+  <Disclosure title="Как настроены запросы и сброс кеша в приложении">
+    <CardGrid min={300} gap={16} align="start">
+      <Card title="app/lib.js" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+        <CodeBlock code={APP_FILES['app/lib.js']} size={11.5} lh={1.65} pad="14px 16px" />
+      </Card>
 
-    <Card title="app/isr/page.jsx" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="jsx" code={APP_FILES['app/isr/page.jsx']} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+      <Card title="app/isr/page.jsx" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+        <CodeBlock lang="jsx" code={APP_FILES['app/isr/page.jsx']} size={11.5} lh={1.65} pad="14px 16px" />
+      </Card>
 
-    <Card title="app/tagged/page.jsx" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="jsx" code={APP_FILES['app/tagged/page.jsx']} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+      <Card title="app/tagged/page.jsx" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+        <CodeBlock lang="jsx" code={APP_FILES['app/tagged/page.jsx']} size={11.5} lh={1.65} pad="14px 16px" />
+      </Card>
 
-    <Card title="app/tagged/actions.js" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={APP_FILES['app/tagged/actions.js']} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
-  </CardGrid>
+      <Card title="app/tagged/actions.js" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+        <CodeBlock code={APP_FILES['app/tagged/actions.js']} size={11.5} lh={1.65} pad="14px 16px" />
+      </Card>
+    </CardGrid>
+  </Disclosure>
 
   <Card title="Что сказал next build" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock lang="text" code={BUILD_TABLE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -184,9 +176,9 @@ import {
 >
   <Plain text={PLAIN_DATA} />
 
-  <Card title="app/dynamic/page.jsx" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  <Disclosure title="Как настроены запросы к данным на странице /dynamic">
     <CodeBlock lang="jsx" code={APP_FILES['app/dynamic/page.jsx']} size={11.5} lh={1.65} pad="14px 16px" />
-  </Card>
+  </Disclosure>
 
   <Table
     head={['опции `fetch`', 'на динамическом маршруте', 'на статическом']}
@@ -368,14 +360,14 @@ import {
   id="s8"
   eyebrow="Раздел 8"
   title="Новая модель: 'use cache'"
-  lead="Флаг `cacheComponents` меняет правило по умолчанию: кешируется только то, что помечено, а всё остальное считается динамическим. Слои при этом остаются те же, меняется только способ управлять ими."
+  lead="С Cache Components обычный заголовок можно подготовить при сборке без директивы. В примере функция `getPrice` помечена директивой `'use cache'`, поэтому её результат можно использовать повторно. Компонент `Live` читает данные конкретного запроса. Пока он ждёт, на его месте видна заглушка из `Suspense`."
 >
   <Md text={USE_CACHE_NOTE} />
 
   <CardGrid min={300} gap={16} align="start">
-    <Card title="app/cached/page.jsx" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+    <Disclosure title="Код страницы с сохранённой ценой и данными текущего запроса">
       <CodeBlock lang="jsx" code={APP2_FILES['app/cached/page.jsx']} size={11.5} lh={1.65} pad="14px 16px" />
-    </Card>
+    </Disclosure>
 
     <Card title="next build" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
       <CodeBlock lang="text" code={APP2_BUILD_TABLE} size={11.5} lh={1.65} pad="14px 16px" />

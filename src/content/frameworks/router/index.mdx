@@ -4,8 +4,8 @@ heading: "Роутер изнутри: от адреса до экрана"
 headingWidth: 22
 order: 18
 kicker: фреймворки изнутри
-lead: "В SPA адрес и экран должны меняться согласованно: переход можно отменить, а новая навигация может обогнать старую. При router.push vue-router сначала находит маршрут и выполняет guards, затем подтверждает переход. Учебная модель показывает сопоставление путей, проверки и загрузку кода; History API отдельно хранит историю вкладки."
-summary: "History API и `popstate`, Navigation API и `intercept()`, когда роутер обязан отдать клик браузеру, шаблон пути → регулярка и вес, почему `/users/new` побеждает `/users/:id`, вложенные маршруты и `matched`, порядок guards, отмена и перенаправление, ленивые маршруты, водопад загрузок во вложенных уровнях, восстановление прокрутки. Учебный роутер сверен тестом с vue-router 5.3.1."
+lead: "Вы открыли товар и сразу нажали «Назад». Если ответ с товаром придёт позже, он уже не должен вернуть вас на его страницу. Роутер сопоставляет адрес с экраном, проверяет условия перехода и учитывает, какой переход ещё актуален."
+summary: "Как адрес превращается в экран приложения, почему переход может отмениться и что происходит с историей вкладки, запросами и прокруткой."
 verifiedOn: "vue-router 5.3.1, vue 3.5.42, happy-dom 20.14.5, Node 24.11.0, Chromium 153 (Playwright 1.63), Firefox 155 и WebKit 26.6 — только наличие Navigation API, октябрь 2026: регулярки, веса, порядок и resolve учебного роутера сверены с vue-router на сотнях случайных таблиц; журналы guards и шкалы загрузки — с vue-router, смонтированным во Vue; события истории, клики и прокрутка сняты в Chromium на macOS. Ctrl+клик вне macOS и пункт «Открыть в новой вкладке» описаны по документации"
 nav:
   - { id: s1, label: История вкладки }
@@ -131,7 +131,9 @@ import {
 
   <Plain text={PLAIN_ROUTER} />
 
-  <Glossary items={GLOSSARY} />
+  <Disclosure title="Термины маршрутизации">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -362,9 +364,9 @@ import {
       <CodeBlock code={GUARDS_CODE} />
     </Card>
 
-    <Card title="Навигация по этапам" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+    <Disclosure title="Как роутер проверяет и подтверждает переход">
       <CodeBlock code={NAVIGATE_CODE} />
-    </Card>
+    </Disclosure>
   </CardGrid>
 
   <RouterLab client:visible view="guards" codes={CODES} scenarios={GUARD_SCENARIOS} caption={GUARDS_CAPTION} />
@@ -396,9 +398,9 @@ import {
 
   <Md text={LAZY_NOTE} />
 
-  <Card title="Четыре способа загрузить данные" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
+  <Disclosure title="Код четырёх вариантов загрузки данных">
     <CodeBlock lang="jsx" code={LOADERS_CODE} />
-  </Card>
+  </Disclosure>
 
   <Table
     head={['способ', 'адрес сменился', 'экран готов']}

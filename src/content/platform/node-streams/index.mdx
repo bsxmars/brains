@@ -2,8 +2,8 @@
 title: "node:stream изнутри"
 order: 6
 kicker: сеть и безопасность
-lead: "Readable готовит данные по спросу, а Writable отвечает false, когда производителю пора подождать. pipeline связывает эти сигналы. Если читать через data и игнорировать результат write, данные для медленного клиента будут накапливаться в памяти процесса."
-summary: "Внутреннее состояние Readable и Writable по шагам, четыре режима чтения на модели, сверенной с Node, objectMode и размер, порядок end/finish/close, destroy и finished, генераторы, cork и _writev, отличия от Web Streams."
+lead: "Node читает файл быстрее, чем следующий поток успевает его записывать. Когда `write()` вернёт `false`, текущая часть уже принята. Подождать нужно перед следующей записью, иначе очередь продолжит расти."
+summary: "Как Readable и Writable согласуют скорость работы, что означает highWaterMark и как pipeline передаёт данные и ошибки по цепочке."
 verifiedOn: "Node 26.8.2, сентябрь 2026: каждый пример исполняет тест, вывод в теме — их вывод; модель демо сверена с node:stream на каждом сочетании переключателей"
 nav:
   - { id: s1, label: Четыре класса }
@@ -101,23 +101,14 @@ import {
   NODE_PRESSURE_DIAGRAM,
 } from './data';
 
-<Section variant="intro" eyebrow="Буфер, порог и флаги" gap={24}>
+<Section variant="intro" eyebrow="Когда делать следующую запись" gap={24}>
   <Callout size={19} pad="24px 26px">
 
-    Снаружи `node:stream` — это события и методы. Внутри — **буфер с порогом и несколько флагов**.
-    Почти всё поведение стрима объясняется одним вопросом: **когда стрим зовёт `_read`**, то есть
-    просит у источника следующую порцию. Отсюда понятно, почему не пришёл `'end'` и почему
-    `for await` притормаживает источник, а `on('data')` — нет. Без этого правила `pause()`
-    и `resume()` приходится расставлять наугад.
+    При пересылке файла диск может читать быстрее, чем клиент принимает данные. Метод `res.write(chunk)` возвращает `false`, когда текущая порция принята, но перед следующей записью нужно дождаться события `drain`.
 
   </Callout>
 
-  Классическая поломка выглядит так: сервер пересылает файл клиенту строкой
-  `file.on('data', (c) => res.write(c))`. Диск читает быстрее, чем уходит в сеть, `write()`
-  отвечает `false`, но этот ответ никто не слушает — и всё, что клиент ещё не забрал, копится
-  в памяти процесса. Та же пересылка через `pipeline(file, res)` соблюдает пороги
-  очередей: при `write() === false` приостанавливает чтение до `drain`. Объём памяти
-  зависит от размеров чанков и порогов всех звеньев.
+  В обработчике `file.on('data', chunk => res.write(chunk))` результат записи теряется. Данные, ожидающие отправки, накапливаются в памяти. Вызов `pipeline(file, res)` связывает потоки и приостанавливает чтение, пока запись не сможет продолжиться.
 
   <Plain text={PLAIN_SHELF} />
 
@@ -153,7 +144,9 @@ import {
   ### Сквозной пример: источник, звено и сток
 
   <Card title="Три класса по одному методу" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-    <CodeBlock code={SAMPLE_CODE} size={11} lh={1.7} pad="14px 16px" />
+    <Disclosure title="Код источника, преобразования и записи">
+      <CodeBlock code={SAMPLE_CODE} size={11} lh={1.7} pad="14px 16px" />
+    </Disclosure>
 
     <CardNote tone="prose">
       <Md text={SAMPLE_NOTE} />
@@ -168,9 +161,9 @@ import {
   lead="У Readable и Writable внутри по объекту состояния — `_readableState` и `_writableState`. Пара полей из них отвечает на вопрос «почему стрим встал»: например, `reading: true` без движения значит, что `_read` вызван, а ваш источник так и не ответил `push`."
 >
   <CardGrid min={320} gap={16} align="start">
-    <Card title="Readable по шагам" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+    <Disclosure title="Как получить снимки состояния Readable">
       <CodeBlock code={STATE_CODE} size={11} lh={1.7} pad="14px 16px" />
-    </Card>
+    </Disclosure>
 
     <Plain text={PLAIN_FLOWING} />
   </CardGrid>
@@ -201,9 +194,9 @@ import {
 
   ### Writable по шагам
 
-  <Card title="Медленный сток с порогом 2" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  <Disclosure title="Как воспроизвести заполнение очереди Writable">
     <CodeBlock code={WSTATE_CODE} size={11} lh={1.7} pad="14px 16px" />
-  </Card>
+  </Disclosure>
 
   <Table
     head={WSTATE_TABLE.head}

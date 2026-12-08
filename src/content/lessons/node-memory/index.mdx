@@ -2,8 +2,8 @@
 title: "Память в Node"
 order: 37
 headingWidth: 18
-lead: "У процесса на Node есть несколько видов памяти и несколько ограничений. Куча V8, данные Buffer и резидентная память процесса считаются по-разному. Чтобы найти причину роста или падения, нужно сопоставить эти показатели и выяснить, какие объекты удерживают память."
-summary: "Что значат пять полей memoryUsage, как читать лог --trace-gc, как снять снимок с работающего процесса и как подогнать потолок кучи под лимит контейнера."
+lead: "Процесс Node может занимать всё больше памяти, пока `heapUsed` почти не меняется. Например, байты большого `Buffer` хранятся вне кучи JavaScript. Разные показатели `process.memoryUsage()` помогают понять, где искать причину роста."
+summary: "Что измеряют heapUsed, external и rss. Куда смотреть, если память процесса растёт, а куча JavaScript почти не меняется."
 verifiedOn: "Node 24.11 и 26.8 · V8 13.6 и 14.6 · плюс контейнеры node:18/20/24-alpine с cgroup-лимитом"
 nav:
   - { id: s1, label: Пять полей }
@@ -101,7 +101,9 @@ import {
 >
   <Plain text={PLAIN_RSS} />
 
-  <Glossary items={GLOSSARY} />
+  <Disclosure title="Показатели памяти Node">
+    <Glossary items={GLOSSARY} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -373,7 +375,9 @@ import {
   `maxOldGenerationSizeMb`. Какие поля можно задать, видно по объекту, который воркер вернёт
   сразу после создания:
 
-  <CodeBlock code={WORKER_LIMITS_CODE} size={11.5} />
+  <Disclosure title="Как задать лимиты памяти воркера и проверить результат">
+    <CodeBlock code={WORKER_LIMITS_CODE} size={11.5} />
+  </Disclosure>
   <CodeBlock lang="text" code={WORKER_LIMITS_OUT} size={11.5} tone="ok" />
 
   Полей четыре. `maxOldGenerationSizeMb` — старое поколение, `maxYoungGenerationSizeMb` —

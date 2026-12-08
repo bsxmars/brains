@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -149,9 +149,16 @@ describe('MYERS_CODE: кратчайший скрипт правок', () => {
         if (op !== '-') expect(b[y++]).toBe(v);
       }
       expect([x, y]).toEqual([a.length, b.length]);
-      // «Удаления всегда раньше вставок».
+      // Внутри серии правок без совпадений все удаления идут до вставок.
       expect(opsOf(mine.script)).not.toContain('+-');
     }
+  });
+
+  it('кот → кит: первая пара демо сохраняет крайние буквы за две правки', () => {
+    const { a, b } = t.DEMO_PAIRS[0];
+    const result = myers([...a], [...b]);
+    expect(result.script).toEqual([['=', 'к'], ['-', 'о'], ['+', 'и'], ['=', 'т']]);
+    expect(result.d).toBe(2);
   });
 
   it('пары демо: D совпадает с diffChars', () => {
@@ -164,7 +171,7 @@ describe('MYERS_CODE: кратчайший скрипт правок', () => {
   it('минимальность отделена от читаемости, а правило ничьей объяснено в тонких местах', () => {
     const summary = readFileSync('src/content/algorithms/diff/summary.md', 'utf8');
     expect(summary).toContain('Кратчайший скрипт не обязательно удобен человеку');
-    expect(t.PITFALLS.find((p) => p.n === '06')!.d).toContain('удаления всегда идут раньше вставок');
+    expect(t.PITFALLS.find((p) => p.t.includes('кратчайших скриптов'))!.d).toContain('удаления всегда идут раньше вставок');
     expect(t.MYERS_NOTE).not.toContain('раньше вставок');
   });
 
@@ -229,6 +236,29 @@ describe('git diff на фикстуре', () => {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
   const git = (...args: string[]) => spawnSync('git', ['diff', '--no-index', '--no-color', ...args, 'a.js', 'b.js'], { cwd: dir, env, encoding: 'utf8' }).stdout;
   const body = (out: string) => out.slice(out.indexOf('@@')).replace(/\n$/, '');
+
+  it('пример pets.txt сравнивает рабочий файл с индексом', () => {
+    const run = (...args: string[]) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8' });
+    run('init', '--quiet');
+    const file = join(dir, 'pets.txt');
+    writeFileSync(file, 'кот\nпёс\n');
+    run('add', 'pets.txt');
+    const previousTree = run('write-tree').trim();
+    writeFileSync(file, 'кит\nпёс\n');
+    const patch = run('diff', '--no-color', '--', 'pets.txt');
+    expect(body(patch).split('\n').slice(1).join('\n')).toBe(t.GIT_PET_DIFF);
+    run('add', 'pets.txt');
+    expect(run('diff', '--', 'pets.txt')).toBe('');
+    expect(run('diff', '--cached', previousTree, '--', 'pets.txt')).toContain(t.GIT_PET_DIFF);
+
+    writeFileSync(file, 'лис\nпёс\n');
+    const revisions = [[], ['--cached', previousTree], [previousTree]];
+    const changes = revisions.map((args) => {
+      const patchLines = body(run('diff', ...args, '--', 'pets.txt')).split('\n').slice(1);
+      return patchLines.filter((line) => /^[-+]/.test(line)).map((line) => line.slice(1)).join(' → ');
+    });
+    expect(t.GIT_COMPARISONS.map((row) => row[2])).toEqual(changes);
+  });
 
   it('git 2.44 на стенде', () => {
     expect(spawnSync('git', ['--version'], { encoding: 'utf8' }).stdout).toContain('git version 2.44');
@@ -313,7 +343,7 @@ describe('LIS_CODE против getSequence из исходника Vue', () => 
     // [2, 3, 0, 1]: B, C, X (новый), A. С нулём LIS берёт [0, 1] — X и A.
     expect(lis([2, 3, 0, 1]).map((i) => [2, 3, 0, 1][i])).toEqual([0, 1]);
     expect(vueMoves([...'ABC'], [...'BCXA'])).toEqual({ moved: ['A'], mounted: ['X'] });
-    expect(t.PITFALLS.find((p) => p.n === '05')!.d).toContain('`[2, 3, 0, 1]`');
+    expect(t.PITFALLS.find((p) => p.t.includes('поиске LIS'))!.d).toContain('`[2, 3, 0, 1]`');
   });
 });
 
