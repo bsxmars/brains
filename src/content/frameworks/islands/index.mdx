@@ -6,7 +6,7 @@ order: 17
 kicker: фреймворки изнутри
 lead: "Чтобы читать статью, достаточно HTML. Чтобы менять значения в демо внутри статьи, нужен JavaScript. В Astro такое демо можно сделать островом и загрузить его код, когда читатель до него дойдёт."
 summary: "Как Astro запускает отдельные интерактивные компоненты, какие данные приходят с сервера и как обмениваться состоянием между островами."
-verifiedOn: "Astro 7.3.2, @astrojs/vue 7.0.2, Vue 3.5.42, React 19.3.0, Chromium 153.0.8010.12 (Playwright 1.63), Node 24.11.0, октябрь 2026: острова, пропсы и граф чанков сняты с собранного dist/ этого сайта, загрузки при прокрутке — в Chromium; расчёт темы совпадает с записью браузера на двух страницах в трёх режимах и на стенде директив (tests/unit/islands.test.ts); пропсы сверены с serializeProps и восстановителем Astro. Qwik не устанавливался — раздел о нём по документации"
+verifiedOn: "Astro 7.3.2, @astrojs/vue 7.0.2, Vue 3.5.42, React 19.3.0, Chromium 153.0.8010.12 (Playwright 1.63), Node 24.11.0, октябрь 2026: острова, пропсы и граф чанков сняты с собранного dist/ этого сайта, загрузки при прокрутке — в Chromium; расчёт темы совпадает с записью браузера на двух страницах в трёх режимах и на стенде директив (tests/unit/islands.test.ts); пропсы сверены с serializeProps и восстановителем Astro. В декабре 2026 на Astro 7.5.1 повторно сверены директивы, пропсы и размеры встроенных скриптов. Qwik не устанавливался — раздел о нём по документации"
 nav:
   - { id: s1, label: Целиком или кусками }
   - { id: s2, label: astro-island }
@@ -190,7 +190,7 @@ import {
 
   ### `client:visible` целиком
 
-  <Card title="astro/dist/runtime/client/visible.js" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  <Card title="@astrojs/runtime/client/visible.js" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
     <CodeBlock lang="ts" code={VISIBLE_SOURCE} size={11.5} lh={1.65} pad="14px 16px" />
   </Card>
 

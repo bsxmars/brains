@@ -14,11 +14,11 @@ import type { ModuleFile, TwFile } from '@/widgets/css-tooling-lab/model/types';
  *
  * ── Стенд ─────────────────────────────────────────────────────────────────────────────────
  * Всё из `node_modules` проекта, конфиги проекта не тронуты — каждая библиотека вызвана из Node
- * на фикстурах в каталоге стенда: postcss **8.5.28**, lightningcss **1.33.0**, browserslist
+ * на фикстурах в каталоге стенда: postcss **8.5.35**, lightningcss **1.33.0**, browserslist
  * 4.28.9, caniuse-lite 1.0.30001810, tailwindcss / `@tailwindcss/postcss` / `@tailwindcss/node` /
- * `@tailwindcss/oxide` **4.3.3**, Vite **8.3.0** (внутри — postcss-modules 9.0.1 и string-hash
- * 1.1.3), `@vitejs/plugin-vue` 6.0.8, Vue 3.5.42. Node 24.11.0, Chromium 153.0.8010.12
- * (Playwright 1.63), октябрь 2026.
+ * `@tailwindcss/oxide` **4.3.5**, Vite **8.4.3** (внутри — postcss-modules 9.0.1 и string-hash
+ * 1.1.3), `@vitejs/plugin-vue` 6.1.1, Vue 3.5.47. Node 26.8.2, Chromium 153.0.8010.12
+ * (Playwright 1.63), декабрь 2026.
  *
  * Что снято:
  *   — дерево PostCSS: `postcss.parse(BUTTON_CSS)`, тип узла, селектор/имя/свойство и
@@ -525,7 +525,7 @@ export const SCOPED_CSS_OUT = `.button[data-v-6d1c2ff8] {
   color: white;
 }`;
 
-/** Как `@vitejs/plugin-vue` 6.0.8 считает id компонента. Исполняется тестом с `node:crypto`. */
+/** Как `@vitejs/plugin-vue` 6.1.1 считает id компонента. Исполняется тестом с `node:crypto`. */
 export const SCOPE_ID_CODE = `// path — путь от корня проекта: 'src/components/Button.vue'
 function scopeId(path, source, isProduction) {
   const text = path + (isProduction ? source : '');
@@ -618,7 +618,7 @@ export const TW_FILES: TwFile[] = [
     text: `// TODO: вернуть shadow-lg когда дизайнер согласует
 export const hint = 'Press the block button to hide the table';
 `,
-    bytes: 6915,
+    bytes: 6914,
   },
 ];
 
@@ -643,7 +643,7 @@ export const TW_RULES: Record<string, string> = {
 /** Байты CSS без единого кандидата: preflight и переменные темы, которые нужны ему самому. */
 export const TW_EMPTY_BYTES = 4614;
 /** Все три файла разом через `@tailwindcss/postcss`. */
-export const TW_ALL_BYTES = 7835;
+export const TW_ALL_BYTES = 7834;
 
 /**
  * Учебный сканер. Правила упрощены против oxide (Rust), но на фикстурах темы дают тот же набор
@@ -683,7 +683,7 @@ function scanCandidates(text) {
 }`;
 
 export const TW_DEMO_CAPTION =
-  'Кандидатов ищет `scanCandidates` из листинга выше, прямо в вашем браузере. Какие из них Tailwind узнал и какой CSS написал — снято настоящим Tailwind 4.3.3 на этих же файлах, и тест сверяет, что учебный сканер даёт тот же набор утилит.';
+  'Кандидатов ищет `scanCandidates` из листинга выше, прямо в вашем браузере. Какие из них Tailwind узнал и какой CSS написал — снято настоящим Tailwind 4.3.5 на этих же файлах, и тест сверяет, что учебный сканер даёт тот же набор утилит.';
 
 export const SCAN_STEPS = [
   { k: '1. Найти файлы', d: 'Tailwind v4 сам обходит проект от корня или от пути в `source(…)`. Пропускает то, что в `.gitignore`, `node_modules`, бинарные файлы и CSS. Тип файла почти не важен: `.vue`, `.tsx`, `.md`, `.js` читаются одинаково — как текст.' },
@@ -728,7 +728,7 @@ export const SCAN_DIFF =
 
 // ─── Раздел 6. Что выходит в CSS: слои и байты ─────────────────────────────────────────────
 
-export const TW_LAYERS_CODE = `/*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+export const TW_LAYERS_CODE = `/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 @layer theme, base, components, utilities;
 @layer theme {
   :root, :host {
@@ -759,9 +759,9 @@ export const LAYER_PROBE: { k: string; padding: string; d: string; tone: 'ok' | 
 /** Байты несжатого CSS: каждый k-й класс из полного списка Tailwind (`getClassList`, 23 286 имён). */
 export const TW_BYTES_ROWS: { n: number; bytes: number }[] = [
   { n: 0, bytes: 4614 },
-  { n: 10, bytes: 13216 },
-  { n: 100, bytes: 41553 },
-  { n: 1000, bytes: 253265 },
+  { n: 10, bytes: 13215 },
+  { n: 100, bytes: 41562 },
+  { n: 1000, bytes: 253356 },
 ];
 export const TW_CLASS_COUNT = 23286;
 
@@ -772,8 +772,8 @@ export const TW_MARGINAL_ROWS: { k: string; bytes: number; d: string }[] = [
   { k: 'p-4 p-2', bytes: 131, d: 'второе правило; `--spacing` уже есть' },
   { k: 'bg-red-500', bytes: 115, d: 'правило и переменная цвета' },
   { k: 'hover:bg-red-500', bytes: 164, d: 'то же внутри `@media (hover: hover)`' },
-  { k: 'shadow-lg', bytes: 2231, d: '14 регистраций `@property` и запасной слой для движков без них' },
-  { k: 'shadow-lg shadow-md', bytes: 2521, d: 'вторая тень — 290 байт: служебное уже есть' },
+  { k: 'shadow-lg', bytes: 2230, d: '14 регистраций `@property` и запасной слой для движков без них' },
+  { k: 'shadow-lg shadow-md', bytes: 2520, d: 'вторая тень — 290 байт: служебное уже есть' },
 ];
 
 export const BYTES_NOTE =
@@ -882,7 +882,7 @@ export const SOURCES: Source[] = [
   {
     title: 'PostCSS — Writing a PostCSS Plugin',
     href: 'https://postcss.org/docs/writing-a-postcss-plugin',
-    what: 'посетители `Declaration`, `Rule`, `AtRule`, повторный обход изменённых узлов; версия 8.5.28 на стенде',
+    what: 'посетители `Declaration`, `Rule`, `AtRule`, повторный обход изменённых узлов; версия 8.5.35 на стенде',
   },
   {
     title: 'PostCSS API',

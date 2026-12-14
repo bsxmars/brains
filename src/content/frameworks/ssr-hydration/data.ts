@@ -26,8 +26,8 @@ import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
  *     `$RC`, который React кладёт в поток (тест держит сам текст, а не время — таймерные замеры
  *     на общей машине врут);
  *   — `client:visible` у Astro грузит код острова только при появлении в окне, и каждый остров —
- *     отдельное приложение `createSSRApp`: по `astro/dist/runtime/client/visible.js` и
- *     `@astrojs/vue/dist/client.js` (тест держит оба места в исходнике);
+ *     отдельное приложение `createSSRApp`: по `@astrojs/runtime/dist/internal/client/visible.js` и
+ *     `@astrojs/vue-renderer/dist/client.js` (тест держит оба места в исходнике);
  *   — Server Components: разобраны в своей теме «Server Components изнутри» (запуском
  *     `react-server-dom-webpack`); здесь — одна карточка-выжимка со ссылкой.
  */

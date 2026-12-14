@@ -120,15 +120,15 @@ afterEach(() => {
 
 describe('стенд снят на этих версиях', () => {
   it('ESLint и его парсер, Babel, Prettier, rolldown', () => {
-    expect(ESLint.version).toBe('10.10.0');
+    expect(ESLint.version).toBe('10.17.0');
     expect(espree.version).toBe('11.2.0');
-    expect(version('eslint-scope')).toBe('9.1.2');
+    expect(version('eslint-scope')).toBe('9.1.3');
     expect(version('eslint-visitor-keys')).toBe('5.0.1');
     expect(version('esquery')).toBe('1.7.0');
-    expect(version('typescript-eslint')).toBe('8.70.0');
-    expect(version('@babel/generator')).toBe('7.29.8');
+    expect(version('typescript-eslint')).toBe('8.75.0');
+    expect(version('@babel/generator')).toBe('7.29.19');
     expect(prettier.version).toBe('3.9.6');
-    expect(version('rolldown')).toBe('1.2.8');
+    expect(version('rolldown')).toBe('1.4.0');
   });
 });
 
@@ -206,7 +206,7 @@ describe('обход: WALK_CODE против ESLint', () => {
     }
   });
 
-  it('все .js и .mjs из node_modules/eslint/lib — тот же порядок; «самодельный» по полям расходится в 125 из 375', () => {
+  it('все .js и .mjs из node_modules/eslint/lib — тот же порядок; «самодельный» по полям расходится в 127 из 378', () => {
     const root = join(dirname(require.resolve('eslint/package.json')), 'lib');
     const files: string[] = [];
     (function scan(dir: string, depth: number) {
@@ -250,10 +250,10 @@ describe('обход: WALK_CODE против ESLint', () => {
       if (JSON.stringify(naive(espree.parse(code, { ...PARSE, sourceType }) as unknown as EsNode)) !== JSON.stringify(real)) naiveBad++;
       nodes += real.length / 2;
     }
-    expect(files.length).toBe(375);
-    expect(nodes).toBe(213_396);
-    expect(naiveBad).toBe(125);
-    expect(t.TEMPLATE_NOTE).toContain('в 125 файлах из 375');
+    expect(files.length).toBe(378);
+    expect(nodes).toBe(217_318);
+    expect(naiveBad).toBe(127);
+    expect(t.TEMPLATE_NOTE).toContain('в 127 файлах из 378');
   }, 60_000);
 
   it('VISIT_TRACE — вход и выход по условию if, пометки — где сработали правила', () => {
@@ -603,11 +603,10 @@ describe('плоский конфиг: rulesFor против calculateConfigForF
 
   it('живой пример: eslint.config.js сайта для SourceMapLab.vue', async () => {
     const project = new ESLint({ cwd: process.cwd() });
-    const c = (await project.calculateConfigForFile('src/widgets/source-map-lab/ui/SourceMapLab.vue')) as {
-      rules: Record<string, [number, { paths: { name: string }[]; patterns: { group: string[] }[] }]>;
-    };
+    const c = await project.calculateConfigForFile('src/widgets/source-map-lab/ui/SourceMapLab.vue');
+    if (!c?.rules) throw new Error('Для SourceMapLab.vue не нашлось правил ESLint');
     expect(Object.keys(c.rules)).toHaveLength(214);
-    const [, opts] = c.rules['no-restricted-imports'];
+    const [, opts] = c.rules['no-restricted-imports'] as [number, { paths: { name: string }[]; patterns: { group: string[] }[] }];
     expect(opts.paths.map((p) => p.name)).toEqual(['@ilomee/aura-vue', '@ilomee/aura-core', '@ilomee/aura-core/dom']);
     expect(opts.patterns.flatMap((p) => p.group)).toEqual(['@/pages/*', 'd3-*']);
     expect(t.PROJECT_NOTE).toContain('214 правил');

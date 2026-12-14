@@ -33,8 +33,8 @@ import type { EnvFiles, ScanSample } from '@/widgets/env-lab/model/types';
  *     оболочки есть/нет × два набора префиксов = 768 сочетаний; `LOAD_ENV_CODE` совпал на всех;
  *   — **esbuild** (`ESBUILD_ROWS`): `build` из `stdin` с `bundle`, `minify`, `format: 'esm'`;
  *   — **Node**: `ENV_STRINGS_CODE`, `CHILD_ENV_CODE`, `REPORT_CODE` исполнены как есть;
- *   — **сканер**: `SCAN_CODE` на бандлах Vue 3.5.42, React 19.3.0 + react-dom 19.3.0,
- *     d3-scale 4.0.2 + d3-shape 3.2.0 (esbuild, `minify`, `NODE_ENV=production`) — `SCAN_STATS`;
+ *   — **сканер**: `SCAN_CODE` на бандлах Vue 3.5.47, React 19.3.1 + react-dom 19.3.1,
+ *     d3-scale 4.0.3 + d3-shape 3.2.1 (esbuild, `minify`, `NODE_ENV=production`) — `SCAN_STATS`;
  *   — **git** (`GIT_TRANSCRIPT`): с фиксированными автором и датами, поэтому хеши повторяются;
  *   — **Kubernetes Secret** (`SECRET_YAML`): `kubectl create secret generic … --dry-run=client -o yaml`.
  *
@@ -770,9 +770,9 @@ export const SCAN_DEMO_CAPTION =
 
 /** Ложные тревоги на настоящих бандлах: число находок `scanSecrets` при пороге и требовании цифры. */
 export const SCAN_STATS: { lib: string; bytes: number; hits: Record<string, number> }[] = [
-  { lib: 'Vue 3.5.42', bytes: 125888, hits: { '3.5': 5, '3.5d': 0, '4': 0, '4d': 0, '4.5': 0, '4.5d': 0 } },
-  { lib: 'React 19.3.0 + react-dom', bytes: 222712, hits: { '3.5': 33, '3.5d': 0, '4': 9, '4d': 0, '4.5': 0, '4.5d': 0 } },
-  { lib: 'd3-scale + d3-shape', bytes: 81355, hits: { '3.5': 0, '3.5d': 0, '4': 0, '4d': 0, '4.5': 0, '4.5d': 0 } },
+  { lib: 'Vue 3.5.47', bytes: 132898, hits: { '3.5': 5, '3.5d': 0, '4': 0, '4d': 0, '4.5': 0, '4.5d': 0 } },
+  { lib: 'React 19.3.1 + react-dom', bytes: 222712, hits: { '3.5': 33, '3.5d': 0, '4': 9, '4d': 0, '4.5': 0, '4.5d': 0 } },
+  { lib: 'd3-scale + d3-shape', bytes: 83289, hits: { '3.5': 0, '3.5d': 0, '4': 0, '4d': 0, '4.5': 0, '4.5d': 0 } },
 ];
 
 export const SCAN_STATS_NOTE =

@@ -372,7 +372,7 @@ describe('React: REACT_MAP_CODE и REACT_BAD_CODE', () => {
   const header = t.REACT_MAP_CODE.slice(0, t.REACT_MAP_CODE.indexOf('export function'));
 
   it('версия React — та, что в стенде темы', () => {
-    expect((require('react/package.json') as { version: string }).version).toBe('19.3.0');
+    expect((require('react/package.json') as { version: string }).version).toBe('19.3.1');
   });
 
   it('LIFECYCLE_ROWS: правильный компонент в StrictMode и версия без очистки', async () => {
@@ -433,7 +433,7 @@ describe('Vue: VUE_MAP_CODE', () => {
   }
 
   it('версия Vue — та, что в стенде темы', () => {
-    expect(Vue.version).toBe('3.5.42');
+    expect(Vue.version).toBe('3.5.47');
   });
 
   it('карта создаётся в onMounted, пропсы идут командой jumpTo, при уходе — remove()', async () => {

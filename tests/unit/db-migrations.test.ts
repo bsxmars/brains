@@ -7,7 +7,7 @@ import type { Schema, StatementCost, VersionId } from '@/widgets/migration-lab/m
 /**
  * Тема «Миграции базы без простоя».
  *
- * Стенд — настоящий Postgres 18.3 в WebAssembly (`@electric-sql/pglite` 0.5.8), в процессе теста.
+ * Стенд — настоящий Postgres 18.7 в WebAssembly (`@electric-sql/pglite` 0.5.17), в процессе теста.
  * Здесь пересобирается всё, что тема утверждает о базе: какую блокировку берёт оператор
  * (`pg_locks` своей транзакции), переписывает ли он таблицу (`relfilenode`), читает ли её целиком
  * (`pg_stat_xact_user_tables.seq_scan`), что отвечают запросы трёх версий кода на каждом шаге,
@@ -105,11 +105,11 @@ async function schemaOf(db: PGlite): Promise<Schema> {
   );
 }
 
-describe('стенд: Postgres той версии, что в шапке', () => {
-  it('PGlite 0.5.8 = PostgreSQL 18.3', async () => {
+describe('стенд: версия PostgreSQL в PGlite', () => {
+  it('PGlite 0.5.17 = PostgreSQL 18.7', async () => {
     const db = new PGlite();
     const { version } = await one<{ version: string }>(db, 'SELECT version()');
-    expect(version).toMatch(/^PostgreSQL 18\.3 \(PGlite 0\.5\.8\)/);
+    expect(version).toMatch(/^PostgreSQL 18\.7 \(PGlite 0\.5\.17\)/);
     expect((await one<{ lock_timeout: string }>(db, 'SHOW lock_timeout')).lock_timeout).toBe('0');
     await db.exec("SET lock_timeout = '3s'");
     expect((await one<{ lock_timeout: string }>(db, 'SHOW lock_timeout')).lock_timeout).toBe('3s');

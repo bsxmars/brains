@@ -256,7 +256,7 @@ async function runMini(c: ModelCase) {
 
 describe('мини-v-model ведёт себя как директивы Vue 3.5', () => {
   it('Vue той версии, что на стенде', () => {
-    expect(Vue.version).toBe('3.5.42');
+    expect(Vue.version).toBe('3.5.47');
   });
 
   for (const c of MODEL_CASES) {
@@ -338,7 +338,7 @@ function runJsx(code: string, exportName: string, scope: Record<string, unknown>
 
 describe('контролируемое поле React — CONTROL_FACTS', () => {
   it('React той версии, что на стенде, и хуки форм из React 19', () => {
-    expect(React.version).toBe('19.3.0');
+    expect(React.version).toBe('19.3.1');
     expect(typeof React.useActionState).toBe('function');
     expect(typeof (require('react-dom') as Record<string, unknown>).useFormStatus).toBe('function');
   });

@@ -203,7 +203,7 @@ describe('MYERS_CODE: кратчайший скрипт правок', () => {
   });
 
   it('COST: таблица против числа чтений Майерса на runtime-core Vue', () => {
-    expect((require('vue/package.json') as { version: string }).version).toBe('3.5.42');
+    expect((require('vue/package.json') as { version: string }).version).toBe('3.5.47');
     const a = readFileSync(require.resolve(t.COST.file), 'utf8').split('\n');
     const b = a.slice();
     b[1000] = '// changed';
@@ -222,8 +222,8 @@ describe('MYERS_CODE: кратчайший скрипт правок', () => {
     expect(r.d).toBe(t.COST.d);
     expect(reads).toBe(t.COST.reads);
     expect(a.length * b.length).toBe(t.COST.cells);
-    expect(t.COST_ROWS[0].v).toBe('79 014 321 клетка');
-    expect(t.COST_ROWS[1].v).toBe('26 689 чтений');
+    expect(t.COST_ROWS[0].v).toBe('84 897 796 клеток');
+    expect(t.COST_ROWS[1].v).toBe('27 664 чтения');
   });
 });
 
@@ -351,8 +351,8 @@ describe('LIS_CODE против getSequence из исходника Vue', () => 
 
 describe('перемещения: vueMoves и reactMoves против Vue 3.5 и React 19.3', () => {
   it('версии на стенде', () => {
-    expect(vue.version).toBe('3.5.42');
-    expect(React.version).toBe('19.3.0');
+    expect(vue.version).toBe('3.5.47');
+    expect(React.version).toBe('19.3.1');
   });
 
   it('MOVE_SCENARIOS: те же узлы и в том же порядке', async () => {

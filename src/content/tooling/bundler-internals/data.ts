@@ -13,7 +13,7 @@ import type { BundleScenario } from '@/widgets/bundler-lab/model/types';
  * обёртки, имена экспортов между чанками, заглушки вместо хешей.
  *
  * ── Стенд ─────────────────────────────────────────────────────────────────────────────────
- * rolldown **1.2.8** и esbuild **0.28.2** из `node_modules` проекта (оба приходят с Vite),
+ * rolldown **1.2.8** (алиас `rolldown-lesson`) и esbuild **0.28.2** из `node_modules` проекта,
  * Node 24.11.0, октябрь 2026. Вызов из Node, без записи на диск:
  *   — rolldown: `rolldown({ input, cwd, logLevel: 'silent' })` → `generate({ format: 'esm' })`;
  *     для чанков — `entryFileNames` и `chunkFileNames` вида `[name]-[hash].js`;

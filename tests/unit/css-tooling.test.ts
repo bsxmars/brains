@@ -23,7 +23,7 @@ import { loadModuleNamer, loadScanner } from '@/widgets/css-tooling-lab/model/ru
  * Тема «CSS-инструменты: PostCSS, CSS-модули и Tailwind».
  *
  * Литералы стенда пересобираются теми же вызовами, что в шапке `data.ts`: PostCSS, lightningcss,
- * Vite 8 с `@vitejs/plugin-vue`, Tailwind 4.3.3. Учебные функции — строки из темы, которые
+ * Vite 8 с `@vitejs/plugin-vue`, Tailwind 4.3.5. Учебные функции — строки из темы, которые
  * исполняет демо: `MODULE_NAME_CODE` сверяется с именами Vite посимвольно (на фикстурах и на
  * правках файла), `TW_SCAN_CODE` — с oxide по набору утилит, которые из кандидатов получаются.
  *
@@ -446,7 +446,7 @@ async function generated(candidates: string[]): Promise<string[]> {
   return out.sort();
 }
 
-describe('Tailwind 4.3.3: сканер и утилиты', () => {
+describe('Tailwind 4.3.5: сканер и утилиты', () => {
   it('TW_RULES — это вывод Tailwind для каждого кандидата', async () => {
     for (const [c, rule] of Object.entries(t.TW_RULES)) expect(utilities((await twCompile()).build([c])), c).toBe(rule);
   });

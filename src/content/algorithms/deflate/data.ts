@@ -31,8 +31,8 @@ import type { DeflateCodes, DeflatePreset } from '@/widgets/deflate-lab/model/ty
  *     `huffmanLengths` так же оптимальны, как у zlib;
  *   — `FIB_*`: частоты, на которых дерево Хаффмана выходит глубже 15 бит; `huffmanLengths`
  *     даёт те же длины, что zlib в своём dynamic-блоке (`Z_HUFFMAN_ONLY`), символ в символ;
- *   — `LEVEL_ROWS`: размеры `deflateRawSync` по уровням на `vue.global.prod.js` (Vue 3.5.42,
- *     167 536 байт, sha-256 `aae6339a0e744cc3…`) и учебный `lz77` с параметрами того же уровня.
+ *   — `LEVEL_ROWS`: размеры `deflateRawSync` по уровням на `vue.global.prod.js` (Vue 3.5.47,
+ *     174 794 байт, sha-256 `1b419f3d6630a59d…`) и учебный `lz77` с параметрами того же уровня.
  *     Таблица параметров — `configuration_table` из исходника zlib; тест читает её из исходника
  *     pako (порт zlib, таблица та же), там же — правило `TOO_FAR` и `NIL = 0`;
  *   — `HEADER_ROWS`, `HTML_SIZES`: заголовок dynamic-блока zlib уровня 6 на `HTML_SAMPLE`;
@@ -281,19 +281,19 @@ export const ZLIB_CONFIG = [
   { level: 9, good: 32, lazy: 258, nice: 258, chain: 4096, func: 'slow' },
 ];
 
-export const LEVEL_FILE = { name: '`vue.global.prod.js` (Vue 3.5.42)', size: 167536, sha: 'aae6339a0e744cc3' };
+export const LEVEL_FILE = { name: '`vue.global.prod.js` (Vue 3.5.47)', size: 174794, sha: '1b419f3d6630a59d' };
 
 /** Байты `deflateRawSync` по уровням и учебный `lz77` + `blockBits` с параметрами уровня (1–3 — жадно). */
 export const LEVEL_SIZES: Record<number, { zlib: number; ours: number }> = {
-  1: { zlib: 68240, ours: 66916 },
-  2: { zlib: 66610, ours: 65146 },
-  3: { zlib: 65548, ours: 63893 },
-  4: { zlib: 63135, ours: 63145 },
-  5: { zlib: 61475, ours: 61495 },
-  6: { zlib: 61202, ours: 61143 },
-  7: { zlib: 61160, ours: 61108 },
-  8: { zlib: 61141, ours: 61104 },
-  9: { zlib: 61141, ours: 61104 },
+  1: { zlib: 71175, ours: 69818 },
+  2: { zlib: 69425, ours: 67942 },
+  3: { zlib: 68349, ours: 66625 },
+  4: { zlib: 65809, ours: 65829 },
+  5: { zlib: 64083, ours: 64073 },
+  6: { zlib: 63777, ours: 63720 },
+  7: { zlib: 63738, ours: 63677 },
+  8: { zlib: 63721, ours: 63672 },
+  9: { zlib: 63721, ours: 63672 },
 };
 
 export const LEVEL_ROWS = ZLIB_CONFIG.filter((c) => c.level > 0).map((c) => [
@@ -752,9 +752,9 @@ export const PLAIN_ENTROPY =
 
 /** Байты по стенду: энтропия по байтам и размеры. `random` — xorshift32, зерно 42. */
 export const ENTROPY_ROWS = [
-  { k: '`vue.global.prod.js`', size: 167536, h0: 5.282, bound: 110609, huff: 111048, deflate: 61141, tone: 'ok' as const },
+  { k: '`vue.global.prod.js`', size: 174794, h0: 5.277, bound: 115299, huff: 115764, deflate: 63721, tone: 'ok' as const },
   { k: 'случайные байты', size: 65536, h0: 7.997, bound: 65510, huff: 65558, deflate: 65558, tone: 'err' as const },
-  { k: 'тот же Vue, уже в gzip 9', size: 61159, h0: 7.996, bound: 61131, huff: 61179, deflate: 61179, tone: 'err' as const },
+  { k: 'тот же Vue, уже в gzip 9', size: 63739, h0: 7.996, bound: 63709, huff: 63759, deflate: 63759, tone: 'err' as const },
 ];
 
 export const ENTROPY_NOTE = `Энтропия по отдельным байтам у Vue — 5,28 бита: если сжимать каждый байт сам по себе, меньше ${n(ENTROPY_ROWS[0].bound)} байт не выйдет, и один Хаффман без LZ77 дал ${n(ENTROPY_ROWS[0].huff)}. DEFLATE уходит вдвое ниже, потому что видит не только частоты букв, но и повторы целых кусков. У случайных байт повторов нет, а частоты ровные — почти 8 бит на байт. Сжатое уже похоже на случайное: повторы съедены, частоты выровнены. Поэтому вторая упаковка только добавляет байт — на заголовки stored-блоков и обёртку. Размеры JPEG, woff2 и прочих готовых форматов после gzip — в [«Сжатии в вебе», раздел «Заранее или на лету»](/platform/compression/#s3).`;

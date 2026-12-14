@@ -51,7 +51,7 @@ import type { IslandSpec, LabMode, StandPage } from '@/widgets/islands-lab/model
  *   — Qwik на стенде не установлен (пакеты ставить нельзя). Всё о Qwik в теме — по документации
  *     qwik.dev и помечено в тексте; `RESUME_CODE` — учебная модель идеи, не код Qwik;
  *   — что `setup(app)` из `appEntrypoint` у Vue-островов вызывается для каждого острова —
- *     по `@astrojs/vue/dist/client.js` (тест держит это место в исходнике);
+ *     по `@astrojs/vue-renderer/client.js` (тест держит это место в исходнике);
  *   — `server:defer` (серверные острова) — по документации Astro, на сайте не используется.
  *
  * Что пересобирается тестом `tests/unit/islands.test.ts` без `dist/`: `PLAN_CODE` против
@@ -151,19 +151,19 @@ export const SITE = {
   pages: 108,
   islandPages: 77,
   islands: 190,
-  /** Встроенные в каждую страницу с островами скрипты Astro, байты. */
-  inlineVisible: 372,
-  inlineIsland: 4380,
+  /** Размеры скриптов в текущей сборке Astro 7.5.1. Число страниц и островов выше относится к снимку за октябрь. */
+  inlineVisible: 377,
+  inlineIsland: 4917,
 };
 
 export const SITE_FACTS: { t: string; d: string; tone?: 'ok' | 'warn' | 'info' }[] = [
   {
     t: '190 островов, все `client:visible`',
-    d: 'На 108 страницах сайта 77 с островами. Каждое демо — остров, который ждёт, пока его прокрутят до окна. Остальное — заголовки, текст, таблицы, листинги кода — пришло готовым HTML, и кода у него нет.',
+    d: 'В октябрьской сборке сайта острова были на 77 страницах из 108. Каждое демо — остров, который ждёт, пока его прокрутят до окна. Остальное — заголовки, текст, таблицы, листинги кода — пришло готовым HTML, и кода у него нет.',
   },
   {
     t: 'На старте — ноль запросов за скриптами',
-    d: 'Открыли `/js/event-loop/` — браузер не запросил ни одного `.js`. Работает только встроенное в HTML: 372 байта директивы `visible` и 4 380 байт определения `<astro-island>`. Демо далеко внизу, и их код ещё не нужен.',
+    d: 'Открыли `/js/event-loop/` — браузер не запросил ни одного `.js`. Работает только встроенное в HTML. В Astro 7.5.1 это 377 байт директивы `visible` и 4 917 байт определения `<astro-island>`. Демо далеко внизу, и их код ещё не нужен.',
     tone: 'ok',
   },
   {
@@ -344,27 +344,26 @@ export const DIRECTIVE_ROWS: { k: string; when: string; how: string; stand: stri
   },
 ];
 
-/** Директива `client:visible` целиком — `astro/dist/runtime/client/visible.js` 7.3.2 без строк экспорта. */
+/** Директива `client:visible` целиком — `@astrojs/runtime/client/visible.js` в Astro 7.5.1 без строк экспорта. */
 export const VISIBLE_SOURCE = `const visibleDirective = (load, options, el) => {
-  const cb = async () => {
-    const hydrate = await load();
-    await hydrate();
-  };
-  const rawOptions = typeof options.value === "object" ? options.value : void 0;
-  const ioOptions = {
-    rootMargin: rawOptions?.rootMargin
-  };
-  const io = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      io.disconnect();
-      cb();
-      break;
-    }
-  }, ioOptions);
-  for (const child of el.children) {
-    io.observe(child);
-  }
+	const cb = async () => {
+		const hydrate = await load();
+		await hydrate();
+	};
+	const rawOptions = typeof options.value === "object" ? options.value : undefined;
+	const ioOptions = { rootMargin: rawOptions?.rootMargin };
+	const io = new IntersectionObserver((entries) => {
+		for (const entry of entries) {
+			if (!entry.isIntersecting) continue;
+			// As soon as we hydrate, disconnect this IntersectionObserver for every \`astro-island\`
+			io.disconnect();
+			cb();
+			break;
+		}
+	}, ioOptions);
+	for (const child of el.children) {
+		io.observe(child);
+	}
 };`;
 
 export const VISIBLE_NOTE =
@@ -926,8 +925,8 @@ export const SOURCES: Source[] = [
   },
   {
     title: 'Исходник: `astro-island.ts` и `serialize.ts`',
-    href: 'https://github.com/withastro/astro/tree/main/packages/astro/src/runtime/server',
-    what: 'элемент `<astro-island>`, теги пропсов; проверялся Astro 7.3.2 из `node_modules`',
+    href: 'https://github.com/withastro/astro/tree/main/packages/runtime/src/internal/server',
+    what: 'элемент `<astro-island>`, теги пропсов; проверялся Astro 7.5.1 из `node_modules`',
   },
   {
     title: 'Jason Miller — Islands Architecture',

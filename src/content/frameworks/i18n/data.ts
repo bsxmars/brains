@@ -28,7 +28,8 @@ import type { IcuPreset, IcuValues } from '@/widgets/i18n-lab/model/types';
  *     `DIRECTION_CODE`); таблица `ICU_ROWS` пересчитывается `intl-messageformat`;
  *   — `MF_MODULE_OUT` — вывод `compileModule` из `@messageformat/core`, тест пересобирает его
  *     и сверяет текст; там же — что `compile` зовёт `new Function` ровно один раз;
- *   — `SIZE_ROWS` — байты после `esbuild --bundle --minify` (`vue` внешний, `NODE_ENV=production`)
+ *   — `SIZE_ROWS` пересчитаны в декабре 2026 на Node 26.8.2 с intl-messageformat 12.2.1,
+ *     @messageformat/core 3.4.1 и vue-i18n 11.5.0. Это байты после `esbuild --bundle --minify` (`vue` внешний, `NODE_ENV=production`)
  *     и gzip уровня 9 из `node:zlib`. Тест пересобирает каждую строку и сверяет байты точно;
  *   — vue-i18n: правило множественного числа по умолчанию, `@` в тексте, ICU-строка в его
  *     компиляторе, цепочки запасных локалей (`fallbackWithLocaleChain` — та самая функция,
@@ -441,12 +442,12 @@ export const MF_MODULE_NOTE =
   'Словарь превратился в модуль с обычными функциями. Разбирать в браузере больше нечего: осталась склейка строк, `plural` и правило `ru`. Правило берётся не из `Intl.PluralRules`, а из пакета `make-plural` — это CLDR, переписанная в функции на JavaScript.';
 
 export const SIZE_ROWS: { k: string; how: string; min: number; gz: number; tone?: 'ok' | 'warn' }[] = [
-  { k: '`intl-messageformat`', how: 'строка разбирается в браузере', min: 33502, gz: 9871, tone: 'warn' },
-  { k: '`intl-messageformat` без парсера', how: 'дерево готово заранее, пакет подменён на `no-parser.js`', min: 7240, gz: 2536, tone: 'ok' },
-  { k: '`@messageformat/core`', how: '`compile` в браузере: разбор и `new Function`', min: 74525, gz: 21647, tone: 'warn' },
-  { k: 'модуль `compileModule`', how: 'два сообщения выше плюс `@messageformat/runtime`', min: 738, gz: 419, tone: 'ok' },
-  { k: '`vue-i18n`', how: 'с компилятором сообщений', min: 54011, gz: 19003 },
-  { k: '`vue-i18n` без компилятора', how: '`__INTLIFY_DROP_MESSAGE_COMPILER__: true`, словари собраны заранее', min: 37646, gz: 14095 },
+  { k: '`intl-messageformat`', how: 'строка разбирается в браузере', min: 33968, gz: 10049, tone: 'warn' },
+  { k: '`intl-messageformat` без парсера', how: 'дерево готово заранее, пакет подменён на `no-parser.js`', min: 7462, gz: 2647, tone: 'ok' },
+  { k: '`@messageformat/core`', how: '`compile` в браузере: разбор и `new Function`', min: 71363, gz: 20338, tone: 'warn' },
+  { k: 'модуль `compileModule`', how: 'два сообщения выше плюс `@messageformat/runtime`', min: 738, gz: 420, tone: 'ok' },
+  { k: '`vue-i18n`', how: 'с компилятором сообщений', min: 61735, gz: 22139 },
+  { k: '`vue-i18n` без компилятора', how: '`__INTLIFY_DROP_MESSAGE_COMPILER__: true`, словари собраны заранее', min: 44530, gz: 16885 },
   { k: 'учебные `parse` + `pick` + `format`', how: 'код выше после минификации', min: 2073, gz: 969 },
 ];
 
@@ -459,7 +460,7 @@ export const SIZE_TABLE = SIZE_ROWS.map((r) => [
 ]);
 
 export const SIZE_NOTE =
-  'Байты — `esbuild --bundle --minify`, `vue` внешний, gzip уровня 9. Сам парсер ICU в `intl-messageformat` — около 26 КБ из 33: разница между первыми двумя строками почти целиком его. Компилятор vue-i18n весит меньше, около 16 КБ, но работает так же: разбирает строку словаря при первом `t()` с этим ключом.';
+  'Байты — `esbuild --bundle --minify`, `vue` внешний, gzip уровня 9. Сам парсер ICU в `intl-messageformat` — около 26 КБ из 33: разница между первыми двумя строками почти целиком его. Компилятор vue-i18n весит меньше, около 17 КБ, но работает так же: разбирает строку словаря при первом `t()` с этим ключом.';
 
 export const COMPILE_CARDS = [
   {
@@ -846,7 +847,7 @@ export const SOURCES: Source[] = [
   {
     title: 'Vue I18n — Pluralization, Lazy loading, Fallbacking',
     href: 'https://vue-i18n.intlify.dev/guide/essentials/pluralization.html',
-    what: '`pluralRules`, `setLocaleMessage`, `fallbackLocale`, `missing`; проверено на 11.4.12',
+    what: '`pluralRules`, `setLocaleMessage`, `fallbackLocale`, `missing`; проверено на 11.5.0',
   },
   {
     title: 'Vue I18n — Custom message format',

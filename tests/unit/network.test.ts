@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { DICTIONARY_LIMITS, DICTIONARY_MEASURED, PITFALLS, RESOURCE_TIMING_SOURCE } from '@/content/platform/network/data';
+import { COMPRESSION_MEASURED, DICTIONARY_CODE, DICTIONARY_LIMITS, DICTIONARY_MEASURED, PITFALLS, RESOURCE_TIMING_SOURCE } from '@/content/platform/network/data';
 import { loadTiming } from '@/widgets/resource-waterfall/model/timing';
 import { STAND as SW_STAND } from '@/content/render/service-worker/data';
 
@@ -26,14 +27,32 @@ const row = (label: string) => {
   return num(r[1]);
 };
 
-describe('network: сжатие со словарём', () => {
-  it('замер снят на Vue 3.5.42 — на другой версии числа законно другие', () => {
-    // Если Vue обновили, красной станет эта проверка, а не числа ниже: перемерьте и поправьте data.ts.
-    expect(vueVersion).toBe('3.5.42');
+describe('network: сжатие бандла Vue', () => {
+  it('замер снят на Vue 3.5.47 — на другой версии числа законно другие', () => {
+    // При обновлении Vue нужно пересчитать обе таблицы и хеш словаря в data.ts.
+    expect(vueVersion).toBe('3.5.47');
   });
 
-  it('размеры в таблице совпадают с zlib', () => {
-    if (vueVersion !== '3.5.42') return;
+  it('размеры и доли исходного файла для каждого уровня сжатия', () => {
+    const br = (quality: number) => zlib.brotliCompressSync(v1, {
+      params: {
+        [zlib.constants.BROTLI_PARAM_QUALITY]: quality,
+        [zlib.constants.BROTLI_PARAM_SIZE_HINT]: v1.length,
+      },
+    });
+    const sizes = [
+      v1.length, zlib.gzipSync(v1).length, zlib.gzipSync(v1, { level: 9 }).length,
+      br(4).length, br(11).length, zlib.zstdCompressSync(v1).length,
+      zlib.zstdCompressSync(v1, { params: { [zlib.constants.ZSTD_c_compressionLevel]: 19 } }).length,
+    ];
+    expect(COMPRESSION_MEASURED.rows.map(([, bytes]) => num(bytes))).toEqual(sizes);
+    expect(COMPRESSION_MEASURED.rows.map(([, , percent]) => num(percent.replace('%', ''))))
+      .toEqual(sizes.map((size) => Number((100 * size / v1.length).toFixed(1))));
+  });
+
+  it('хеш словаря и размеры второй версии совпадают с данными бандла', () => {
+    const hash = createHash('sha256').update(v1).digest('base64');
+    expect(DICTIONARY_CODE).toContain(`Available-Dictionary: :${hash}:`);
     const level19 = { params: { [zlib.constants.ZSTD_c_compressionLevel]: 19 } };
     expect(row('без сжатия')).toBe(v2.length);
     expect(row('zstd 19')).toBe(zlib.zstdCompressSync(v2, level19).length);

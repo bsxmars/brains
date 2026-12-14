@@ -11,7 +11,7 @@ import type { PlacePreset, Req, ScalePlatform, ScaleProfile, StandRun } from '@/
  * Тема написана здесь, 2026-10-01, для направления «Доставка».
  *
  * ── Стенд ─────────────────────────────────────────────────────────────────────────────────
- * Без облака и без установки пакетов. Node 24.11.0 и 26.8.2, esbuild 0.28.2, zod 4.6.2, ioredis 5.11.1,
+ * Без облака и без установки пакетов. Node 24.11.0 и 26.8.2, esbuild 0.28.2, zod 4.6.7, ioredis 5.11.1,
  * yaml 2.9.1 (всё из `node_modules` проекта), Postgres 16.6 (`postgres:16.6-alpine`) в Docker
  * 27.4.0 на порту 53432 с `max_connections=30` и паролями SCRAM-SHA-256 (умолчание образа).
  * Таймерных замеров нет: стенд считает работу, соединения и порядок событий, а не миллисекунды.
@@ -335,13 +335,13 @@ export const COLD_RUNS: Record<'light' | 'eager' | 'lazy', ColdRun> = {
     exp: { files: 0, bytes: 0, builtins: 0 },
   },
   eager: {
-    init: { files: 223, bytes: 1499271, builtins: 15 },
+    init: { files: 223, bytes: 1500337, builtins: 15 },
     first: { files: 0, bytes: 0, builtins: 0 },
     warm: { files: 0, bytes: 0, builtins: 0 },
     exp: { files: 0, bytes: 0, builtins: 0 },
   },
   lazy: {
-    init: { files: 151, bytes: 1211501, builtins: 14 },
+    init: { files: 151, bytes: 1212567, builtins: 14 },
     first: { files: 0, bytes: 0, builtins: 0 },
     warm: { files: 0, bytes: 0, builtins: 0 },
     exp: { files: 72, bytes: 287807, builtins: 1 },
@@ -375,15 +375,15 @@ async function bundle(build, entry, outdir) {
 /** Сборка `BUNDLE_CODE`: входных модулей и байт на выходе. Пересобирается тестом. */
 export const BUNDLE_RUNS = {
   light: { inputs: 1, entryBytes: 232, chunkBytes: 0, lazyBytes: 0 },
-  eager: { inputs: 225, entryBytes: 718122, chunkBytes: 0, lazyBytes: 0 },
-  lazy: { inputs: 225, entryBytes: 602568, chunkBytes: 987, lazyBytes: 114581 },
+  eager: { inputs: 225, entryBytes: 721623, chunkBytes: 0, lazyBytes: 0 },
+  lazy: { inputs: 225, entryBytes: 606069, chunkBytes: 987, lazyBytes: 114581 },
 };
 
 /** `COUNT_CODE` на собранных файлах: холодный старт и первый `/export`. Пересчитывается тестом. */
 export const BUNDLED_COLD = {
   light: { init: { files: 1, bytes: 232 }, exp: { files: 0, bytes: 0 } },
-  eager: { init: { files: 1, bytes: 718122 }, exp: { files: 0, bytes: 0 } },
-  lazy: { init: { files: 2, bytes: 603555 }, exp: { files: 1, bytes: 114581 } },
+  eager: { init: { files: 1, bytes: 721623 }, exp: { files: 0, bytes: 0 } },
+  lazy: { init: { files: 2, bytes: 607056 }, exp: { files: 1, bytes: 114581 } },
 };
 
 export const BUNDLE_ROWS = [

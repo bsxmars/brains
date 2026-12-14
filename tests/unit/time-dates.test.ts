@@ -22,7 +22,7 @@ import type { Disambiguation, ZoneTable } from '@/widgets/tz-lab/model/types';
  * Строки, снятые в другой среде (Node 26.8, Chromium, Firefox, WebKit), — снимок стенда:
  * проверяется та из них, что относится к версии Node, где идёт прогон.
  *
- * `temporal-polyfill` 1.0.5 отдаёт встроенный `Temporal`, если он есть: на Node 24.11 блок
+ * `temporal-polyfill` 1.0.9 отдаёт встроенный `Temporal`, если он есть: на Node 24.11 блок
  * «Temporal» проверяет полифил, на Node 26.8.2 (официальная сборка) — встроенный объект.
  */
 
@@ -272,7 +272,7 @@ describe('Temporal (полифил)', () => {
     expect(Temporal.PlainDate.from('1986-01-01').toZonedDateTime('Asia/Kathmandu').toString()).toBe('1986-01-01T00:15:00+05:45[Asia/Kathmandu]');
   });
 
-  it('SUPPORT_NOTE: вес полифила — 57 КБ, 20 КБ в gzip', async () => {
+  it('SUPPORT_NOTE: вес полифила — 56 КБ, 19 КБ в gzip', async () => {
     const out = await build({
       stdin: { contents: "import { Temporal } from 'temporal-polyfill'; console.log(Temporal.Now.instant().toString());", resolveDir: process.cwd() },
       bundle: true,
@@ -281,10 +281,10 @@ describe('Temporal (полифил)', () => {
       write: false,
     });
     const bytes = out.outputFiles[0].contents;
-    expect(Math.round(bytes.length / 1000)).toBe(57);
-    expect(Math.round(gzipSync(bytes, { level: 9 }).length / 1000)).toBe(20);
-    expect(t.SUPPORT_NOTE).toContain('57 КБ');
-    expect(t.SUPPORT_NOTE).toContain('20 КБ в gzip');
+    expect(Math.round(bytes.length / 1000)).toBe(56);
+    expect(Math.round(gzipSync(bytes, { level: 9 }).length / 1000)).toBe(19);
+    expect(t.SUPPORT_NOTE).toContain('56 КБ');
+    expect(t.SUPPORT_NOTE).toContain('19 КБ в gzip');
   });
 });
 

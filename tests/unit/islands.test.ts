@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
 import { describe, expect, it } from 'vitest';
@@ -16,14 +16,14 @@ import type { PlanStep, StandPage, TraceStep } from '@/widgets/islands-lab/model
  *   — `planLoads` — с тем, что Chromium запросил при прокрутке собранных страниц сайта
  *     (литералы стенда `STAND_PAGES`, `DIRECTIVE_STAND`, см. шапку `data.ts`);
  *   — восстановление пропсов — с настоящими `serializeProps` и восстановителем из
- *     `astro/dist/runtime/server/astro-island.js` той версии Astro, что стоит в проекте;
+ *     `@astrojs/runtime/_internal/server/astro-island.js` той версии Astro, что стоит в проекте;
  *   — исходник директивы `visible` и размеры встроенных скриптов — с файлами пакета.
  * Сборка `dist/` тесту не нужна. Если она есть — последний блок проверяет её инварианты.
  */
 
 const require = createRequire(import.meta.url);
-const ASTRO = dirname(require.resolve('astro/package.json'));
-const astroFile = (p: string) => readFileSync(join(ASTRO, 'dist', p), 'utf8');
+const runtimeFile = (p: string) => readFileSync(require.resolve(`@astrojs/runtime/_internal/${p}`), 'utf8');
+const vueClient = readFileSync(require.resolve('@astrojs/vue-renderer/client.js'), 'utf8');
 
 const plan = loadPlan(t.PLAN_CODE);
 const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -121,37 +121,36 @@ describe('стенд директив', () => {
   }
 
   it('VISIBLE_SOURCE — дословно директива из пакета; наблюдают детей элемента', () => {
-    expect(astroFile('runtime/client/visible.js')).toContain(t.VISIBLE_SOURCE);
+    expect(runtimeFile('client/visible.js')).toContain(t.VISIBLE_SOURCE);
     expect(t.VISIBLE_SOURCE).toContain('for (const child of el.children)');
   });
 
   it('idle, media, only, load — так, как написано в таблице', () => {
-    const idle = astroFile('runtime/client/idle.js');
+    const idle = runtimeFile('client/idle.js');
     expect(idle).toContain('window.requestIdleCallback(cb, idleOptions)');
     expect(idle).toContain('setTimeout(cb, idleOptions.timeout || 200)');
     // timeout делает callback доступным для очереди, а не гарантирует срок исполнения.
     expect(t.DIRECTIVE_ROWS.find((row) => row.k === '`client:idle`')?.how).toContain('занятый поток задержит запуск');
-    const media = astroFile('runtime/client/media.js');
+    const media = runtimeFile('client/media.js');
     expect(media).toContain('matchMedia(options.value)');
     expect(media).toContain('mql.addEventListener("change", cb, { once: true })');
-    const vue = readFileSync(require.resolve('@astrojs/vue/client.js'), 'utf8');
-    expect(vue).toContain('const isHydrate = client !== "only"');
-    expect(vue).toContain('const bootstrap = isHydrate ? createSSRApp : createApp');
+    expect(vueClient).toContain('const isHydrate = client !== "only"');
+    expect(vueClient).toContain('const bootstrap = isHydrate ? createSSRApp : createApp');
     // appEntrypoint: setup(app) — внутри функции, которую рендерер зовёт на каждый остров.
-    expect(vue).toMatch(/var client_default = \(element\) => async[\s\S]*await setup\(app\)/);
+    expect(vueClient).toMatch(/export default \(element\) => async[\s\S]*await setup\(app\)/);
   });
 
-  it('встроенные скрипты: 372 байта директивы visible и 4 380 байт <astro-island>', async () => {
-    const island = (await import('astro/runtime/server/astro-island.prebuilt.js')).default as string;
-    const visible = (await import('astro/runtime/client/visible.prebuilt.js')).default as string;
+  it('встроенные скрипты: директива visible и элемент <astro-island>', async () => {
+    const island = (await import('@astrojs/runtime/_internal/server/astro-island.prebuilt.js')).default as string;
+    const visible = (await import('@astrojs/runtime/client/visible.prebuilt.js')).default as string;
     expect(visible.length).toBe(t.SITE.inlineVisible);
     expect(island.length).toBe(t.SITE.inlineIsland);
     expect(Buffer.byteLength(island)).toBe(island.length);
-    for (const n of [372, 4380]) expect(t.SITE_FACTS[1].d).toContain(fmt(n));
+    for (const n of [visible.length, island.length]) expect(t.SITE_FACTS[1].d).toContain(fmt(n));
   });
 
   it('жизненный цикл острова — по исходнику astro-island.js', () => {
-    const src = astroFile('runtime/server/astro-island.js');
+    const src = runtimeFile('server/astro-island.js');
     expect(src).toContain('this.hasAttribute("await-children")');
     expect(src).toContain('this.lastChild.nodeValue === "astro:end"');
     expect(src).toContain('window.addEventListener(`astro:${directive}`');
@@ -159,10 +158,9 @@ describe('стенд директив', () => {
     expect(src).toContain('closest("astro-island[ssr]")');
     expect(src).toContain('this.removeAttribute("ssr")');
     // ssr снимает элемент, а не рендерер: рендерер Vue атрибут только читает.
-    const vue = readFileSync(require.resolve('@astrojs/vue/client.js'), 'utf8');
-    expect(vue).not.toContain('removeAttribute("ssr")');
+    expect(vueClient).not.toContain('removeAttribute("ssr")');
     expect(t.ISLAND_ATTRS.find((a) => a.k === 'ssr')!.d).toContain('Сам `<astro-island>` снимет его');
-    expect(astroFile('runtime/server/astro-island-styles.js')).toContain('astro-island,astro-slot,astro-static-slot{display:contents}');
+    expect(runtimeFile('server/astro-island-styles.js')).toContain('astro-island,astro-slot,astro-static-slot{display:contents}');
   });
 });
 
@@ -171,7 +169,7 @@ describe('пропсы: REVIVE_CODE против настоящего Astro', ()
   const mine = new Function(`${t.REVIVE_CODE}\nreturn reviveProps;`)() as Revive;
 
   // Восстановитель из пакета: тот же блок, что работает в браузере внутри <astro-island>.
-  const src = astroFile('runtime/server/astro-island.js');
+  const src = runtimeFile('server/astro-island.js');
   const block = src.slice(src.indexOf('const propTypes'), src.indexOf('class AstroIsland'));
   const realObject = new Function(`${block}\nreturn reviveObject;`)() as (raw: unknown) => Record<string, unknown>;
   const real: Revive = (attr) => realObject(JSON.parse(attr));
@@ -330,7 +328,7 @@ describe.skipIf(!hasDist)(hasDist ? 'собранный dist/: инвариан�
   const unesc = (s: string) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
   it('у каждого острова есть ssr, client и await-children; встроенные скрипты — из пакета', async () => {
-    const island = (await import('astro/runtime/server/astro-island.prebuilt.js')).default as string;
+    const island = (await import('@astrojs/runtime/_internal/server/astro-island.prebuilt.js')).default as string;
     let count = 0;
     for (const p of pages) {
       const html = readFileSync(p, 'utf8');
@@ -345,7 +343,7 @@ describe.skipIf(!hasDist)(hasDist ? 'собранный dist/: инвариан�
         expect(tag).toMatch(/ ssr /);
         const client = /client="(\w+)"/.exec(tag)?.[1] as string;
         expect(['load', 'idle', 'visible', 'media', 'only']).toContain(client);
-        const directive = (await import(`astro/runtime/client/${client}.prebuilt.js`)).default as string;
+        const directive = (await import(`@astrojs/runtime/client/${client}.prebuilt.js`)).default as string;
         expect(html, p).toContain(directive);
         if (client !== 'only') expect(tag).toContain('await-children');
       }

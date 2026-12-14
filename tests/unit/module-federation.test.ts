@@ -33,7 +33,7 @@ import {
  * и исполняет в демо. Здесь исполняется **она же**, а не копия:
  *
  * 1. **semver.** Урезанная проверка диапазонов сверяется с настоящим `semver` 7.8.5 — взятым
- *    от лица Astro: в корне `node_modules` лежит шестая версия, поднятая ради Babel.
+ *    от лица eslint-plugin-vue: в корне `node_modules` лежит шестая версия, поднятая ради Babel.
  * 2. **Таблица выбора версии** `CONSUME_ROWS` — каждая строка прогоняется через `consume`.
  * 3. **Сценарии демо**: совместимые версии → одна копия; несовместимые при singleton →
  *    предупреждение; `strictVersion` → ошибка; remote упал или завис → fallback.
@@ -48,7 +48,7 @@ import {
 
 const F = compileFederation(FEDERATION_CODE);
 
-const semver = createRequire(createRequire(import.meta.url).resolve('astro/package.json'))('semver') as {
+const semver = createRequire(createRequire(import.meta.url).resolve('eslint-plugin-vue/package.json'))('semver') as {
   satisfies(v: string, r: string): boolean;
   compare(a: string, b: string): number;
 };

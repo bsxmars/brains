@@ -591,8 +591,8 @@ window.__run = () => {
     const file = readFileSync(require.resolve('@vue/runtime-dom/dist/runtime-dom.esm-bundler.js'), 'utf8');
     expect(file).toContain(t.VUE_SOURCE);
     expect(file).toContain(t.VUE_SOURCE_LINE);
-    expect((require('vue/package.json') as { version: string }).version).toBe('3.5.42');
-    expect((require('react/package.json') as { version: string }).version).toBe('19.3.0');
+    expect((require('vue/package.json') as { version: string }).version).toBe('3.5.47');
+    expect((require('react/package.json') as { version: string }).version).toBe('19.3.1');
   });
 
   it('Chromium — та версия, что в шапке', () => {

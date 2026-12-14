@@ -307,13 +307,13 @@ describe('цена в байтах', () => {
     const mini = (await transform(t.ICU_CODE, { minify: true })).code;
     expect({ min: mini.length, gz: gzipSync(mini, { level: 9 }).length }).toEqual(row(6));
 
-    // «парсер — около 26 КБ из 33», «компилятор vue-i18n — около 16 КБ»
+    // «парсер — около 26 КБ из 33», «компилятор vue-i18n — около 17 КБ»
     const parser = await bundle("export { parse } from '@formatjs/icu-messageformat-parser';");
     expect(Math.round(parser.min / 1024)).toBe(26);
     expect(Math.round(row(0).min / 1024)).toBe(33);
-    expect(Math.round((full.min - drop.min) / 1024)).toBe(16);
+    expect(Math.round((full.min - drop.min) / 1024)).toBe(17);
     expect(t.SIZE_NOTE).toContain('около 26 КБ из 33');
-    expect(t.SIZE_NOTE).toContain('около 16 КБ');
+    expect(t.SIZE_NOTE).toContain('около 17 КБ');
   }, 60_000);
 });
 
@@ -345,7 +345,7 @@ describe('MessageFormat 2 и библиотеки первой версии', ()
 
 describe('vue-i18n 11', () => {
   it('версии стенда', () => {
-    expect(require('vue-i18n/package.json').version).toBe('11.4.12');
+    expect(require('vue-i18n/package.json').version).toBe('11.5.0');
   });
 
   it('правило множественного числа по умолчанию и через Intl.PluralRules', () => {

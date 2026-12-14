@@ -754,7 +754,7 @@ export const UNDICI_NOTE =
 
 export const CLIENT_ROWS: { k: string; retries: string; ra: string; jitter: string; how: string; tone?: 'ok' | 'warn' | 'err' }[] = [
   { k: '`fetch` (браузер, Node)', retries: 'нет', ra: 'нет; на чужом источнике без expose заголовок не прочитать', jitter: '—', how: 'запуск: Node 24, Chromium 153', tone: 'err' },
-  { k: 'undici `RetryAgent` 8.10.2', retries: '5; `GET`, `PUT`, `DELETE`…; 429 и 5xx', ra: 'да, но не дольше `maxTimeout` (30 с)', jitter: 'нет', how: 'запуск', tone: 'warn' },
+  { k: 'undici `RetryAgent` 8.14.1', retries: '5; `GET`, `PUT`, `DELETE`…; 429 и 5xx', ra: 'да, но не дольше `maxTimeout` (30 с)', jitter: 'нет', how: 'запуск', tone: 'warn' },
   { k: 'TanStack Query 5.104', retries: '3 для запросов, 0 для мутаций; любые ошибки', ra: 'нет — ядро не знает про HTTP', jitter: 'нет: 1, 2, 4 с', how: 'исходник `retryer.js`', tone: 'warn' },
   { k: 'ky 2.1.0', retries: '2; `get`, `put`, `head`, `delete`…; 408, 413, 429, 500, 502, 503, 504', ra: 'да для 413, 429, 503; ещё `RateLimit-Reset` и `X-RateLimit-Reset`', jitter: '`jitter: true` — полный; при `Retry-After` не применяется', how: '⚠️ по документации' },
   { k: 'axios-retry 4.5.0', retries: '3; сетевые ошибки и **5xx** идемпотентных — 429 по умолчанию нет', ra: 'да: ждёт большее из `Retry-After` и своей паузы', jitter: 'пауза по умолчанию — **ноль**; `exponentialDelay` со случайной добавкой', how: '⚠️ по документации', tone: 'warn' },
@@ -841,7 +841,7 @@ export const SOURCES: Source[] = [
   { title: 'Amazon Builders’ Library — Timeouts, retries, and backoff with jitter', href: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/', what: 'повторы на каждом слое умножаются, бюджет повторов' },
   { title: 'gRPC — A6: Client Retries', href: 'https://github.com/grpc/proposal/blob/master/A6-client-retries.md', what: 'ограничение повторов ведром жетонов (retry throttling)' },
   { title: 'Martin Fowler — CircuitBreaker', href: 'https://martinfowler.com/bliki/CircuitBreaker.html', what: 'замкнут, разомкнут, полуоткрыт' },
-  { title: 'undici — RetryAgent и RetryHandler', href: 'https://github.com/nodejs/undici/blob/main/docs/docs/api/RetryHandler.md', what: 'параметры повторов; проверено на undici 8.10.2' },
+  { title: 'undici — RetryAgent и RetryHandler', href: 'https://github.com/nodejs/undici/blob/main/docs/docs/api/RetryHandler.md', what: 'параметры повторов; проверено на undici 8.14.1' },
   { title: 'nginx — ngx_http_realip_module', href: 'https://nginx.org/en/docs/http/ngx_http_realip_module.html', what: '`set_real_ip_from`, `real_ip_recursive`' },
   { title: 'Redis — INCR, раздел «Pattern: Rate limiter»', href: 'https://redis.io/docs/latest/commands/incr/', what: 'счётчик с ключом на окно' },
   { title: 'ky — retry', href: 'https://github.com/sindresorhus/ky', what: 'умолчания повторов, `afterStatusCodes`, `jitter`; версия 2.1.0' },

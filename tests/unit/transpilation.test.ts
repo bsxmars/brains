@@ -434,10 +434,10 @@ describe('числа в тексте совпадают с литералами'
     }
   });
 
-  it('spread: 21 → 767 байт и шесть хелперов; async → ES5 — 2 772', () => {
+  it('spread: 21 → 897 байт и пять хелперов; async → ES5 — 2 768', () => {
     const s = t.SNIPPETS.spread;
     expect(mdx).toContain(`${s.before} байта становится ${s.after}`);
-    expect(s.out.split('\n').filter((l) => l.startsWith('function _'))).toHaveLength(6);
+    expect(s.out.split('\n').filter((l) => l.startsWith('function _'))).toHaveLength(5);
     expect(t.SNIPPET_NOTE_ASYNC).toContain(fmt(t.SNIPPETS.asyncEs5.after));
   });
 

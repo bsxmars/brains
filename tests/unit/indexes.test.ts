@@ -8,7 +8,7 @@ import type { BtKey, BtPage, BtTree, ScanNode } from '@/widgets/index-lab/model/
 /**
  * Тема «Индексы Postgres и EXPLAIN».
  *
- * Стенд — настоящий Postgres 18.3 в WebAssembly (`@electric-sql/pglite` 0.5.8) с `pageinspect`,
+ * Стенд — настоящий Postgres 18.7 в WebAssembly (`@electric-sql/pglite` 0.5.17) с `pageinspect`,
  * в процессе теста. Здесь пересобирается всё, что тема утверждает о базе: тексты планов
  * `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY OFF)` — дословно, число прочитанных страниц,
  * уровни и листья B-дерева, цены вариантов плана, цена записи в страницах и WAL.

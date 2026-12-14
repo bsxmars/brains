@@ -29,7 +29,7 @@ import {
  *    сверяется с настоящим пакетом `semver`. ⚠️ Берётся он **не по голому имени**: в корне
  *    `node_modules` этого сайта лежит `semver@6.3.1`, поднятый ради `@babel/core`, а седьмой
  *    вложен под каждым, кто его просит. `import 'semver'` отсюда был бы фантомной зависимостью —
- *    ровно тем, о чём тема. Поэтому `createRequire` от лица Astro, который `semver@^7` объявил.
+ *    ровно тем, о чём тема. Поэтому `createRequire` от лица eslint-plugin-vue, который `semver@^7` объявил.
  *
  * 2. **Раскладки.** Правило из `widgets/pm-lab/model/layout.ts` обязано повторить строка
  *    в строку деревья, снятые npm 11.19.1 и pnpm 11.0.9 на учебном реестре (`TREE_RUNS`),
@@ -42,7 +42,7 @@ import {
 
 const { formatEntry, layoutNpm, layoutPnpm } = loadLayout(LAYOUT_MODEL_CODE);
 
-const semver = createRequire(createRequire(import.meta.url).resolve('astro/package.json'))('semver') as {
+const semver = createRequire(createRequire(import.meta.url).resolve('eslint-plugin-vue/package.json'))('semver') as {
   SEMVER_SPEC_VERSION: string;
   validRange(r: string): string | null;
   satisfies(v: string, r: string): boolean;
@@ -72,12 +72,12 @@ const desugared = (range: string) => {
 };
 
 describe('semver: учебная строка против пакета semver', () => {
-  it('сверка идёт с седьмой версией, взятой от лица Astro', () => {
+  it('сверка идёт с седьмой версией, взятой от лица eslint-plugin-vue', () => {
     // Шестая в корне node_modules сайта — фантом. Если сверка вдруг пошла с ней, тест
     // проверял бы не то, что написано в теме.
     const version = JSON.parse(
       readFileSync(
-        createRequire(createRequire(import.meta.url).resolve('astro/package.json')).resolve('semver/package.json'),
+        createRequire(createRequire(import.meta.url).resolve('eslint-plugin-vue/package.json')).resolve('semver/package.json'),
         'utf8',
       ),
     ).version as string;

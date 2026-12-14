@@ -3,6 +3,8 @@ import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
 import type { BtreeScenario, PlanColumn } from '@/widgets/index-lab/model/types';
 
 /**
+ * Проверки PGlite используют 0.5.17 (PostgreSQL 18.7) на Node 26.8.2. Ниже указаны версии исходного стенда.
+ *
  * Уточнение 2026-11: Buffers — обращения, не уникальные страницы и не физический I/O;
  * indexes.test.ts проверяет повторные обращения вложенного цикла, предикат частичного
  * индекса и канонический запрос ленты с составным курсором на PGlite.

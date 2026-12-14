@@ -11,7 +11,7 @@ import { viewTree } from '@/widgets/rsc-flight/model/view';
 
 /**
  * «Server Components изнутри»: всё, что тема утверждает о потоке Flight, — запуском настоящего
- * `react-server-dom-webpack` 19.3.0.
+ * `react-server-dom-webpack` 19.3.1.
  *
  * Три среды, и у каждой свой процесс.
  *
@@ -478,7 +478,7 @@ describe.each(['production', 'development'] as const)('сервер, сборк�
     const server = out.loaded.find((f) => f.startsWith('react-server-dom-webpack-server.node.'));
     expect(server, out.loaded.join(', ')).toContain(build);
     expect(out.loaded.some((f) => f.startsWith('react.react-server.'))).toBe(true);
-    expect(out.react.version).toBe('19.3.0');
+    expect(out.react.version).toBe('19.3.1');
   });
 
   it('в серверной сборке React нет хуков состояния и эффектов, но есть cache и use', () => {

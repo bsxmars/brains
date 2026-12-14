@@ -312,8 +312,8 @@ describe('история git: GIT_TRANSCRIPT', () => {
 
 describe('сканер: SCAN_CODE на настоящих бандлах', () => {
   const LIBS: Record<string, string> = {
-    'Vue 3.5.42': "export * from 'vue'",
-    'React 19.3.0 + react-dom': "export * from 'react'; export * from 'react-dom/client'",
+    'Vue 3.5.47': "export * from 'vue'",
+    'React 19.3.1 + react-dom': "export * from 'react'; export * from 'react-dom/client'",
     'd3-scale + d3-shape': "export * from 'd3-scale'; export * from 'd3-shape'",
   };
   const bundles: Record<string, string> = {};
@@ -335,15 +335,15 @@ describe('сканер: SCAN_CODE на настоящих бандлах', () =>
   }, 60_000);
 
   it('версии библиотек — как в SCAN_STATS', () => {
-    expect(require('vue/package.json').version).toBe('3.5.42');
-    expect(require('react/package.json').version).toBe('19.3.0');
-    expect(require('react-dom/package.json').version).toBe('19.3.0');
+    expect(require('vue/package.json').version).toBe('3.5.47');
+    expect(require('react/package.json').version).toBe('19.3.1');
+    expect(require('react-dom/package.json').version).toBe('19.3.1');
   });
 
   it('SCAN_STATS: байты и число находок при каждом пороге', () => {
     for (const s of t.SCAN_STATS) {
       const text = bundles[s.lib];
-      expect(text.length, s.lib).toBe(s.bytes);
+      expect(Buffer.byteLength(text), s.lib).toBe(s.bytes);
       for (const minBits of t.SCAN_THRESHOLDS) {
         expect(scan.scanSecrets(text, { minBits, needDigit: false }).length, `${s.lib} ${minBits}`).toBe(s.hits[String(minBits)]);
         expect(scan.scanSecrets(text, { minBits, needDigit: true }).length, `${s.lib} ${minBits} d`).toBe(s.hits[`${minBits}d`]);
@@ -352,7 +352,7 @@ describe('сканер: SCAN_CODE на настоящих бандлах', () =>
   });
 
   it('REACT_LITERALS — кандидаты сканера в бандле React', () => {
-    const vals = [...new Set(scan.scanSecrets(bundles['React 19.3.0 + react-dom'], { minBits: 3.5, needDigit: false }).map((f) => f.value))];
+    const vals = [...new Set(scan.scanSecrets(bundles['React 19.3.1 + react-dom'], { minBits: 3.5, needDigit: false }).map((f) => f.value))];
     expect(vals).toEqual(t.REACT_LITERALS);
   });
 

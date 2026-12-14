@@ -3,6 +3,8 @@ import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
 import type { MigrationPlan, Schema, StatementCost } from '@/widgets/migration-lab/model/types';
 
 /**
+ * Проверки PGlite используют 0.5.17 (PostgreSQL 18.7) на Node 26.8.2. Ниже указаны версии исходного стенда.
+ *
  * Уточнение 2026-11: пауза backfill — явный afterBatch, по умолчанию её нет;
  * некорректный размер пачки отвергается до SQL (db-migrations.test.ts).
  * Совместные писатели v1/v2 синхронизированы BEFORE-триггером; тест на PGlite проверяет

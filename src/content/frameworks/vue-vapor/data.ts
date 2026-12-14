@@ -22,7 +22,7 @@ export const VAPOR_BLOCK_DIAGRAM: ConceptDiagramData = {
  * Данные темы «Vapor Mode во Vue».
  *
  * ⚠️ **Предмет темы — релиз-кандидат.** Всё, что снято запуском, снято на `vue@3.6.0-rc.9`
- * (пакет стоит отдельно, алиасом `vue-vapor`; сайт живёт на 3.5.42 и его не трогает).
+ * (пакет стоит отдельно, алиасом `vue-vapor`; сайт живёт на 3.5.47 и его не трогает).
  * Имена помощников (`setClassName`, `setInsertionState`), числовые флаги `createFor`/`createIf`
  * и сам текст вывода компилятора — внутренности RC и могут смениться к релизу. Когда это
  * случится, покраснеет `tests/unit/vue-vapor.test.ts`: он сверяет литералы здесь с живым выводом.
@@ -31,13 +31,13 @@ export const VAPOR_BLOCK_DIAGRAM: ConceptDiagramData = {
  * Шаги печатаются в теме, склейку **той же строки** исполняют демо (`widgets/vapor-lab/model/lab.ts`
  * собирает её `new Function`) и тест. Копии нет.
  *
- * Что чем проверено (`tests/unit/vue-vapor.test.ts`, Node 26.8.2, happy-dom 20.14.5):
+ * Что чем проверено (`tests/unit/vue-vapor.test.ts`, Node 26.8.2, happy-dom 21.0.4):
  *
  *   - `VAPOR_CODE` и `VDOM_CODE` — вывод `compileScript` для `CART_SFC` у `@vue/compiler-sfc`
- *     3.6.0-rc.9 (`vapor: true`) и 3.5.42; сверяются дословно после схлопывания пустых строк;
- *     VDOM-вывод 3.6.0-rc.9 совпадает с 3.5.42 символ в символ — это тоже закреплено;
+ *     3.6.0-rc.9 (`vapor: true`) и 3.5.47; сверяются дословно после схлопывания пустых строк;
+ *     VDOM-вывод 3.6.0-rc.9 совпадает с 3.5.47 символ в символ — это тоже закреплено;
  *   - `MEASURED` — последовательность `SEQUENCE` на настоящем Vapor 3.6.0-rc.9 (обе сборки
- *     `vue.runtime-with-vapor.esm-browser*.js`), на VDOM 3.5.42 и 3.6.0-rc.9 (обе сборки) и на
+ *     `vue.runtime-with-vapor.esm-browser*.js`), на VDOM 3.5.47 и 3.6.0-rc.9 (обе сборки) и на
  *     мини-vapor: прогоны эффектов, вызовы render, созданные VNode и DOM-операции одним щупом;
  *     у мини-vapor и настоящего Vapor совпадают и число эффектов, и виды DOM-операций, и HTML;
  *   - `MINI_OUT` — вывод мини-компилятора для шаблона `CART_SFC`;
@@ -134,7 +134,7 @@ const items = ref([{ id: 1, name: 'чай' }, { id: 2, name: 'сыр' }])
 
 }`;
 
-/** Тот же компонент без `vapor`: `@vue/compiler-sfc` 3.5.42 (и 3.6.0-rc.9 — вывод тот же). */
+/** Тот же компонент без `vapor`: `@vue/compiler-sfc` 3.5.47 (и 3.6.0-rc.9 — вывод тот же). */
 export const VDOM_CODE = `import { toDisplayString as _toDisplayString, createElementVNode as _createElementVNode, normalizeClass as _normalizeClass, renderList as _renderList, Fragment as _Fragment, openBlock as _openBlock, createElementBlock as _createElementBlock, createCommentVNode as _createCommentVNode } from "vue"
 
 const _hoisted_1 = { class: "cart" }
@@ -755,7 +755,7 @@ export const SCENARIOS: Scenario[] = [
 export const SEQUENCE = ['inc', 'title', 'same', 'push', 'rename', 'toggle', 'toggle', 'reverse', 'pop', 'clear'];
 
 /**
- * Замер `SEQUENCE`. VDOM — Vue 3.5.42 и 3.6.0-rc.9 (числа совпали), Vapor — 3.6.0-rc.9
+ * Замер `SEQUENCE`. VDOM — Vue 3.5.47 и 3.6.0-rc.9 (числа совпали), Vapor — 3.6.0-rc.9
  * и мини-vapor (совпали). `render` — вызовы render-функции, `vnodes` — вызовы помощников,
  * создающих VNode, `effects` — прогоны `ReactiveEffect.run` (у мини — `renderEffect`),
  * `ops` — DOM-операции щупа `widgets/vapor-lab/model/probe.ts`. Детерминировано: не время.
@@ -873,7 +873,7 @@ export const RENAME_STEPS: { k: string; when: string; what: string; cost: string
 ];
 
 export const DEMO_NOTE =
-  'Измените заголовок `Cart` и посмотрите, какие узлы изменились в каждой панели. Одна панель запускает обычную render-функцию на Vue 3.5.42, другая — учебную реализацию Vapor для того же шаблона. Числа для настоящего Vapor 3.6 в таблице получены отдельным запуском того же сценария.';
+  'Измените заголовок `Cart` и посмотрите, какие узлы изменились в каждой панели. Одна панель запускает обычную render-функцию на Vue 3.5.47, другая — учебную реализацию Vapor для того же шаблона. Числа для настоящего Vapor 3.6 в таблице получены отдельным запуском того же сценария.';
 
 // ---------------------------------------------------------------------------
 // Раздел 6 · как включить и смешать
@@ -970,19 +970,17 @@ const count = ref(0)
 export const BUNDLE_HEAD = ['точка входа', 'байт после минификации', 'gzip -9'];
 
 /**
- * Колонка gzip — `zlib.gzipSync(…, { level: 9 })` в Node. Сжатые байты зависят от сборки zlib:
- * официальные Node 24.11.0 (zlib 1.3.1) и 26.8.2 (1.3.2.1) дают эти числа, Node 26.8.2
- * из Homebrew с системной zlib 1.2.12 — на 32–55 байт меньше (21 483 / 15 377 / 41 198;
- * так было записано до 2026-11-02). Байты после минификации от zlib не зависят.
+ * Замер на официальном Node 26.8.2, rolldown 1.4.0. Колонка gzip — `zlib.gzipSync(…, { level: 9 })`.
+ * Сжатые байты зависят от сборки zlib. Все три сборки пересобирает vue-vapor.test.ts.
  */
 export const BUNDLE_ROWS: string[][] = [
-  ['`createApp(App)` — VDOM', '55 792', '21 538'],
-  ['`createVaporApp(App)` — только Vapor', '41 603', '15 409'],
-  ['`createApp(App).use(vaporInteropPlugin)` — Vapor внутри VDOM', '115 082', '41 232'],
+  ['`createApp(App)` — VDOM', '57 558', '21 751'],
+  ['`createVaporApp(App)` — только Vapor', '43 498', '15 594'],
+  ['`createApp(App).use(vaporInteropPlugin)` — Vapor внутри VDOM', '117 485', '41 504'],
 ];
 
 export const BUNDLE_NOTE =
-  'Байты зависят от сборщика и версий, а отношение между строками устойчиво: приложение только на Vapor легче VDOM-приложения примерно на четверть, смешанное — вдвое тяжелее. Поэтому переводить на Vapor один компонент ради веса бессмысленно: выигрыш появляется, только когда на `createVaporApp` переходит всё дерево. Условия: rolldown 1.2.8, ESM, минификация, продакшен-флаги Vue; каждая сборка проверена в работе — кнопка печатает `0`, после клика `1`.';
+  'Байты зависят от сборщика и версий, а отношение между строками устойчиво: приложение только на Vapor легче VDOM-приложения примерно на четверть, смешанное — вдвое тяжелее. Поэтому переводить на Vapor один компонент ради веса бессмысленно: выигрыш появляется, только когда на `createVaporApp` переходит всё дерево. Условия: rolldown 1.4.0, ESM, минификация, продакшен-флаги Vue; каждая сборка проверена в работе — кнопка печатает `0`, после клика `1`.';
 
 // ---------------------------------------------------------------------------
 // Раздел 9 · тонкие места
@@ -1003,7 +1001,7 @@ export const PITFALLS: Pitfall[] = [
   {
     n: '03',
     t: 'Один Vapor-компонент в VDOM-приложении делает сборку тяжелее',
-    d: 'Чтобы смешать режимы, в сборку кладутся оба рантайма и код интеропа: 115 КБ против 56 КБ у чистого VDOM на том же счётчике (rolldown 1.2.8). Вес уменьшается, только когда приложение целиком переходит на `createVaporApp`.',
+    d: 'Чтобы смешать режимы, в сборку кладутся оба рантайма и код интеропа: 117 КБ против 58 КБ у чистого VDOM на том же счётчике (rolldown 1.4.0). Вес уменьшается, только когда приложение целиком переходит на `createVaporApp`.',
     tone: 'warn',
   },
   {

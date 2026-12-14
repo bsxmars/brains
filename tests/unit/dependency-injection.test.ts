@@ -555,7 +555,7 @@ globalThis.__lateInject(inject('k'));
     expect(src).toContain('app.provide(piniaSymbol, pinia)');
     expect(src).toContain('hasInjectionContext() && inject(piniaSymbol)');
     expect(src).toContain('pinia._a.runWithContext');
-    expect(require('pinia/package.json').version).toBe('4.0.3');
+    expect(require('pinia/package.json').version).toBe('4.1.0');
   });
 
   it('app.runWithContext даёт inject вне setup', () => {
@@ -620,7 +620,7 @@ describe('контекст: учебная версия отвечает как 
     const Read = () => ((got = React.useContext(Ctx)), null);
     ReactServer.renderToString(React.createElement(Ctx, { value: undefined as never }, React.createElement(Read)));
     expect(got).toBeUndefined();
-    expect(React.version).toBe('19.3.0');
+    expect(React.version).toBe('19.3.1');
   });
 });
 
@@ -628,8 +628,8 @@ describe('контекст: учебная версия отвечает как 
 
 describe('Angular 21: примеры темы и тексты ошибок', () => {
   it('версии стенда', () => {
-    expect(ng.VERSION.full).toBe('21.2.25');
-    expect(vue.version).toBe('3.5.42');
+    expect(ng.VERSION.full).toBe('21.2.27');
+    expect(vue.version).toBe('3.5.47');
   });
 
   it('без DI: Cart сам создаёт PriceApi и в тесте идёт в сеть', async () => {

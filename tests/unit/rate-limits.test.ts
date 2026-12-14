@@ -164,7 +164,7 @@ describe('undici RetryAgent на живом сервере — как в UNDICI_
     expect(src).toContain("methods ?? ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE', 'TRACE', 'QUERY']");
     expect(src).toContain('maxTimeout: maxTimeout ?? 30 * 1000');
     const version = (JSON.parse(readFileSync(createRequire(import.meta.url).resolve('undici/package.json'), 'utf8')) as { version: string }).version;
-    expect(version).toBe('8.10.2');
+    expect(version).toBe('8.14.1');
     expect(t.CLIENT_ROWS[1].k).toContain(version);
   });
 

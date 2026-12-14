@@ -45,7 +45,7 @@ import type { BudgetPage, ChunkInfo } from '@/widgets/budget-lab/model/types';
  *    Шрифты — 7 файлов, 178 604 байта, одинаково на всех трёх страницах.
  *
  * 3. **Манифест и metafile.** Фикстура из трёх файлов (`FX_*`) собрана `vite build` с
- *    `build.manifest: true` (Vite 8.3.0) и `esbuild.build({ splitting, metafile })` 0.28.2.
+ *    `build.manifest: true` (Vite 8.4.3) и `esbuild.build({ splitting, metafile })` 0.28.2.
  *    `VITE_MANIFEST_PRINT` и `ESBUILD_GRAPH_PRINT` — их вывод как есть; тест пересобирает обе.
  *
  * 4. **База для CI.** `CI_BASE_EVENT_LOOP` и `CI_BASE_REACT_VS_VUE` — граф тех же страниц из
@@ -192,7 +192,7 @@ export const WEIGHT_TIERS: { name: string; kb: number; pages: string; snapshot: 
   { name: 'LEAN_BUDGET_KB', kb: 190, pages: 'все остальные', snapshot: 'самая тяжёлая — `/js/callbacks/`, 174' },
   { name: 'INTERACTIVE_BUDGET_KB', kb: 230, pages: '`/js/object-model/`, `/js/event-loop/`', snapshot: '201 и 175' },
   { name: 'SHOWCASE_BUDGET_KB', kb: 200, pages: '`/kit/`', snapshot: '133' },
-  { name: 'LABS_BUDGET_KB', kb: 370, pages: '`/kit/labs/`', snapshot: '355 (до подсветки кода)', tone: 'warn' },
+  { name: 'LABS_BUDGET_KB', kb: 377, pages: '`/kit/labs/`', snapshot: '355 (до подсветки кода)', tone: 'warn' },
   { name: 'HEAVY_BUDGET_KB', kb: 400, pages: '`/frameworks/react-rerender/`, `/frameworks/react-vs-vue/`', snapshot: '234 и 346', tone: 'info' },
 ];
 
@@ -236,7 +236,7 @@ export const WEIGHT_FACTS: { t: string; d: string; tone?: 'warn' | 'err' | 'info
   },
   {
     t: 'Порог сработал — витрину разделили',
-    d: 'Витрина `/kit/` выросла до 233 КБ при пороге 200. Число не подвинули: демо уехали на `/kit/labs/`, витрина стала весить 16 КБ (133 КБ на снимке 2 октября). Ради такого разговора порог и стоит. Следующий такой разговор уже случился: `/kit/labs/` весил 355 КБ из 360, подсветка кода добавила общий загрузчик на 3,4 КБ — и сторож покраснел. Позже порог подняли до 370. Граф демо сохранён до подсветки: в нём 355 КБ; это не новый замер страницы.',
+    d: 'Витрина `/kit/` выросла до 233 КБ при пороге 200. Число не подвинули: демо уехали на `/kit/labs/`, витрина стала весить 16 КБ (133 КБ на снимке 2 октября). Ради такого разговора порог и стоит. Следующий такой разговор уже случился: `/kit/labs/` весил 355 КБ из 360, подсветка кода добавила общий загрузчик на 3,4 КБ — и сторож покраснел. Позже порог подняли до 370 КБ. После обновления Astro и Vue общий код Vue вырос ещё примерно на 7 КБ, и порог галереи подняли до 377 КБ. Граф демо сохранил прежние 355 КБ до подсветки.',
     tone: 'ok',
   },
 ];
@@ -367,10 +367,10 @@ export const FX_HTML = `<!doctype html><p id="out"></p><button id="open">Гра�
 <script type="module" src="/src/main.js"></script>
 `;
 
-/** `dist/.vite/manifest.json` фикстуры, как его записал Vite 8.3.0. */
+/** `dist/.vite/manifest.json` фикстуры, как его записал Vite 8.4.3. */
 export const VITE_MANIFEST_PRINT = `{
   "index.html": {
-    "file": "assets/index-B3Z2VeDg.js",
+    "file": "assets/index-CZ47zDXZ.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -379,7 +379,7 @@ export const VITE_MANIFEST_PRINT = `{
     ]
   },
   "src/chart.js": {
-    "file": "assets/chart-CMBafmS4.js",
+    "file": "assets/chart-BfGf7x9d.js",
     "name": "chart",
     "src": "src/chart.js",
     "isDynamicEntry": true,
@@ -485,9 +485,9 @@ export const BUDGET_PAGES: BudgetPage[] = [
     route: '/kit/labs/',
     label: 'Лаборатории',
     entries: ['LockLab.DuqOTwG1.js', 'client.CCGqtgYw.js', 'EnumProbe.xj9UIWyt.js', 'KeyOrder.DuoqwOts.js', 'IterProtocol.C5TFJb3Y.js', 'InstanceofLab.DfOJzjfr.js', 'PollutionLab.BJOcMBuA.js', 'DispatchLab.CTP5bcqt.js', 'TransferRules.BWEVUUBu.js', 'MicroProbe.Dtmj0LIb.js', 'TimerClamp.BTZfcacA.js', 'ResolveCost.Chnp4kML.js', 'YieldMeter.CpKfbiyg.js', 'ThreadProbe.CNKEYAHd.js', 'IcBench.9uZsFsZx.js', 'StringWeight.Ivkvh_m3.js', 'ReachabilityLab.BRwaDfJB.js', 'RetainGraph.CLPkSz7z.js'],
-    budgetKb: 370,
+    budgetKb: 377,
     budgetName: 'LABS_BUDGET_KB',
-    note: 'Семнадцать островов-лабораторий — 355 КБ на снимке 2 октября, до добавления подсветки кода. Порог 370 КБ взят из текущего weight.spec; этот граф не описывает нынешнюю страницу.',
+    note: 'Семнадцать островов-лабораторий — 355 КБ на снимке 2 октября, до добавления подсветки кода. Сейчас в weight.spec порог 377 КБ. Граф показывает прежнюю версию страницы.',
   },
 ];
 
@@ -802,7 +802,7 @@ export const SOURCES: Source[] = [
   {
     title: 'Vite — build.manifest',
     href: 'https://vite.dev/config/build-options#build-manifest',
-    what: 'манифест сборки: `file`, `imports`, `dynamicImports`, `isEntry`; на стенде — Vite 8.3.0',
+    what: 'манифест сборки: `file`, `imports`, `dynamicImports`, `isEntry`; манифест пересобран на Vite 8.4.3',
   },
   {
     title: 'Vite — Backend Integration',

@@ -3,6 +3,8 @@ import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
 import type { Final, QueueScenario, RawStep, Step } from '@/widgets/queue-lab/model/types';
 
 /**
+ * Проверки PGlite используют 0.5.17 (PostgreSQL 18.7) на Node 26.8.2. Ниже указаны версии исходного стенда.
+ *
  * Уточнение 2026-11: stream ID сохраняется при claim, новая публикация получает новый ID
  * (queues.test.ts и существующие live-транскрипты). Версионная проекция безопасна для
  * полного состояния, не для дельт: canonical SQL проверяется на PGlite в обоих порядках.
@@ -1710,8 +1712,8 @@ export const RELATED =
 export const STAND_VERSIONS = {
   redis: '7.4.11',
   ioredis: '5.11.1',
-  pglite: '0.5.8',
-  pgliteServer: 'PostgreSQL 18.3',
+  pglite: '0.5.17',
+  pgliteServer: 'PostgreSQL 18.7',
   postgres: 'PostgreSQL 16.15',
 };
 

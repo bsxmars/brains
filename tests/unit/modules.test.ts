@@ -32,6 +32,7 @@ import {
   WASM_ENV,
   WASM_ESM,
   WASM_NODE_OUT,
+  WASM_ROWS,
   WASM_SOURCE,
   WASM_STREAMING,
 } from '@/content/tooling/modules/data';
@@ -310,26 +311,6 @@ describe('WebAssembly как модуль: Node и сборка', () => {
   it('фаза исходника: модуль без экземпляра, импорты собраны руками', () => {
     expect(node(['source.mjs'], tmp).trim().split('\n')).toEqual(WASM_NODE_OUT.source);
   });
-
-  it('vite build превращает импорт .wasm в JS-импорты и не понимает import source', () => {
-    const app = join(tmp, 'app');
-    mkdirSync(join(app, 'src'), { recursive: true });
-    writeFileSync(join(app, 'src', 'run.wasm'), Uint8Array.from(WASM_BYTES));
-    writeFileSync(join(app, 'src', 'env.mjs'), WASM_ENV);
-    writeFileSync(join(app, 'index.html'), '<script type="module" src="/src/main.js"></script>');
-
-    writeFileSync(join(app, 'src', 'main.js'), WASM_ESM);
-    const esm = viteBuild(app);
-    expect(esm.ok).toBe(true);
-    const js = Object.entries(esm.files).find(([f]) => f.endsWith('.js'))?.[1] ?? '';
-    expect(js).toContain('"./env.mjs": { "log": log }');
-    expect(js).toContain('instantiateStreaming');
-
-    writeFileSync(join(app, 'src', 'main.js'), WASM_SOURCE);
-    const source = viteBuild(app);
-    expect(source.ok).toBe(false);
-    expect(source.error).toMatch(/MISSING_EXPORT|"default" is not exported/);
-  }, 60_000);
 });
 
 describe('браузер: import maps, nomodule, WebAssembly (Chromium через Playwright)', () => {
@@ -364,6 +345,38 @@ describe('браузер: import maps, nomodule, WebAssembly (Chromium чере�
     Object.fromEntries(
       Object.entries(source).map(([p, text]) => [p, [p.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript', text]]),
     );
+
+  it.each([
+    { kind: 'esm', code: WASM_ESM },
+    { kind: 'source', code: WASM_SOURCE },
+  ] as const)('vite build: $kind загружает WebAssembly в Chromium', async ({ kind, code }) => {
+    const app = mkdtempSync(join(tmpdir(), 'lesson-vite-wasm-'));
+    mkdirSync(join(app, 'src'));
+    writeFileSync(join(app, 'src', 'run.wasm'), Uint8Array.from(WASM_BYTES));
+    writeFileSync(join(app, 'src', 'env.mjs'), WASM_ENV);
+    writeFileSync(join(app, 'src', 'main.js'), code);
+    writeFileSync(join(app, 'index.html'), '<script type="module" src="/src/main.js"></script>');
+    const built = viteBuild(app);
+    expect(built.ok, built.error).toBe(true);
+    const js = Object.entries(built.files).find(([f]) => f.endsWith('.js'))?.[1] ?? '';
+    if (kind === 'esm') {
+      expect(js).toContain('"./env.mjs": { "log": log }');
+      expect(js).toContain('WebAssembly.instantiate(await compileWasm(url), opts)');
+      expect(js).toContain('WebAssembly.compileStreaming');
+      expect(WASM_ROWS[2].vite).toContain('compileStreaming');
+    } else {
+      expect(js).toContain('await compileWasm(');
+      expect(js).not.toContain('env.mjs получил');
+      expect(WASM_ROWS[1].vite).toContain('WebAssembly.Module');
+    }
+    const { page, logs } = await open(asFiles(Object.fromEntries(
+      Object.entries(built.files).map(([name, text]) => ['/' + name, text]),
+    )));
+    try {
+      await page.goto('http://lesson.test/');
+      await expect.poll(() => logs).toEqual(WASM_NODE_OUT[kind]);
+    } finally { await page.close(); }
+  }, 60_000);
 
   it('схема трёх модулей совпадает с порядком запросов и выводом Chromium', async () => {
     const requests: string[] = [];

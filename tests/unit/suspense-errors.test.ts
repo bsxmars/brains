@@ -160,8 +160,8 @@ const EB = ErrorBoundary as unknown as React.ComponentType<BoundaryProps & { key
 
 describe('стенд', () => {
   it('версии, на которых снята тема', () => {
-    expect(React.version).toBe('19.3.0');
-    expect(Vue.version).toBe('3.5.42');
+    expect(React.version).toBe('19.3.1');
+    expect(Vue.version).toBe('3.5.47');
   });
 });
 

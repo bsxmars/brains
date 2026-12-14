@@ -53,7 +53,7 @@ interface Run {
   text: string;
 }
 
-function runner(kind: RunnerName, dir: string, args: string[], opts: { env?: Record<string, string>; timeout?: number } = {}): Promise<Run> {
+function runner(kind: RunnerName, dir: string, args: string[], opts: { timeout?: number } = {}): Promise<Run> {
   const bin =
     kind === 'vitest'
       ? [join(NM, 'vitest/vitest.mjs'), 'run', '--root', dir]
@@ -64,7 +64,7 @@ function runner(kind: RunnerName, dir: string, args: string[], opts: { env?: Rec
       [...bin, ...args],
       {
         cwd: dir,
-        env: { ...cleanEnv(), NO_COLOR: '1', FORCE_COLOR: '0', ...opts.env },
+        env: { ...cleanEnv(), NO_COLOR: '1', FORCE_COLOR: '0' },
         timeout: opts.timeout ?? 120_000,
         killSignal: 'SIGKILL',
         maxBuffer: 32 * 1024 * 1024,
@@ -89,7 +89,7 @@ const KINDS: RunnerName[] = ['vitest', 'jest'];
 /** Трансформации — нормализация из шапки `data.ts`. */
 const normVitest = (c: string) =>
   c
-    .split('//# sourceMappingSource')[0]
+    .split('//# vitestCache=')[0]
     .replace(/"\/@fs\/[^"]*\/node_modules\//g, '"/@fs/…/node_modules/')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -210,10 +210,13 @@ beforeAll(async () => {
   got.mockOk = {} as never;
   {
     const dir = project('mock-v', 'vitest', { 'price.js': t.PRICE_CODE + '\n', 'cart.js': t.CART_CODE + '\n', 'cart.test.js': t.MOCK_TEST_VITEST + '\n' });
-    const r = await runner('vitest', dir, [], { env: { VITEST_DEBUG_DUMP: join(dir, 'dump') } });
+    const cache = join(dir, 'cache');
+    const r = await runner('vitest', dir, ['--fsModuleCache', `--fsModuleCachePath=${cache}`]);
     got.mockOk.vitest = r.code;
-    const meta = JSON.parse(readFileSync(join(dir, 'dump/root/vitest-metadata.json'), 'utf8')) as { tmps: Record<string, string> };
-    got.vitestTransform = readFileSync(meta.tmps['/cart.test.js'], 'utf8');
+    const manifest = readdirSync(cache).find((f) => f.startsWith('_manifest-') && f.endsWith('.json'));
+    if (!manifest) throw new Error(`Vitest не записал манифест модулей в ${cache}\n${r.text}`);
+    const { modules } = JSON.parse(readFileSync(join(cache, manifest), 'utf8'));
+    got.vitestTransform = readFileSync(join(cache, modules.ssr['/cart.test.js']), 'utf8');
   }
   {
     const dir = project('mock-j', 'jest', { 'price.js': t.PRICE_CJS + '\n', 'cart.js': t.CART_CJS + '\n', 'cart.test.js': t.MOCK_TEST_JEST + '\n' });

@@ -26,11 +26,11 @@ import {
  * «Vapor Mode во Vue»: настоящий Vapor 3.6.0-rc.9 против VDOM 3.5/3.6 и учебного мини-vapor.
  *
  * ⚠️ **Три версии Vue в одном процессе — и каждую легко загрузить не ту.**
- *   - Сайт живёт на 3.5.42 (`node_modules/@vue/*`). Здесь он нужен как VDOM-сторона: из него же
+ *   - Сайт живёт на 3.5.47 (`node_modules/@vue/*`). Здесь он нужен как VDOM-сторона: из него же
  *     демо исполняет `VDOM_CODE` в браузере.
  *   - 3.6.0-rc.9 стоит алиасом `node_modules/vue-vapor`, его `@vue/*` вложены. `compiler-vapor`
  *     при этом лежит **наверху** (`node_modules/@vue/compiler-vapor`) со своими вложенными
- *     `compiler-dom`/`compiler-core` 3.6 — а соседний верхний `compiler-dom` это 3.5.42. Поэтому
+ *     `compiler-dom`/`compiler-core` 3.6 — а соседний верхний `compiler-dom` это 3.5.47. Поэтому
  *     проверка версий обходит все загруженные `package.json`, а не верит пути входа.
  *   - Рантайм 3.6 берётся самодостаточными файлами `vue.runtime-with-vapor.esm-browser*.js`:
  *     у `runtime-vapor` есть только `esm-bundler`-сборка с голыми импортами, а условие
@@ -77,7 +77,7 @@ const html = (el: Element) => el.innerHTML.replace(/<!--[\s\S]*?-->/g, '');
 const norm = (code: string) => code.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
 // ---------------------------------------------------------------------------
-// Компиляторы: 3.5.42 сверху, 3.6.0-rc.9 из vue-vapor
+// Компиляторы: 3.5.47 сверху, 3.6.0-rc.9 из vue-vapor
 // ---------------------------------------------------------------------------
 
 /** Та часть `@vue/compiler-sfc`, что нужна здесь. Типы 3.5 про `vapor` не знают, поэтому свои. */
@@ -116,7 +116,7 @@ const VDOM_SFC = D.CART_SFC.replace('<script setup vapor>', '<script setup>');
 type Build = 'production' | 'development';
 const BUILDS: Build[] = ['production', 'development'];
 
-/** Vue 3.5.42 заказанной сборки — подменой разрешения имён, как в `vue-internals.test.ts`. */
+/** Vue 3.5.47 заказанной сборки — подменой разрешения имён, как в `vue-internals.test.ts`. */
 function loadVue35(build: Build): { vue: VueLike; files: string[] } {
   const resolver = Module as unknown as { _resolveFilename: (request: string, ...rest: unknown[]) => string };
   const original = resolver._resolveFilename;
@@ -254,14 +254,14 @@ describe('версии и сборки', () => {
     expect(new Set(Object.values(versions))).toEqual(new Set([RC]));
   });
 
-  it('компилятор 3.5 — 3.5.42', () => {
-    expect(SFC35.version).toBe('3.5.42');
+  it('компилятор 3.5 — 3.5.47', () => {
+    expect(SFC35.version).toBe('3.5.47');
   });
 
   it.each(BUILDS)('Vue 3.5 %s — три пакета нужной сборки', (build) => {
     const suffix = build === 'production' ? '.cjs.prod.js' : '.cjs.js';
     expect(VUE35[build].files.sort()).toEqual(['reactivity', 'runtime-core', 'runtime-dom', 'shared'].map((p) => p + suffix));
-    expect((VUE35[build].vue as unknown as { version: string }).version).toBe('3.5.42');
+    expect((VUE35[build].vue as unknown as { version: string }).version).toBe('3.5.47');
   });
 
   it.each(BUILDS)('Vue 3.6 %s — rc.9 с Vapor', (build) => {
@@ -280,11 +280,11 @@ describe('раздел «Один компонент — два вывода»: 
     expect(D.VAPOR_CODE).toBe(norm(compile(SFC36, D.CART_SFC, true)));
   });
 
-  it('VDOM_CODE — вывод compiler-sfc 3.5.42', () => {
+  it('VDOM_CODE — вывод compiler-sfc 3.5.47', () => {
     expect(D.VDOM_CODE).toBe(norm(compile(SFC35, VDOM_SFC)));
   });
 
-  it('VDOM-вывод 3.6.0-rc.9 совпадает с 3.5.42 символ в символ', () => {
+  it('VDOM-вывод 3.6.0-rc.9 совпадает с 3.5.47 символ в символ', () => {
     expect(compile(SFC36, VDOM_SFC)).toBe(compile(SFC35, VDOM_SFC));
   });
 
@@ -643,7 +643,7 @@ describe('раздел «Вес»', () => {
   });
 
   it('три сборки rolldown: байты, gzip и то, что они работают', async () => {
-    expect((requireTop('rolldown/package.json') as { version: string }).version).toBe('1.2.8');
+    expect((requireTop('rolldown/package.json') as { version: string }).version).toBe('1.4.0');
     const VUE_ENTRY = join(VAPOR_PKG, 'dist/vue.runtime.esm-bundler.js');
     const app = (vapor: boolean) => compile(SFC36, vapor ? D.BUNDLE_APP : D.BUNDLE_APP.replace(' vapor', ''), vapor);
     const entries = [

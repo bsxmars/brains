@@ -10,7 +10,7 @@ import type { CredentialJSON, Expected, PasskeyScenario } from '@/widgets/passke
  * Тема «Passkeys и WebAuthn».
  *
  * `AUTHDATA_CODE` и `VERIFY_CODE` — строки из темы: напечатаны на странице и исполняются демо.
- * Здесь они сверяются с `@simplewebauthn/server` 14.0.3 на ответах, снятых стендом в Chromium 153
+ * Здесь они сверяются с `@simplewebauthn/server` 14.2.0 на ответах, снятых стендом в Chromium 153
  * с виртуальным аутентификатором (`STAND`), и на испорченных копиях этих ответов. Литералы стенда
  * проверяются на согласованность: библиотека принимает и отвергает их так же, как сервер стенда.
  * Браузерный прогон не повторяется — ключи стенда новые при каждом запуске.
@@ -109,11 +109,11 @@ describe('литералы стенда: библиотека отвечает �
     const logged = S.verdicts.map((v) => ('error' in v.res ? String(v.res.error) : ''));
     expect(logged).toContain(port.error);
     expect(logged).toContain(replay.error);
-    expect(port.error).toContain('Unexpected authentication response origin "http://bank.localhost:50401"');
+    expect(port.error).toContain('Unexpected response origin "http://bank.localhost:50401"');
     expect(replay.error).toContain('Unexpected authentication response challenge');
     // Подписи в таблице отказов взяты из журнала.
     const refusals = t.REFUSALS.map((r) => r.got).join('\n');
-    expect(refusals).toContain('Unexpected authentication response origin "http://bank.localhost:50401"');
+    expect(refusals).toContain('Unexpected response origin "http://bank.localhost:50401"');
     expect(refusals).toContain('Unexpected authentication response challenge');
   });
 

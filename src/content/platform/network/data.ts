@@ -79,7 +79,7 @@ import type { GlossaryTerm, Pitfall, Prereq, SourceGroup } from '@/entities/less
  * по своему preflight.
  *
  * ── Второй проход (сентябрь 2026) ────────────────────────────────────────────────────────
- * Сжатие снято детерминированно — размеры, а не время (Node 26.8.2, Vue 3.5.42, см. `COMPRESSION_*`).
+ * Сжатие снято детерминированно — размеры, а не время (пересчёт в декабре 2026 на Node 26.8.2 и Vue 3.5.47, см. `COMPRESSION_*`).
  * Из спецификаций добавлены `Range`/`206`/`If-Range` (RFC 9110), запрет `Transfer-Encoding`
  * в HTTP/2 и HTTP/3 (RFC 9113, 9114), `Server-Timing` и поля Resource Timing (W3C); в третьем
  * проходе всё, кроме HTTP/3, закрыто запуском — см. блок ниже. Правило «простого запроса»
@@ -663,7 +663,7 @@ export const RANGE_NOTE =
 /**
  * Сжатие: замер детерминированный — размеры, не время. Node 26.8.2, `zlib.gzipSync`,
  * `brotliCompressSync` (с `BROTLI_PARAM_SIZE_HINT`), `zstdCompressSync`, файл
- * `vue/dist/vue.global.prod.js` из Vue 3.5.42 — 167 536 байт. Время сжатия **не замерялось**:
+ * `vue/dist/vue.global.prod.js` из Vue 3.5.47 — 174 794 байт. Время сжатия **не замерялось**:
  * утверждение «высокие уровни дороги по процессору» — из документации, а не отсюда.
  */
 export const COMPRESSION_NOTE =
@@ -682,18 +682,18 @@ export const COMPRESSION_MEASURED = {
   kinds: ['mono', 'mono', 'prose'] as ('mono' | 'prose' | 'muted' | 'ok' | 'warn')[],
   minWidth: 460,
   rows: [
-    ['без сжатия', '167 536', '100%'],
-    ['gzip 6 (умолчание zlib)', '61 115', '36.5%'],
-    ['gzip 9 (максимум)', '61 030', '36.4%'],
-    ['brotli 4', '62 461', '37.3%'],
-    ['brotli 11 (максимум)', '54 340', '**32.4%**'],
-    ['zstd 3 (умолчание)', '64 032', '38.2%'],
-    ['zstd 19', '56 810', '33.9%'],
+    ['без сжатия', '174 794', '100%'],
+    ['gzip 6 (умолчание zlib)', '63 795', '36.5%'],
+    ['gzip 9 (максимум)', '63 739', '36.5%'],
+    ['brotli 4', '65 003', '37.2%'],
+    ['brotli 11 (максимум)', '56 654', '**32.4%**'],
+    ['zstd 3 (умолчание)', '66 677', '38.1%'],
+    ['zstd 19', '59 134', '33.8%'],
   ],
 };
 
 export const COMPRESSION_LEVELS =
-  'Замер: `vue.global.prod.js` из Vue 3.5.42, `zlib` в Node 26.8.2; размеры детерминированы, время сжатия ' +
+  'Замер: `vue.global.prod.js` из Vue 3.5.47, `zlib` в Node 26.8.2; размеры детерминированы, время сжатия ' +
   'не мерялось. Главное в таблице: **brotli выигрывает только на высоких уровнях**. На уровне 4 он даже ' +
   'чуть хуже gzip, а на 11 выигрывает у него около 11%. Высокие уровни дороги по процессору, поэтому ' +
   'платят за них один раз — при сборке: рядом с `app.js` кладут готовые `app.js.br` и `app.js.gz`, ' +
@@ -703,8 +703,9 @@ export const COMPRESSION_LEVELS =
 /**
  * Сжатие со словарём (Compression Dictionary Transport) — раньше строка «за кадром», нигде на сайте
  * не разобрано. Снято запуском: Chromium 153.0.8010.12 (Playwright 1.63) против своего `node:http`
- * на `localhost:49721`, Node 26.8.2. Первая версия — `vue.global.prod.js` из Vue 3.5.42 (167 536 байт)
- * с `Use-As-Dictionary`; вторая — тот же файл со вставкой в 25 байт (167 561). Сервер сжимал
+ * на `localhost:49721`, Node 26.8.2. В декабре 2026 пересчитаны размеры и хеш словаря.
+ * Первая версия — `vue.global.prod.js` из Vue 3.5.47 (174 794 байта)
+ * с `Use-As-Dictionary`; вторая — тот же файл со вставкой в 25 байт (174 819). Сервер сжимал
  * `zlib.zstdCompressSync(v2, { dictionary: v1 })` уровнем 19 и дописывал заголовок `dcz` (магия +
  * SHA-256 словаря, 40 байт). Размеры детерминированы, время не мерялось. Контроль — та же пара, где
  * первая версия отдана с `no-store`: `Available-Dictionary` не ушёл, вторая версия приехала целиком.
@@ -717,7 +718,7 @@ GET /v1/app.js
 # 2. следующая версия: браузер сам называет, что у него есть
 GET /v2/app.js
 → Accept-Encoding: gzip, deflate, br, zstd, dcb, dcz
-→ Available-Dictionary: :quYzmg50TMNQPyo65j9e4Nmc459FUX56Ufy57MKQyiw=:
+→ Available-Dictionary: :G0GfPWYwpZ3t8RUeHzkc2zaPv1TrHg1vrGpyYelI6W8=:
 → Dictionary-ID: "app-v1"
 ← Content-Encoding: dcz
 ← Vary: accept-encoding, available-dictionary`;
@@ -736,9 +737,9 @@ export const DICTIONARY_MEASURED = {
   kinds: ['prose', 'mono'] as ('mono' | 'prose' | 'muted' | 'ok' | 'warn')[],
   minWidth: 400,
   rows: [
-    ['без сжатия', '167 561'],
-    ['zstd 19', '56 825'],
-    ['brotli 11', '54 427'],
+    ['без сжатия', '174 819'],
+    ['zstd 19', '59 164'],
+    ['brotli 11', '56 638'],
     ['`dcz`: zstd 19, словарь — первая версия', '**101**'],
   ],
 };

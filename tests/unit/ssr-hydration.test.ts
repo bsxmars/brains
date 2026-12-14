@@ -832,14 +832,14 @@ describe('исходники: острова Astro и сообщение Vue', (
   const read = (path: string) => readFileSync(new URL(`../../node_modules/${path}`, import.meta.url), 'utf8');
 
   it('client:visible грузит код острова только в колбэке IntersectionObserver', () => {
-    const src = read('astro/dist/runtime/client/visible.js');
+    const src = read('@astrojs/runtime/dist/internal/client/visible.js');
     expect(src).toContain('new IntersectionObserver');
     const callback = src.slice(src.indexOf('const cb'), src.indexOf('new IntersectionObserver'));
     expect(callback).toContain('await load()');
   });
 
   it('каждый Vue-остров Astro — своё приложение createSSRApp', () => {
-    const src = read('@astrojs/vue/dist/client.js');
+    const src = read('@astrojs/vue-renderer/dist/client.js');
     expect(src).toMatch(/isHydrate \? createSSRApp : createApp/);
     expect(src).toContain('app.mount(element, isHydrate)');
   });

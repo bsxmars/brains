@@ -33,8 +33,8 @@ import type { RealRun, RunnerName, Scenario } from '@/widgets/test-runner-lab/mo
  *   — тексты ошибок — только первые строки, без стека и кадра с кодом;
  *   — таблица изоляции: номер процесса заменён на «тот же / другой».
  *
- * Трансформации сняты так: Vitest — `VITEST_DEBUG_DUMP=<каталог>`, он пишет
- * `vitest-metadata.json` со ссылками на файлы преобразованных модулей; Jest — `--cacheDirectory`,
+ * Vitest 5.1.2 сохраняет преобразованные модули в `--fsModuleCachePath`. Имя файла для
+ * `/cart.test.js` тест берёт из `modules.ssr` в `_manifest-*.json`. У Jest — `--cacheDirectory`,
  * преобразованный Babel файл лежит в `jest-transform-cache-*`.
  *
  * Всё перечисленное пересобирается `tests/unit/test-runners.test.ts`: тест пишет те же
@@ -854,7 +854,7 @@ test('сумма больше лимита', () => {
   expect(total.mock.calls).toEqual([[[]]]);
 });`;
 
-/** Тот же файл, каким его исполнил Vitest. Снят `VITEST_DEBUG_DUMP`, пересобирается тестом. */
+/** Тот же файл, каким его исполнил Vitest. Тест сверяет его с модулем из fsModuleCache. */
 export const VITEST_TRANSFORM = `const __vite_ssr_import_0__ = await __vite_ssr_import__("/@fs/…/node_modules/vitest/dist/index.js", {"importedNames":["expect","test","vi"]});
 __vite_ssr_import_0__.vi.mock('./price.js', () => ({ total: __vite_ssr_import_0__.vi.fn(() => 999) }));
 const __vi_import_0__ = await __vite_ssr_dynamic_import__("/cart.js");

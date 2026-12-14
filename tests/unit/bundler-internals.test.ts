@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build, type BuildOptions } from 'esbuild';
-import { rolldown, type RolldownPlugin } from 'rolldown';
+// Для побайтовой сверки учебного сборщика нужна версия, на которой сняты листинги.
+import { rolldown, type RolldownPlugin } from 'rolldown-lesson';
 import { afterAll, describe, expect, it } from 'vitest';
 import * as t from '@/content/tooling/bundler-internals/data';
 import { loadBundler, loadChunkHashes } from '@/widgets/bundler-lab/model/run';

@@ -57,7 +57,7 @@ import type { PasskeyScenario } from '@/widgets/passkey-lab/model/types';
  * кроме того, что Chromium упоминает его в тексте `SecurityError`.
  *
  * Пересобирается `tests/unit/passkeys.test.ts`: `AUTHDATA_CODE` и `VERIFY_CODE` сверяются
- * с `@simplewebauthn/server` 14.0.3 на всех ответах стенда и на испорченных копиях; `derToRaw` —
+ * с `@simplewebauthn/server` 14.2.0 на всех ответах стенда и на испорченных копиях; `derToRaw` —
  * с `node:crypto` (`dsaEncoding: 'der'` против `'ieee-p1363'`); числа из текста (флаги, длины,
  * rpIdHash, счётчики) — с разбором тех же байтов. Сам браузерный прогон тестом не повторяется:
  * ключи стенда новые при каждом запуске, литералы — один снятый прогон.
@@ -375,7 +375,7 @@ export const STAND = {
       "req": "bank.localhost:50401/auth/verify",
       "res": {
         "verified": false,
-        "error": "Unexpected authentication response origin \"http://bank.localhost:50401\", expected \"http://bank.localhost:50400\""
+        "error": "Unexpected response origin \"http://bank.localhost:50401\", expected one of: http://bank.localhost:50400"
       }
     }
   ],
@@ -700,7 +700,7 @@ export const REFUSALS: { k: string; what: string; got: string; tone: 'ok' | 'err
   {
     k: 'Тот же домен, другой порт',
     what: '`http://bank.localhost:50401`, обычный вход',
-    got: 'браузер подписал; сервер: «Unexpected authentication response origin "http://bank.localhost:50401"»',
+    got: 'браузер подписал; сервер: «Unexpected response origin "http://bank.localhost:50401"»',
     tone: 'warn',
   },
   {
@@ -880,7 +880,7 @@ export const SOURCES: Source[] = [
   {
     title: 'SimpleWebAuthn — @simplewebauthn/server',
     href: 'https://simplewebauthn.dev/docs/packages/server',
-    what: '`verifyRegistrationResponse` и `verifyAuthenticationResponse`; версия 14.0.3 в наших проверках и в тесте',
+    what: '`verifyRegistrationResponse` и `verifyAuthenticationResponse`; тест повторяет проверку ответов на версии 14.2.0',
   },
   {
     title: 'MDN — Web Authentication API',

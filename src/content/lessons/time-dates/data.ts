@@ -10,7 +10,7 @@ import type { TzScenario, ZoneTable } from '@/widgets/tz-lab/model/types';
  * ── Стенд ─────────────────────────────────────────────────────────────────────────────────
  * Node **24.11.0** (V8 13.6, ICU 77.1, tzdata **2025b**) — основной; Node **26.8.2** (V8 14.6,
  * ICU 78.3, tzdata **2026c**, официальная сборка nodejs.org) — для сравнения баз поясов
- * и встроенного Temporal; `temporal-polyfill` **1.0.5** из `node_modules` проекта; Chromium 153.0.8010.12, Firefox 155.0, WebKit 26.6 (Playwright 1.63),
+ * и встроенного Temporal; `temporal-polyfill` **1.0.9** из `node_modules` проекта; Chromium 153.0.8010.12, Firefox 155.0, WebKit 26.6 (Playwright 1.63),
  * macOS, октябрь 2026.
  *
  * Как снято:
@@ -492,7 +492,7 @@ export const TEMPORAL_FACTS: { t: string; d: string; tone?: 'warn' | 'err' }[] =
 ];
 
 export const SUPPORT_NOTE =
-  'Где Temporal есть: на стенде встроенный объект нашёлся в Chromium 153, Firefox 155, WebKit 26.6 и Node 26.8 — без флага. В Node 24.11 его нет. В средах старше этих — по таблицам совместимости MDN и caniuse. Там, где его нет, работает `temporal-polyfill`: 57 КБ после минификации, 20 КБ в gzip. Где встроенный есть, `import { Temporal } from \'temporal-polyfill\'` отдаёт его, а не свою реализацию. Правила зон полифил не везёт с собой — берёт из `Intl` той среды, где запущен, поэтому и базу поясов, и её версию он наследует от неё.';
+  'Где Temporal есть: на стенде встроенный объект нашёлся в Chromium 153, Firefox 155, WebKit 26.6 и Node 26.8 — без флага. В Node 24.11 его нет. В средах старше этих — по таблицам совместимости MDN и caniuse. Там, где его нет, работает `temporal-polyfill`: 56 КБ после минификации, 19 КБ в gzip. Где встроенный есть, `import { Temporal } from \'temporal-polyfill\'` отдаёт его, а не свою реализацию. Правила зон полифил не везёт с собой — берёт из `Intl` той среды, где запущен, поэтому и базу поясов, и её версию он наследует от неё.';
 
 // ─── Раздел 7. Местное время → UTC своими руками ───────────────────────────────────────────
 
@@ -809,7 +809,7 @@ export const SOURCES: Source[] = [
   {
     title: 'temporal-polyfill',
     href: 'https://github.com/fullcalendar/temporal-polyfill',
-    what: 'полифил, на котором проверена тема; версия 1.0.5 на стенде',
+    what: 'полифил, на котором проверена тема; версия 1.0.9 на стенде',
   },
   {
     title: 'IANA — Time Zone Database',

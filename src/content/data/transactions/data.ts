@@ -3,6 +3,8 @@ import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
 import type { Level, Op, Row, RowLockMode, Scenario, Step } from '@/widgets/mvcc-lab/model/types';
 
 /**
+ * Проверки PGlite используют 0.5.17 (PostgreSQL 18.7) на Node 26.8.2. Ниже указаны версии исходного стенда.
+ *
  * Уточнение 2026-11: RETRY_CODE освобождает соединение до backoff, сохраняет falsy
  * error и проверяет предел попыток (transactions.test.ts). Долговечность ограничена
  * настройками WAL; тест SET LOCAL проверяет настройку, не аварийную сохранность диска.

@@ -7,7 +7,7 @@ export interface ModuleFile {
   css: string;
 }
 
-/** Файл-фикстура Tailwind: текст и байты CSS, который Tailwind 4.3.3 написал по одному этому файлу. */
+/** Файл-фикстура Tailwind: текст и байты CSS, который Tailwind 4.3.5 написал по одному этому файлу. */
 export interface TwFile {
   id: string;
   name: string;
