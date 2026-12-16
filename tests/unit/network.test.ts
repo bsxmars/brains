@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { COMPRESSION_MEASURED, DICTIONARY_CODE, DICTIONARY_LIMITS, DICTIONARY_MEASURED, PITFALLS, RESOURCE_TIMING_SOURCE } from '@/content/platform/network/data';
+import { loadCache } from '@/widgets/cache-headers/model/run';
+import { CACHE_MODES, CACHE_SOURCE, COMPRESSION_MEASURED, DICTIONARY_CODE, DICTIONARY_LIMITS, DICTIONARY_MEASURED, PITFALLS, RESOURCE_TIMING_SOURCE } from '@/content/platform/network/data';
 import { loadTiming } from '@/widgets/resource-waterfall/model/timing';
 import { STAND as SW_STAND } from '@/content/render/service-worker/data';
 
@@ -122,5 +123,52 @@ describe('network: настоящие интервалы Resource Timing', () =>
     const resource = { name: 'app.js' } as PerformanceEntry;
     const performance = { getEntriesByType: (type: string) => type === 'navigation' ? [navigation] : [resource] };
     expect(resourceTimings(performance)).toEqual([navigation, resource]);
+  });
+});
+
+describe('network: повторный визит за style.css', () => {
+  const revisit = loadCache(CACHE_SOURCE);
+  const mode = (name: string) => CACHE_MODES.find(m => m.label === name)!;
+
+  it('обновление на сервере невидимо до границы свежести', () => {
+    const css = mode('max-age');
+    expect(revisit(css, 300, true)).toBe('fresh');
+    expect(revisit(css, 599, false)).toBe('fresh');
+    expect(revisit(css, 600, true)).toBe('modified');
+    expect(revisit(css, 660, false)).toBe('validated');
+  });
+
+  it('хранение, проверка и отсутствие метки дают разные ветки', () => {
+    expect(revisit(mode('no-cache'), 300, false)).toBe('validated');
+    expect(revisit(mode('no-store'), 300, false)).toBe('miss');
+    expect(revisit(mode('Без метки'), 660, false)).toBe('unconditional');
+    expect(revisit(mode('must-revalidate'), 300, false)).toBe('fresh');
+    expect(revisit(mode('must-revalidate'), 660, false)).toBe('validated');
+  });
+
+  it('модель разрешает фоновое обновление только в дополнительное окно', () => {
+    const swr = mode('Обновление в фоне');
+    expect(revisit(swr, 599, true)).toBe('fresh');
+    expect(revisit(swr, 600, true)).toBe('background');
+    expect(revisit(swr, 899, true)).toBe('background');
+    expect(revisit(swr, 900, true)).toBe('modified');
+  });
+});
+
+describe('network: что можно узнать из Resource Timing', () => {
+  const { delivery } = loadTiming(RESOURCE_TIMING_SOURCE);
+  const sample = { workerStart: 0, responseStart: 2, decodedBodySize: 64, transferSize: 0, responseStatus: 200 };
+
+  it('300 без подтверждения кеша не доказывает 304', () => {
+    expect(delivery({ ...sample, transferSize: 300, decodedBodySize: 0 })).toBe('empty');
+    expect(delivery({ ...sample, transferSize: 300, deliveryType: 'cache' })).toBe('validated');
+    expect(delivery({ ...sample, transferSize: 300, responseStatus: 304 })).toBe('validated');
+    expect(delivery({ ...sample, transferSize: 364 })).toBe('body');
+  });
+
+  it('нулевой размер скрытого ответа или ответа воркера не доказывает локальную выдачу', () => {
+    expect(delivery(sample)).toBe('local');
+    expect(delivery({ ...sample, responseStart: 0, decodedBodySize: 0 })).toBe('unknown');
+    expect(delivery({ ...sample, workerStart: 1 })).toBe('worker');
   });
 });

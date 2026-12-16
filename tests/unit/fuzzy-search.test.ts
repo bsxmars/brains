@@ -608,8 +608,11 @@ describe('SEARCH_TOPICS — снимок сайта', () => {
   it('темы на месте, строки в основном совпадают', () => {
     let same = 0;
     for (const [title, href, , sections] of t.SEARCH_TOPICS) {
+      // Исторический словарь сохраняет прежний адрес. Переходы по разделам проверяет routes.spec.
       const [, dir, slug] = href.split('/');
-      const file = join('src/content', DIRS[dir], slug, 'index.mdx');
+      const legacy = dir === 'frameworks' && ['vue-internals', 'signals'].includes(slug);
+      if (legacy) expect(existsSync(`src/pages/[direction]/${slug}.astro`), href).toBe(true);
+      const file = join('src/content', DIRS[dir], legacy ? 'vue-reactivity' : slug, 'index.mdx');
       expect(existsSync(file), href).toBe(true);
       const fm = parse(readFileSync(file, 'utf8').split('---')[1]) as { title: string; nav: { id: string; label: string }[] };
       if (fm.title === title) same++;

@@ -1,0 +1,33 @@
+---
+import { withBase } from '@/shared/lib/url';
+
+// Сервер не видит фрагмент URL. Браузер сопоставляет прежний номер раздела
+// с новым якорем, в том числе если раздел теперь в другом уроке.
+interface Props {
+  title: string;
+  href: string;
+  sections: string[];
+}
+
+const { title, href } = Astro.props;
+const target = withBase(href);
+const sections = Astro.props.sections.map(withBase);
+---
+
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <link rel="canonical" href={target} />
+    <script define:vars={{ target, sections }}>
+      const match = /^#s(\d+)$/.exec(location.hash);
+      const section = match && sections[Number(match[1]) - 1];
+      const url = new URL(section || location.hash, new URL(target, location.origin));
+      url.search = location.search;
+      location.replace(url.href);
+    </script>
+    <noscript><meta http-equiv="refresh" content={'0;url=' + target} /></noscript>
+  </head>
+  <body><a href={target}>{title}</a></body>
+</html>

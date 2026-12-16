@@ -151,8 +151,8 @@ async function run() {
       break;
   }
 
-  push('write', '— синхронный код кончился, дальше микрозадача —');
-  nextTick(() => push('tick', 'nextTick · колбэк после слива очереди'));
+  push('end-sync', '— синхронный код завершён, дальше микрозадача —');
+  nextTick(() => push('tick', 'nextTick · очередь обработана'));
 
   await nextTick();
   await nextTick();

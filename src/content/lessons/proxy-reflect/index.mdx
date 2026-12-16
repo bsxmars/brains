@@ -5,14 +5,14 @@ headingWidth: 24
 order: 3
 lead: "Когда код читает `p.name`, прокси может записать имя свойства в журнал и вернуть его значение. Для этого `Proxy` перехватывает чтение, а `Reflect.get` выполняет его с нужным получателем. Это важно, например, если свойство задано геттером."
 summary: "Как перехватить чтение свойства и сохранить ожидаемое поведение геттеров и методов."
-verifiedOn: "Node 24.11.0 (V8 13.6) и 26.8.2 (V8 14.6), Chromium 153.0.8010.12 (Playwright 1.63), @vue/reactivity 3.5.42, immer 11.1.18, октябрь 2026: журналы ловушек сняты handler’ом темы, реактивность сверена с Vue, клонирование прокси — в Node и в Chromium. Всё, кроме браузера, повторяет tests/unit/proxy-reflect.test.ts"
+verifiedOn: "Node 24.11.0 (V8 13.6) и 26.8.2 (V8 14.6), Chromium 153.0.8010.12 (Playwright 1.63), октябрь 2026. Корзина, проверка количества и копирование при записи — Node 26.8.2, декабрь 2026."
 nav:
   - { id: s1, label: Перехват и Reflect }
   - { id: s2, label: Операции и ловушки }
   - { id: s3, label: Receiver }
   - { id: s4, label: Инварианты }
   - { id: s5, label: Ссылки и слоты }
-  - { id: s6, label: Реактивность }
+  - { id: s6, label: Применение }
   - { id: s7, label: Мембрана }
   - { id: s8, label: Цена }
   - { id: s9, label: Ключи и отладка }
@@ -33,7 +33,6 @@ import Pitfalls from '@/widgets/pitfalls/ui/Pitfalls.astro';
 import SourceList from '@/widgets/source-list/ui/SourceList.astro';
 import ProxyCost from '@/widgets/proxy-traps/ui/ProxyCost.astro';
 import ProxyTraps from '@/widgets/proxy-traps/ui/ProxyTraps.vue';
-import ProxyReactivity from '@/widgets/proxy-reactivity/ui/ProxyReactivity.vue';
 import SnippetLab from '@/widgets/snippet-lab/ui/SnippetLab.vue';
 import {
   PROXY_READ_CODE, FROZEN_GET_CODE, REVOCABLE_CODE, RECEIVER_DIAGRAM, SET_SIDE_EFFECT_CODE,
@@ -43,8 +42,8 @@ import {
   INVARIANT_TABLE, INVARIANTS_NOTE,
   IDENTITY_CODE, IDENTITY_PROBES, IDENTITY_NOTE, PRIVATE_CODE, PRIVATE_PROBES, PRIVATE_FACTS,
   CLONE_CODE, CLONE_NOTE, CLONE_FIX_NOTE, LAB_SNIPPETS, LAB_DEMO_NOTE,
-  PLAIN_REACTIVE, REACTIVE_CODE, REACTIVE_SCENARIOS, REACTIVE_FACTS, RECEIVER_LINE, RECEIVER_LOST,
-  IMMER_CODE, IMMER_FACTS,
+  CART_CODE, VALIDATION_CODE,
+  COPY_ON_WRITE_CODE,
   MEMBRANE_CODE, PLAIN_MEMBRANE, MEMBRANE_FACTS,
   PROXY_COST, PROXY_COST_CAPTION, PROXY_COST_NOTE, PROXY_POLYFILL_NOTE,
   PITFALLS, SOURCES, RELATED,
@@ -250,54 +249,62 @@ import {
 <Section
   id="s6"
   eyebrow="Раздел 6"
-  title="Реактивность на прокси"
-  lead="Реактивность — это «перезапусти код, когда изменится то, что он читал». Прокси даёт ровно две нужные вещи: узнать о каждом чтении и о каждой записи. Остальное — журнал, кто что читал."
+  title="Практическое применение прокси"
+  lead="Когда покупатель меняет количество товара, корзина должна пересчитать сумму. Если он меняет комментарий к заказу, сумма остаётся прежней. Как понять, какие изменения требуют пересчёта?"
 >
-  <Plain text={PLAIN_REACTIVE} />
+  ### Реактивность на примере корзины
 
-  `reactive` создаёт обёртку, а `effect` запускает функцию и запоминает её чтения.
-  Вызов эффекта с `s.n` создаёт зависимость от ключа `n`; успешная запись нового значения
-  перезапускает этот эффект. Для перебора ключей нужна отдельная зависимость, потому что
-  добавление свойства меняет список ключей, даже если прежние значения не изменились.
+  Функция `showTotal` выводит сумму заказа. Чтобы её вычислить, геттер `total`
+  умножает цену на количество.
+  Ловушка `get` записывает в `used` все три прочитанных ключа — `total`, `price` и `quantity`.
 
-  <Disclosure title="Полный исходник учебной реактивности">
-    <CodeBlock code={REACTIVE_CODE} size={12} />
-  </Disclosure>
+  <CodeBlock code={CART_CODE} />
 
-  <CardGrid min={260} gap={12} align="start">
-    {REACTIVE_FACTS.map((fact) => (
-      <Card title={fact.t} titleSize={16} pad={16} radius={4} gap={8} size={15} lh={1.6} text={fact.d} />
+  После успешной записи ловушка `set` проверяет, использовалось ли свойство в расчёте
+  и изменилось ли его значение. Когда количество вырастает с двух до трёх, `showTotal`
+  выводит новую сумму — `300`. Ключа `note` в наборе нет, поэтому комментарий не вызывает пересчёт.
 
-    ))}
+  Если убрать `receiver` из вызова `Reflect.get`, геттер прочитает цену и количество
+  напрямую у исходного объекта. В `used` останется только `total`. Количество изменится,
+  а в консоли так и останется `200`.
 
-  </CardGrid>
+  Такое автоматическое обновление и называют **реактивностью**. Здесь корзину читает
+  только `showTotal`. Если с ней работают несколько функций, нужно
+  помнить, какие свойства читала каждая из них. Такую реализацию разбираем в теме
+  [«Реактивность Vue»](/frameworks/vue-reactivity/#track-trigger).
 
-  ### Тот же сценарий — мини-версия и Vue
+  ### Проверка количества перед записью
 
-  При сохранённом receiver каждый сценарий выполняют учебная реализация и настоящий Vue
-  с одинаковым выводом эффектов. В журнале мини-версии видно, какое чтение записал `track` и какую запись
-  разбудил `trigger`. Если в ловушке `get` потерять receiver, ломается сценарий с геттером —
-  и, неожиданно, начинает работать сценарий с `#`-полем.
+  Количество товара должно быть целым числом больше нуля. Ловушка `set` может
+  отклонить неподходящее значение ещё до вызова `Reflect.set` на исходном объекте.
 
-  <ProxyReactivity
-    client:visible
-    code={REACTIVE_CODE}
-    scenarios={REACTIVE_SCENARIOS}
-    receiverLine={RECEIVER_LINE}
-    receiverLost={RECEIVER_LOST}
-  />
+  <CodeBlock code={VALIDATION_CODE} />
 
-  ### Immer: прокси, который пишет в копию
+  Первый вызов меняет количество с двух до трёх. При попытке записать ноль ловушка
+  возвращает `false`, и количество остаётся прежним. В строгом режиме присваивание `item.quantity = 0`
+  в таком случае вызовет `TypeError`.
 
-  <CodeBlock code={IMMER_CODE} size={12} />
+  ### Копирование при записи
 
-  <CardGrid min={280} gap={14} align="start">
-    {IMMER_FACTS.map((fact) => (
-      <Card tone={fact.tone} title={fact.t} titleSize={16} pad={17} radius={4} gap={9} size={15} lh={1.6} text={fact.d} />
+  Покупатель открыл свой заказ. Пока он только просматривает его, создавать копию незачем.
+  Если он решит изменить количество товара или способ доставки, запишем правки в копию.
+  Тогда заказ можно будет вернуть в исходное состояние одним действием.
 
-    ))}
+  <CodeBlock code={COPY_ON_WRITE_CODE} />
 
-  </CardGrid>
+  При первом чтении `copy` равна `null`, поэтому выражение `copy ?? target` выбирает
+  исходный заказ. При первой записи ловушка `set` создаёт копию и меняет в ней количество
+  с двух до трёх. Дальше обе ловушки работают с этой копией.
+
+  Чтобы отменить обе правки, достаточно выполнить `copy = null`. При следующем чтении
+  `order.delivery` снова вернёт «Самовывоз».
+
+  Пример работает с полями плоского объекта. Запись `{ ...target }` создаёт поверхностную
+  копию. Если бы адрес доставки хранился во вложенном объекте, изменение улицы через
+  `order.address.street` затронуло бы и исходный заказ.
+
+  Как библиотека Immer применяет этот принцип в Redux Toolkit, показано в теме
+  [«Стейт-менеджеры изнутри»](/frameworks/state-managers/#s2).
 </Section>
 
 <Section

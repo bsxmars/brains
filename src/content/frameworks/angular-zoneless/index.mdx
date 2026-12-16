@@ -328,8 +328,8 @@ import {
 <Section
   id="s6"
   eyebrow="Раздел 6"
-  title="Сигналы Angular среди других"
-  lead="Граф зависимостей у сигналов Angular устроен так же, как у Vue и Solid. Отличаются они тем, кто читает сигнал в шаблоне и когда выполняются эффекты."
+  title="Как Angular отслеживает изменения сигналов"
+  lead="В Angular функция `signal` хранит значение, а `computed` вычисляет результат по нему. Если изменить массив на месте, ссылка останется прежней. Как это повлияет на сумму?"
 >
   <Card title="Ленивость, кеш и мутация мимо сигнала" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={SIGNAL_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -338,9 +338,9 @@ import {
   <Table
     head={SIGNAL_COMPARE_HEAD}
     rows={SIGNAL_COMPARE_ROWS}
-    kinds={['prose', 'prose', 'muted', 'muted']}
-    cols="minmax(150px,.8fr) minmax(220px,1.3fr) minmax(170px,1fr) minmax(170px,1fr)"
-    minWidth={760}
+    kinds={['prose', 'prose', 'muted']}
+    cols="minmax(150px,.8fr) minmax(220px,1.3fr) minmax(220px,1.3fr)"
+    minWidth={610}
   />
 
   <Md text={SIGNAL_NOTE} />

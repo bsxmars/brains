@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * «Журнал секретаря»: учебная реактивность на прокси рядом с настоящим Vue.
+ * Учебная реактивность на прокси рядом с настоящим Vue.
  *
- * Мини-версию исполняет строка `REACTIVE_CODE` из темы (`model/run.ts`): её журнал —
+ * Мини-версию исполняет строка `MINI_VUE_CODE` из темы (`model/run.ts`): её журнал —
  * строки `track`/`trigger` и вывод эффектов — считает браузер читателя. Второй переключатель
  * подменяет в той же строке `Reflect.get(target, key, receiver)` на `target[key]`. Рядом тот же
  * сценарий исполняет Vue, который и так стоит на странице (`reactive`, `effect` из `vue`), —
  * не литерал. Совпадение мини-версии с `@vue/reactivity` сторожит
- * `tests/unit/proxy-reflect.test.ts` тем же модулем.
+ * `tests/unit/vue-internals.test.ts` тем же модулем.
  */
 import { effect, effectScope, reactive, ref, watch } from 'vue';
 import DemoFrame from '@/shared/ui/DemoFrame.vue';
@@ -25,7 +25,8 @@ const props = defineProps<{
   receiverLost: string;
 }>();
 
-const picked = ref(props.scenarios[0].id);
+const initial = props.scenarios.find((s) => s.id === 'getter') ?? props.scenarios[0];
+const picked = ref(initial.id);
 const options = props.scenarios.map((s) => ({ value: s.id, label: s.label }));
 const mode = ref<'kept' | 'lost'>('kept');
 const modes = [
@@ -33,7 +34,7 @@ const modes = [
   { value: 'lost', label: 'target[key]' },
 ];
 
-const scenario = ref<ReactiveScenario>(props.scenarios[0]);
+const scenario = ref<ReactiveScenario>(initial);
 const lines = ref<JournalLine[]>([]);
 const vueOut = ref<string[]>([]);
 

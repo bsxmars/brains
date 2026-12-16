@@ -7,7 +7,7 @@ summary: "Каким получается один компонент в обы�
 verifiedOn: Vue 3.6.0-rc.9 и 3.5.47 · Node 26.8.2 · happy-dom 21.0.4
 nav:
   - { id: s1, label: Два вывода }
-  - { id: s2, label: Рантайм }
+  - { id: s2, label: Обновление DOM }
   - { id: s3, label: Списки и условия }
   - { id: s4, label: Мини-vapor }
   - { id: s5, label: Одна запись }
@@ -94,9 +94,30 @@ import {
 <Section
   id="s2"
   eyebrow="Раздел 2"
-  title="Рантайм: `template`, `renderEffect`, `setText`"
-  lead="Рантайм Vapor — набор маленьких функций, которые вызывает сгенерированный код. Половина работает только при создании компонента, другая половина — при каждом изменении, и у этой половины есть память: она пишет в DOM, только если значение отличается от записанного."
+  title="Как Vapor обновляет конкретный узел DOM"
+  lead="Поменяем заголовок корзины с «Корзина» на «Заказ». Текст в `h2` должен измениться, а число товаров в `p` останется прежним. Как Vapor находит нужный текстовый узел?"
 >
+  При создании компонента Vapor находит в шаблоне текстовые узлы заголовка и счётчика.
+  Сгенерированный код сохраняет ссылки на них. При обновлении он обращается к узлам
+  напрямую, поэтому заново строить виртуальное дерево компонента не нужно.
+
+  ### Почему две проверки дают одну запись
+
+  <Plain text={PLAIN_MEMO} />
+
+  <ConceptDiagram data={VAPOR_BLOCK_DIAGRAM} />
+
+  <Md text={BLOCK_EFFECT_NOTE} />
+
+  В этой версии Vapor хранит предыдущий текст в свойстве `$txt` самого узла.
+  Функция `setText` записывает новое значение в `nodeValue` только при несовпадении.
+
+  <Card title="`setText` в Vue 3.6.0-rc.9 без ветки гидратации" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
+    <CodeBlock code={SETTEXT_SOURCE} />
+  </Card>
+
+  ### Какие функции вызывает скомпилированный шаблон
+
   <Table
     head={RUNTIME_HEAD}
     rows={RUNTIME_ROWS}
@@ -105,17 +126,6 @@ import {
     minWidth={680}
   />
 
-  ### Эффект на блок, память на узле
-
-  <Plain text={PLAIN_MEMO} />
-
-  <ConceptDiagram data={VAPOR_BLOCK_DIAGRAM} />
-
-  <Card title="`setText` в `runtime-vapor` 3.6.0-rc.9, без ветки гидратации" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={SETTEXT_SOURCE} />
-
-    <Md text={BLOCK_EFFECT_NOTE} />
-  </Card>
 </Section>
 
 <Section
@@ -132,7 +142,7 @@ import {
 
   <Card tone="ok" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={FAST_REMOVE_NOTE} />
 
-  ### Одна строка поменялась — кто просыпается
+  ### Что обновится при изменении одной строки
 
   <CodeBlock code={RENAME_SCENE_CODE} size={12} lh={1.7} pad="14px 16px" />
 
@@ -208,9 +218,9 @@ import {
 
   ### `count++` по шагам
 
-  <CodeBlock code={INC_SCENE_CODE} size={12} lh={1.7} pad="14px 16px" />
-
   <Md text={INC_SCENE_NOTE} />
+
+  <CodeBlock code={INC_SCENE_CODE} size={12} lh={1.7} pad="14px 16px" />
 
   <CardGrid min={290} gap={14} align="start">
     {INC_STEPS.map((b) => (

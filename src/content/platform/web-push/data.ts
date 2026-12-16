@@ -128,7 +128,7 @@ export const PREREQ: Prereq[] = [
   {
     t: 'Service Worker',
     d: 'Скрипт сайта, который живёт отдельно от вкладок: браузер будит его на событие и снова усыпляет. Сообщение push приходит именно ему — открытой страницы в этот момент может не быть вовсе.',
-    href: '/platform/network/#s5',
+    href: '/platform/network/#s7',
     hrefLabel: '«Сеть и кеширование», раздел «Service Worker»',
     tone: 'info',
   },
@@ -767,7 +767,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Сеть и кеширование, раздел «Service Worker»](/platform/network/#s5) — регистрация, жизненный цикл и обновление Service Worker. [Аутентификация, раздел «Подпись JWT»](/platform/authentication/#s2) — устройство и проверка JWT. [Passkeys и WebAuthn, раздел «Вход и подпись»](/platform/passkeys/#s3) — ECDSA P-256, DER и r‖s на `crypto.subtle`. [Долгие соединения](/platform/realtime/#s1) — WebSocket и SSE, когда вкладка открыта. [Хранилища браузера](/platform/browser-storage/) — где Service Worker держит данные между пробуждениями.';
+  'Смежное на сайте: [Сеть и кеширование, раздел «Service Worker»](/platform/network/#s7) — регистрация, жизненный цикл и обновление Service Worker. [Аутентификация, раздел «Подпись JWT»](/platform/authentication/#s2) — устройство и проверка JWT. [Passkeys и WebAuthn, раздел «Вход и подпись»](/platform/passkeys/#s3) — ECDSA P-256, DER и r‖s на `crypto.subtle`. [Долгие соединения](/platform/realtime/#s1) — WebSocket и SSE, когда вкладка открыта. [Хранилища браузера](/platform/browser-storage/) — где Service Worker держит данные между пробуждениями.';
 
 export const PUSH_TRUST_DIAGRAM: ConceptDiagramData = {
   "id": "push-two-key-purposes",

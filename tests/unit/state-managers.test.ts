@@ -116,6 +116,20 @@ describe('стор: createStore из темы против zustand/vanilla', () 
 describe('Redux: createReduxStore из темы против redux.createStore', () => {
   const ACTIONS = [{ type: 'inc' }, { type: 'same' }, { type: 'rename', name: 'Боря' }, { type: 'unknown' }, { type: 'addTodo', text: 'хлеб' }];
 
+  it('показанные dispatch передают те же пять действий и каждый раз выводят 1', () => {
+    for (const create of [miniRedux, reduxCreateStore]) {
+      const actions: unknown[] = [];
+      const counts: number[] = [];
+      const run = new Function('createReduxStore', 'reducer', 'console', t.DISPATCH_CODE);
+      run(create, (state: unknown, action: { type: string }) => {
+        if (state !== undefined) actions.push(action);
+        return reducer(state, action);
+      }, { log: (n: number) => counts.push(n) });
+      expect(actions).toEqual(ACTIONS);
+      expect(counts).toEqual([1, 1, 1, 1, 1]);
+    }
+  });
+
   it('dispatch фиксирует снимок подписок, а одинаковая функция может иметь две подписки', () => {
     for (const create of [miniRedux, reduxCreateStore]) {
       const store = create(reducer);
@@ -159,9 +173,9 @@ describe('Redux: createReduxStore из темы против redux.createStore',
     expect(t.REDUX_NOTE).toContain('пять вызовов подписчика');
   });
 
-  it('NOTIFY_ROWS: Zustand молчит на «том же состоянии», Redux — нет', () => {
-    expect(t.NOTIFY_ROWS[2].zustand).toContain('не зовёт');
-    expect(t.NOTIFY_ROWS[2].redux).toContain('зовёт всех');
+  it('NOTIFY_ROWS: при возврате того же объекта уведомляет только Redux', () => {
+    expect(t.NOTIFY_ROWS[2].zustand).toBe('**не уведомляет**');
+    expect(t.NOTIFY_ROWS[2].redux).toBe('**уведомляет всех**');
     const z = zustandCreateStore(initialState);
     let zn = 0;
     z.subscribe(() => zn++);

@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { MINI_VUE_CODE } from '@/content/frameworks/vue-internals/data';
+import { MINI_VUE_CODE } from '@/content/frameworks/vue-reactivity/implementation';
 import {
   CHAIN,
   CLEANUP_ORDER_CODE,

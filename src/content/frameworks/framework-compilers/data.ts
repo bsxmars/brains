@@ -114,10 +114,10 @@ export const PREREQ: Prereq[] = [
     tone: 'info' as const,
   },
   {
-    t: 'Как сигнал запоминает своих читателей',
-    d: 'Чтение внутри эффекта подписывает эффект, запись будит подписанных. Svelte 5 и Solid строят точечные обновления DOM ровно на этом механизме — здесь он не пересказывается.',
-    href: '/frameworks/signals/#s5',
-    hrefLabel: 'Сигналы · DOM без VDOM',
+    t: 'Как обновить отдельный узел DOM',
+    d: 'Компилятор может сохранить ссылку на текстовый узел и подготовить функцию, которая обновляет его содержимое.',
+    href: '/frameworks/vue-vapor/#s2',
+    hrefLabel: 'Vapor Mode во Vue · Обновление DOM',
     tone: 'info' as const,
   },
 ];
@@ -1099,4 +1099,4 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Ре-рендеринг в React](/frameworks/react-rerender/#s5) — ручная мемоизация, которую React Compiler расставляет сам. [Vue 3 изнутри: рендерер и patch](/frameworks/vue-patch-internals/#s6) — подсказки компилятора шаблонов Vue: флаги патча, вынос статики и блоки. [Vue Vapor Mode](/frameworks/vue-vapor/) — компилятор Vue без виртуального DOM. [Сигналы](/frameworks/signals/#s5) — механизм, на котором стоят точечные обновления Svelte и Solid. [React против Vue](/frameworks/react-vs-vue/) — две модели рантайма на одной задаче. [Хуки React изнутри](/frameworks/react-hooks-internals/) — почему порядок вызова хуков — правило, а не пожелание. [Svelte 5 изнутри](/frameworks/svelte-runes/) — руны как сигналы, вывод компилятора и флаги графа.';
+  'Смежное на сайте: [Ре-рендеринг в React](/frameworks/react-rerender/#s5) — ручная мемоизация, которую React Compiler расставляет сам. [Vue 3 изнутри: рендерер и patch](/frameworks/vue-patch-internals/#s6) — подсказки компилятора шаблонов Vue: флаги патча, вынос статики и блоки. [Vapor Mode во Vue](/frameworks/vue-vapor/#s2) — как скомпилированный шаблон обновляет конкретный узел DOM. [React против Vue](/frameworks/react-vs-vue/) — две модели рантайма на одной задаче. [Хуки React изнутри](/frameworks/react-hooks-internals/) — почему порядок вызова хуков — правило, а не пожелание. [Svelte 5 изнутри](/frameworks/svelte-runes/) — руны как сигналы, вывод компилятора и флаги графа.';

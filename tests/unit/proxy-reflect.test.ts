@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { inspect } from 'node:util';
-import * as vue from '@vue/reactivity';
-import { current, produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import {
   PROXY_READ_CODE,
@@ -14,7 +12,8 @@ import {
   IDENTITY_CODE,
   IDENTITY_PROBES,
   IDENTITY_SETUP,
-  IMMER_CODE,
+  COPY_ON_WRITE_CODE,
+  COPY_ON_WRITE_SETUP,
   INVARIANT_ROWS,
   LAB_SNIPPETS,
   MEMBRANE_CODE,
@@ -26,11 +25,9 @@ import {
   PRIVATE_SETUP,
   PROXY_OPS,
   PROXY_TARGET,
-  REACTIVE_CODE,
-  REACTIVE_SCENARIOS,
+  CART_CODE,
+  VALIDATION_CODE,
   RECEIVER_CODE,
-  RECEIVER_LINE,
-  RECEIVER_LOST,
   RELATED,
   SET_BOOL_CODE,
   TRACE_CODE,
@@ -39,12 +36,10 @@ import {
 } from '@/content/lessons/proxy-reflect/data';
 // Те же модули, что исполняют демо у читателя.
 import { formatValue, loadTrace, runOp } from '@/widgets/proxy-traps/model/run';
-import { journal, loadMini, outputOf, replaceOnce } from '@/widgets/proxy-reactivity/model/run';
-import type { ReactiveApi } from '@/widgets/proxy-reactivity/model/types';
 
 /**
  * Утверждения темы «Proxy и Reflect» — запуском, а не по памяти. Node 24.11.0 (V8 13.6),
- * `@vue/reactivity` 3.5.42, `immer` 11.1.18.
+ * корзина и копирование при записи — Node 26.8.2.
  *
  * Половина блоков переехала сюда из `tests/unit/object-model.test.ts` вместе с материалом
  * раздела «Proxy и Reflect» (2026-10-02): «сколько ловушек и почему они не врут», «инварианты
@@ -369,77 +364,81 @@ describe('песочница: листинги делают то, что обе�
   });
 });
 
-describe('реактивность: мини-версия против @vue/reactivity 3.5.42', () => {
-  const mini = () => loadMini(REACTIVE_CODE);
-  const lost = () => loadMini(replaceOnce(REACTIVE_CODE, RECEIVER_LINE, RECEIVER_LOST));
-  const vueApi = vue as unknown as ReactiveApi;
+describe('корзина: пересчёт и проверка количества', () => {
+  function runCart(code: string) {
+    const totals: number[] = [];
+    const { cart, used } = new Function('console', code + '\nreturn { cart, used };')({
+      log: (total: number) => totals.push(total),
+    }) as { cart: { quantity: number; price: number }; used: Set<string> };
+    return { totals, cart, used };
+  }
 
-  it.each(REACTIVE_SCENARIOS.map((s) => [s.label, s] as const))('%s', (_имя, s) => {
-    expect(outputOf(mini(), s.code), 'мини-версия — как в литерале').toEqual(s.out);
-    expect(outputOf(vueApi, s.code), 'Vue — как мини-версия').toEqual(s.out);
-    expect(outputOf(lost(), s.code), 'без receiver — как в литерале').toEqual(s.lost);
+  it('сумма зависит от цены и количества, комментарий и повторная запись её не меняют', () => {
+    const { totals, cart, used } = runCart(CART_CODE);
+    expect([...used]).toEqual(['total', 'price', 'quantity']);
+    expect(totals).toEqual([200, 300]);
+    cart.quantity = 3;
+    cart.price = 120;
+    expect(totals).toEqual([200, 300, 360]);
+    Object.freeze(cart);
+    expect(Reflect.set(cart, 'quantity', 4)).toBe(false);
+    expect(totals).toEqual([200, 300, 360]);
   });
 
-  it('потеря receiver ломает ровно два сценария: геттер и #-поле', () => {
-    const broken = REACTIVE_SCENARIOS.filter((s) => s.out.join() !== s.lost.join()).map((s) => s.id);
-    expect(broken).toEqual(['getter', 'private']);
+  it('без receiver количество меняется, но геттер читает поля в обход ловушки', () => {
+    const { totals, cart, used } = runCart(CART_CODE.replace('Reflect.get(target, key, receiver)', 'Reflect.get(target, key)'));
+    expect([...used]).toEqual(['total']);
+    expect(cart.quantity).toBe(3);
+    expect(totals).toEqual([200]);
   });
 
-  it('подмена ищет строку и падает, если её нет', () => {
-    expect(() => replaceOnce(REACTIVE_CODE, 'нет такой строки', 'x')).toThrow('подменять нечего');
-  });
-
-  it('журнал: Object.keys пишет зависимость на ITERATE, новый ключ — trigger add', () => {
-    const keys = REACTIVE_SCENARIOS.find((s) => s.id === 'keys')!;
-    const lines = journal(REACTIVE_CODE, keys.code).map((l) => l.text);
-    expect(lines).toContain('track Symbol(перебор)');
-    expect(lines).toContain('trigger b · add');
-    expect(lines).toContain('trigger a · set');
-  });
-
-  it('одна обёртка на объект — и у Vue тоже', () => {
-    const raw = { user: {} };
-    const a = mini().reactive(raw);
-    expect(a.user).toBe(a.user);
-    const v = vue.reactive(raw);
-    expect(v.user).toBe(v.user);
-    expect(vue.reactive(raw)).toBe(v);
-  });
-
-  it('Vue тоже не находит сырой объект в Set по прокси и наоборот', () => {
-    const raw = {};
-    expect(new Set([raw]).has(vue.reactive(raw))).toBe(false);
-    expect(vue.toRaw(vue.reactive(raw))).toBe(raw);
-    expect(() => structuredClone(vue.reactive({ n: 1 }))).toThrow(expect.objectContaining({ name: 'DataCloneError' }));
-    expect(structuredClone(vue.toRaw(vue.reactive({ n: 1 })))).toEqual({ n: 1 });
+  it('отказ сохраняет прежнее количество, строгое присваивание бросает TypeError', () => {
+    const { item } = исполнить<{ item: { quantity: number } }>(VALIDATION_CODE, ['item']);
+    expect(item.quantity).toBe(3);
+    for (const value of [0, -1, 1.5, '2', NaN]) {
+      expect(Reflect.set(item, 'quantity', value)).toBe(false);
+      expect(item.quantity).toBe(3);
+    }
+    expect(() => { item.quantity = 0; }).toThrow(TypeError);
+    expect(Reflect.set(item, 'quantity', 1)).toBe(true);
+    expect(item.quantity).toBe(1);
   });
 });
 
-describe('Immer: черновик-прокси', () => {
-  it('пример со страницы: исходник цел, нетронутое общее, утёкший черновик отозван', () => {
-    const run = new Function('produce', `"use strict";${IMMER_CODE}\n; return { base, next, leaked };`) as (
-      p: typeof produce,
-    ) => { base: { user: { name: string }; tags: string[] }; next: { user: { name: string }; tags: string[] }; leaked: { name: string } };
-    const { base, next, leaked } = run(produce);
-    expect(base.user.name).toBe('Аня');
-    expect(next.user.name).toBe('Оля');
-    expect(next.tags).toBe(base.tags);
-    expect(() => leaked.name).toThrow("Cannot perform 'get' on a proxy that has been revoked");
+describe('копирование при записи', () => {
+  type Order = { quantity: number; delivery: string };
+
+  it('чтение не создаёт копию, а обе правки оставляют исходный заказ нетронутым', () => {
+    const output: unknown[][] = [];
+    new Function('console', COPY_ON_WRITE_CODE)({ log: (...args: unknown[]) => output.push(args) });
+    expect(output).toEqual([[2, null], [3, 'Курьер'], [2, 'Самовывоз']]);
   });
 
-  it('черновик не клонируется, current(draft) — клонируется', () => {
-    let fail = '';
-    let copy: unknown;
-    produce({ n: 1 }, (d) => {
-      try {
-        structuredClone(d);
-      } catch (e) {
-        fail = (e as Error).name;
-      }
-      copy = structuredClone(current(d));
-    });
-    expect(fail).toBe('DataCloneError');
-    expect(copy).toEqual({ n: 1 });
+  it('первая запись создаёт копию, вторая использует её же, отмена возвращает исходные поля', () => {
+    const { order, saved, getCopy, cancel } = new Function(COPY_ON_WRITE_SETUP + `
+      return { order, saved, getCopy: () => copy, cancel: () => { copy = null; } };
+    `)() as { order: Order; saved: Order; getCopy(): Order | null; cancel(): void };
+    expect(getCopy()).toBeNull();
+    order.quantity = 3;
+    const first = getCopy();
+    expect(first).not.toBe(saved);
+    expect(first).toEqual({ quantity: 3, delivery: 'Самовывоз' });
+    order.delivery = 'Курьер';
+    expect(getCopy()).toBe(first);
+    expect(first).toEqual({ quantity: 3, delivery: 'Курьер' });
+    cancel();
+    expect([order.quantity, order.delivery]).toEqual([2, 'Самовывоз']);
+    expect(getCopy()).toBeNull();
+  });
+
+  it('поверхностная копия сохраняет ссылку на вложенный адрес', () => {
+    const { saved, order } = исполнить<Record<'saved' | 'order', { quantity: number; address: { street: string } }>>(
+      COPY_ON_WRITE_SETUP + "\nsaved.address = { street: 'Лесная' };",
+      ['saved', 'order'],
+    );
+    order.quantity = 3;
+    order.address.street = 'Полевая';
+    expect(saved.address.street).toBe('Полевая');
   });
 });
 
@@ -533,6 +532,10 @@ describe('тонкие места: листинги делают то, что н
     expect(inspect(p)).toBe(shown);
     expect(JSON.stringify(p)).toBe('{"a":42}');
   });
+
+  it('06: вложенный прокси мешает клонировать весь объект', () => {
+    expect(() => new Function(pitfall('06'))()).toThrow(expect.objectContaining({ name: 'DataCloneError' }));
+  });
 });
 
 /** Ссылки вида `/js/<тема>/#sN` из данных темы ведут в раздел, который есть в nav цели. */
@@ -591,12 +594,5 @@ describe('вводный перехват и проверяемые границ
     expect(user.name).toBe('Аня');
     expect(() => proxy.user).toThrow(TypeError);
     expect(() => revoke()).not.toThrow();
-  });
-
-  it('отказ записи не порождает trigger: мини-реализация совпадает с Vue', () => {
-    const scenario = REACTIVE_SCENARIOS.find(s => s.id === 'refused-write')!;
-    expect(outputOf(loadMini(REACTIVE_CODE), scenario.code)).toEqual(['n = 1', 'запись: false']);
-    expect(outputOf({ reactive: vue.reactive, effect: vue.effect } as ReactiveApi, scenario.code)).toEqual(['n = 1', 'запись: false']);
-    expect(journal(REACTIVE_CODE, scenario.code).filter(line => line.kind === 'trace' && line.text.startsWith('trigger'))).toEqual([]);
   });
 });

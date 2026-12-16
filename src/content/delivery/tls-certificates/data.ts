@@ -126,7 +126,7 @@ export const PREREQ: Prereq[] = [
     t: 'TCP и цена круга',
     d: 'До TLS соединение открывает TCP — ещё один круг туда и обратно. Сколько кругов стоит первый запрос и как их убирают `preconnect` и QUIC.',
     href: '/platform/network/#s1',
-    hrefLabel: '«Сеть и кеширование», раздел «Транспорт и RTT-бюджет»',
+    hrefLabel: '«Сеть и кеширование», раздел «От адреса до первого байта»',
     tone: 'info',
   },
   {
@@ -276,7 +276,7 @@ export const SNI_FACTS: { t: string; d: string; tone?: 'warn' | 'err' }[] = [
   },
   {
     t: 'Имя видно сети',
-    d: 'SNI идёт в открытом `ClientHello`: шифрование не прячет, на какой сайт вы пошли. Это закрывает ECH — разобрано в [«Сеть и кеширование», раздел «Транспорт и RTT-бюджет»](/platform/network/#s1).',
+    d: 'SNI идёт в открытом `ClientHello`: шифрование не прячет, на какой сайт вы пошли. Это закрывает ECH — разобрано в [«Сеть и кеширование», раздел «От адреса до первого байта»](/platform/network/#s1).',
   },
 ];
 
@@ -717,7 +717,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Сеть и кеширование, раздел «Транспорт и RTT-бюджет»](/platform/network/#s1) — круги до первого байта, SNI и ECH. [HTTP/2 и HTTP/3, раздел «HTTP/3 и QUIC»](/platform/http2-http3/#s6) — TLS 1.3 внутри QUIC, `Early-Data` и `425`. [Вход в кластер: Ingress и Gateway API, раздел «TLS и сертификаты»](/delivery/ingress/#s4) — cert-manager и TLS на входе. [Nginx как обратный прокси](/delivery/nginx-proxy/) — сервер, на котором чаще всего заканчивается TLS. [GitHub Pages: публикация статики](/delivery/github-pages/) — сертификат для своего домена без вашего участия. [Безопасность фронтенда, раздел «CSRF и кликджекинг»](/platform/security/#s5) — HSTS среди остальных заголовков. [WebRTC, раздел «DTLS и SRTP»](/platform/webrtc/#s5) — TLS без удостоверяющих центров, по отпечатку. [DNS](/delivery/dns/) — путь запроса по серверам, TTL и кеш, CNAME на вершине зоны и смена адреса при выкатке.';
+  'Смежное на сайте: [Сеть и кеширование, раздел «От адреса до первого байта»](/platform/network/#s1) — круги до первого байта, SNI и ECH. [HTTP/2 и HTTP/3, раздел «HTTP/3 и QUIC»](/platform/http2-http3/#s6) — TLS 1.3 внутри QUIC, `Early-Data` и `425`. [Вход в кластер: Ingress и Gateway API, раздел «TLS и сертификаты»](/delivery/ingress/#s4) — cert-manager и TLS на входе. [Nginx как обратный прокси](/delivery/nginx-proxy/) — сервер, на котором чаще всего заканчивается TLS. [GitHub Pages: публикация статики](/delivery/github-pages/) — сертификат для своего домена без вашего участия. [Безопасность фронтенда, раздел «CSRF и кликджекинг»](/platform/security/#s5) — HSTS среди остальных заголовков. [WebRTC, раздел «DTLS и SRTP»](/platform/webrtc/#s5) — TLS без удостоверяющих центров, по отпечатку. [DNS](/delivery/dns/) — путь запроса по серверам, TTL и кеш, CNAME на вершине зоны и смена адреса при выкатке.';
 
 // ─── Снимок стенда: сертификаты учебного УЦ и решения Node ────────────────────────────────
 

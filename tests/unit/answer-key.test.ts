@@ -14,7 +14,10 @@ const topics = readdirSync(ROOT, { withFileTypes: true })
 
 describe('минимум каждой темы', () => {
   it('обход включает все направления и не оказался пустым', () => {
-    expect(topics.length).toBeGreaterThanOrEqual(166);
+    // «Сигналы» и «Vue 3 изнутри» вошли в действующие уроки Vue.
+    expect(topics.length).toBeGreaterThanOrEqual(164);
+    expect(topics.filter(({ id }) => ['signals', 'vue-internals', 'vue-reactivity'].includes(id)))
+      .toEqual([{ collection: 'frameworks', id: 'vue-reactivity' }]);
     expect(new Set(topics.map((topic) => topic.collection)).size).toBe(9);
   });
 

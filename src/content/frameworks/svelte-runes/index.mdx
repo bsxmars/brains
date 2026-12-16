@@ -55,9 +55,7 @@ import {
   SOURCE_NOTE,
   STEP_DERIVED,
   DERIVED_NOTE,
-  COMPARE_HEAD,
-  COMPARE_ROWS,
-  COMPARE_NOTE,
+  VERSION_NOTE,
   PLAIN_BATCH,
   STEP_EFFECT,
   STEP_BATCH,
@@ -207,17 +205,9 @@ import {
 
 </Disclosure>
 
-  ### Чем это отличается от общей схемы
+  ### Как Svelte узнаёт, что источник изменился
 
-  <Table
-    head={COMPARE_HEAD}
-    rows={COMPARE_ROWS}
-    kinds={['prose', 'muted', 'prose']}
-    cols="minmax(150px,.7fr) minmax(200px,1fr) minmax(260px,1.4fr)"
-    minWidth={640}
-  />
-
-  <Card tone="dim" color="tone" pad="14px 16px" radius={4} size={15} lh={1.55} text={COMPARE_NOTE} />
+  <Md text={VERSION_NOTE} />
 </Section>
 
 <Section

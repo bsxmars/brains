@@ -129,8 +129,8 @@ export const PREREQ: Prereq[] = [
   {
     t: 'Resource Timing',
     d: 'Какие поля браузер пишет о каждой загрузке и почему у чужого файла они обнулены, пока сервер не разрешит заголовком `Timing-Allow-Origin`.',
-    href: '/platform/network/#s1',
-    hrefLabel: '«Сеть и кеширование», раздел «Транспорт и RTT-бюджет»',
+    href: '/platform/network/#s2',
+    hrefLabel: '«Сеть и кеширование», раздел «Как читать водопад запросов»',
     tone: 'ok' as const,
   },
 ];
@@ -266,7 +266,7 @@ export const LEAK_CLASSES: { k: string; bit: string; closes: string; tone: 'ok' 
   {
     k: 'Resource Timing',
     bit: 'Фазы, размеры и `serverTiming` в записи о загрузке — всё, что `performance` знает о файле.',
-    closes: 'обнуление у чужих файлов без `Timing-Allow-Origin`: разбор в [«Сети и кешировании»](/platform/network/#s1). Открывает заново — `Timing-Allow-Origin: *` на личных ответах',
+    closes: 'обнуление у чужих файлов без `Timing-Allow-Origin`: разбор в [«Сети и кешировании»](/platform/network/#s2). Открывает заново — `Timing-Allow-Origin: *` на личных ответах',
     tone: 'ok',
   },
   {
@@ -638,7 +638,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Безопасность фронтенда](/platform/security/#s1) — источник, SOP, CORS, `SameSite` и кликджекинг. [Сеть и кеширование](/platform/network/#s1) — Resource Timing и `Timing-Allow-Origin`. [Устройство браузера](/js/browser-architecture/#s1) — сайт, изоляция процессов и ORB. [Безопасность фронтенда, раздел «Изоляция страницы: COOP и COEP»](/platform/security/#s7) — COOP и COEP ради изоляции источника. [Сжатие в вебе](/platform/compression/#s6) — BREACH: длина сжатого ответа выдаёт секрет. [iframe, раздел «Свой и чужой фрейм»](/platform/iframe/#s2) — какие свойства чужого окна видны через границу, включая число фреймов.';
+  'Смежное на сайте: [Безопасность фронтенда](/platform/security/#s1) — источник, SOP, CORS, `SameSite` и кликджекинг. [Сеть и кеширование](/platform/network/#s2) — Resource Timing и `Timing-Allow-Origin`. [Устройство браузера](/js/browser-architecture/#s1) — сайт, изоляция процессов и ORB. [Безопасность фронтенда, раздел «Изоляция страницы: COOP и COEP»](/platform/security/#s7) — COOP и COEP ради изоляции источника. [Сжатие в вебе](/platform/compression/#s6) — BREACH: длина сжатого ответа выдаёт секрет. [iframe, раздел «Свой и чужой фрейм»](/platform/iframe/#s2) — какие свойства чужого окна видны через границу, включая число фреймов.';
 
 
 export const OBSERVABLE_BIT_DIAGRAM: ConceptDiagramData = {

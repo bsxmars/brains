@@ -1,8 +1,11 @@
-// Настоящий Vue 3.5.42 в happy-dom: это проверки реактивности и DOM, не стоимости кадра.
+// Настоящий Vue 3.5 в happy-dom: это проверки реактивности и DOM, не стоимости кадра.
 import { createRequire } from 'node:module';
 import { Window } from 'happy-dom';
 import { afterAll, describe, expect, it } from 'vitest';
-import { FLUSH_HEAD, FLUSH_ROWS, GLOSSARY, GRAPH_FACTS, PITFALLS, REF_VS_REACTIVE, SCOPE_NOTE } from '@/content/frameworks/vue-reactivity/data';
+import {
+  BRANCH_SCENE_CODE, FLUSH_HEAD, FLUSH_ROWS, FLUSH_SCENE_CODE, GLOSSARY,
+  DIAMOND_CODE, DIAMOND_OUTPUT, GRAPH_FACTS, NAME_CODE, PITFALLS, REF_VS_REACTIVE, SCOPE_NOTE, TRAPS,
+} from '@/content/frameworks/vue-reactivity/data';
 
 const require = createRequire(import.meta.url);
 const win = new Window();
@@ -65,6 +68,145 @@ const mount = (root: Parameters<typeof createApp>[0]) => {
   app.mount(el);
   return { app, el };
 };
+
+describe('примеры из темы о реактивности', () => {
+  it('наблюдатель имени пропускает смену возраста', async () => {
+    const names: string[] = [];
+    const scope = Vue.effectScope();
+    const run = new Function('reactive', 'watchEffect', 'nextTick', 'console',
+      `return (async () => {
+${NAME_CODE}
+})()`);
+    try {
+      await scope.run(() => run(Vue.reactive, watchEffect, nextTick, { log: (name: string) => names.push(name) }));
+      expect(names).toEqual(['Аня', 'Оля']);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  it('добавление города меняет список ключей, смена имени меняет только значение', () => {
+    const user = Vue.reactive<{ name: string; city?: string }>({ name: 'Аня' });
+    const names: string[] = [];
+    const cities: (string | undefined)[] = [];
+    const keys: string[][] = [];
+    const copies: object[] = [];
+    const scope = Vue.effectScope();
+    scope.run(() => {
+      effect(() => names.push(user.name));
+      effect(() => cities.push(user.city));
+      effect(() => keys.push(Object.keys(user)));
+      effect(() => copies.push({ ...user }));
+    });
+    user.name = 'Оля';
+    user.city = 'Омск';
+    delete user.city;
+    scope.stop();
+    expect(names).toEqual(['Аня', 'Оля']);
+    expect(cities).toEqual([undefined, 'Омск', undefined]);
+    expect(keys).toEqual([['name'], ['name', 'city'], ['name']]);
+    expect(copies).toEqual([
+      { name: 'Аня' }, { name: 'Оля' }, { name: 'Оля', city: 'Омск' }, { name: 'Оля' },
+    ]);
+  });
+
+  it('ромб на Vue: одна запись обновляет обе ветви до вывода суммы и веса', () => {
+    const pairs: number[][] = [];
+    const scope = Vue.effectScope();
+    try {
+      const run = new Function('Vue', 'console', DIAMOND_CODE);
+      scope.run(() => run(Vue, { log: (...values: number[]) => pairs.push(values) }));
+      // Без nextTick: промежуточная пара [300, 500] была бы видна сразу.
+      expect(pairs).toEqual([[200, 500], [300, 750]]);
+      expect(pairs.map((pair) => pair.join(' ')).join('\n')).toBe(DIAMOND_OUTPUT);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  it('E5 пропускает изменение количества, пока подробности скрыты', () => {
+    const values: number[] = [];
+    let runs = 0;
+    const run = new Function('reactive', 'effect', 'log', BRANCH_SCENE_CODE);
+    const scope = Vue.effectScope();
+    scope.run(() => run(Vue.reactive, (fn: () => void) => effect(() => { runs++; fn(); }),
+      (n: number) => values.push(n)));
+    scope.stop();
+    expect(values).toEqual([1, 2]);
+    expect(runs).toBe(3);
+  });
+
+  it('три записи из листинга — одна правка DOM, sync и pre видят прежний текст', async () => {
+    const log: [string, number, string | null][] = [];
+    const run = new Function('ref', 'watch', 'log', FLUSH_SCENE_CODE + '\nreturn { n, addThree }');
+    let addThree!: () => void;
+    let renders = 0;
+    const { app, el } = mount({
+      setup() {
+        const counter = run(ref, watch, (mode: string, value: number) => log.push([mode, value, el.textContent]));
+        addThree = counter.addThree;
+        return () => { renders++; return h('span', counter.n.value); };
+      },
+    });
+    try {
+      addThree();
+      expect(el.textContent).toBe('0');
+      await nextTick();
+      expect(log).toEqual([
+        ['sync', 1, '0'], ['sync', 2, '0'], ['sync', 3, '0'],
+        ['pre', 3, '0'], ['post', 3, '3'],
+      ]);
+      expect(renders).toBe(2); // монтирование и одно обновление
+      expect(el.textContent).toBe('3');
+    } finally {
+      app.unmount();
+    }
+  });
+
+  it('после stop прямой вызов runner читает счётчик без новой подписки', () => {
+    const code = PITFALLS.find(p => p.n === '5.4')!.code!;
+    const count = ref(0);
+    const values: number[] = [];
+    new Function('effect', 'stop', 'count', 'log', code)(effect, Vue.stop, count, (value: number) => values.push(value));
+    count.value++;
+    expect(values).toEqual([0, 1]);
+  });
+
+  it('собственный push меняет длину, но не вызывает watchEffect повторно', async () => {
+    const code = PITFALLS.find(p => p.n === '5.5')!.code!;
+    const arr = Vue.reactive<number[]>([]);
+    const lengths: number[] = [];
+    const scope = Vue.effectScope();
+    const run = new Function('watchEffect', 'arr', 'log', code);
+    try {
+      scope.run(() => run(watchEffect, arr, (n: number) => lengths.push(n)));
+      await nextTick();
+      expect(lengths).toEqual([0]);
+      expect(arr.length).toBe(1);
+      arr.push(1);
+      await nextTick();
+      expect(lengths).toEqual([0, 2]);
+      expect(arr.length).toBe(3);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  it('watchEffect отслеживает только чтение до await', async () => {
+    const code = TRAPS.find(t => t.id === 'await')!.code.join('\n');
+    const run = new Function('ref', 'watchEffect', 'nextTick', 'log', `return (async () => {
+${code}
+})()`);
+    const lines: string[] = [];
+    const scope = Vue.effectScope();
+    try {
+      await scope.run(() => run(ref, watchEffect, nextTick, (line: string) => lines.push(line)));
+      expect(lines).toEqual(['a = 1', 'b = 1', 'a = 2', 'b = 2']);
+    } finally {
+      scope.stop();
+    }
+  });
+});
 
 describe('GRAPH_FACTS: computed, который пишет в свой источник', () => {
   it('ошибки нет, эффект записи не видит, кеш не держится', () => {

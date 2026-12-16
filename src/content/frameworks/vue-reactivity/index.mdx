@@ -3,14 +3,15 @@ title: Реактивность Vue
 order: 10
 kicker: фреймворки изнутри
 lead: "Когда Vue выполняет шаблон, он запоминает, какие реактивные значения тот прочитал. Если одно из них изменится, Vue запланирует обновление компонента. Несколько записей подряд могут попасть в одно обновление."
-summary: "Как появляются и исчезают подписки, когда новое значение попадёт в DOM и почему иногда изменение видно в данных, но не на экране."
-verifiedOn: Vue 3.5.42 · Node 26.8.2
+summary: "Как Vue отслеживает чтения, пересчитывает `computed` и обновляет DOM. Почему иногда экран не меняется и как устроить такую систему на `Proxy`, эффектах и очереди заданий."
+verifiedOn: Vue 3.5.47 · Node 26.8.2 · замеры стоимости на Vue 3.5.42
 nav:
   - { id: s1, label: Модель }
   - { id: s2, label: Граф }
   - { id: s3, label: Планировщик }
   - { id: s4, label: Ловушки }
   - { id: s5, label: Жизнь эффекта }
+  - { id: implementation, label: Реализация }
   - { id: s6, label: Источники }
 ---
 
@@ -33,21 +34,40 @@ import SourceList from '@/widgets/source-list/ui/SourceList.astro';
 import ReactiveGraph from '@/widgets/reactive-graph/ui/ReactiveGraph.vue';
 import ReactivityTraps from '@/widgets/reactivity-traps/ui/ReactivityTraps.vue';
 import SchedulerQueue from '@/widgets/scheduler-queue/ui/SchedulerQueue.vue';
+import ProxyReactivity from '@/widgets/proxy-reactivity/ui/ProxyReactivity.vue';
+import MiniReactivity from '@/widgets/mini-reactivity/ui/MiniReactivity.vue';
 import {
-  GLOSSARY, INTRO_NOTE,
+  MINI_VUE_CODE, STEP_REACTIVE, STEP_TRACK, STEP_EFFECT, STEP_REF, STEP_COMPUTED, STEP_SCHEDULER,
+  RECEIVER_CODE, RECEIVER_NOTE, CACHE_NOTE, SET_NOTE,
+  TABLE_SHAPE, DEP_TABLE_DIAGRAM, PLAIN_TABLE, ACTIVE_NOTE, BACKREF_NOTE, ITERATE_NOTE, NOTIFY_NOTE,
+  PLAIN_CLEANUP, BRANCH_CODE, CLEANUP_NOTE, NESTED_NOTE, RECURSE_NOTE,
+  PLAIN_REF, REF_NOTE as MINI_REF_NOTE, SHALLOW_NOTE,
+  LAZY_NOTE, VERSION_NOTE, GLITCH_NOTE,
+  PLAIN_QUEUE, QUEUE_FACTS, SORT_WARN, WATCH_NOTE,
+  DEMO_NOTE, MINI_SCENARIOS, REACTIVE_SCENARIOS, RECEIVER_LINE, RECEIVER_LOST,
+  REAL_HEAD, REAL_ROWS, REAL_NOTE, ALIEN_NOTE,
+  COLLECTIONS_CODE, COLLECTIONS_LOG, COLLECTIONS_NOTE, COLLECTIONS_ARRAY_NOTE, PLAIN_COLLECTIONS,
+  PITFALLS as MINI_PITFALLS,
+  NOTIFY_SCENE_CODE, NOTIFY_SCENE_NOTE, NOTIFY_STEPS, PLAIN_NOTIFY,
+  GLITCH_SCENE_CODE, GLITCH_SCENE_NOTE, GLITCH_STEPS,
+} from './implementation';
+
+import {
+  GLOSSARY, INTRO_NOTE, NAME_CODE,
   VUE2_ROWS, VUE2_NOTE, TRAP_ROWS, TRACK_NOTE, REF_NOTE, REF_VS_REACTIVE,
   COST_ROWS, COST_NOTE, COST_WHERE, SCOPE_NOTE,
   GRAPH_NODES, GRAPH_WRITES, GRAPH_HINT, GRAPH_FACTS,
+  DIAMOND_CODE, DIAMOND_OUTPUT, DIAMOND_DIAGRAM,
   QUEUE_SCENARIOS, QUEUE_PHASES, QUEUE_NOTE,
   FLUSH_HEAD, FLUSH_ROWS, DEDUP_ROWS, DEDUP_NOTE,
   TRAPS, NOT_UPDATING, DIAGNOSIS, TOO_OFTEN,
   OFF_HEAD, OFF_ROWS, CLASS_NOTE, READONLY_NOTE,
   PITFALLS,
   SOURCES, RELATED,
-  PLAIN_TRACK, PLAIN_PROXY, PLAIN_ACTIVE_SUB, PLAIN_COMPUTED, PLAIN_FLUSH,
+  PLAIN_PROXY, PLAIN_ACTIVE_SUB,
   GRAPH_DEMO_NOTE, QUEUE_DEMO_NOTE, TRAPS_DEMO_NOTE,
-  BRANCH_DIAGRAM, BRANCH_SCENE_CODE, BRANCH_SCENE_NOTE, BRANCH_STEPS, PLAIN_BRANCH,
-  FLUSH_SCENE_CODE, FLUSH_SCENE_NOTE, FLUSH_STEPS, PLAIN_FLUSH_THREE,
+  BRANCH_DIAGRAM, BRANCH_SCENE_CODE, BRANCH_SCENE_NOTE, BRANCH_STEPS,
+  FLUSH_SCENE_CODE, FLUSH_SCENE_NOTE, FLUSH_STEPS,
 } from './data';
 
 <Section
@@ -55,21 +75,30 @@ import {
   eyebrow="Идея"
   lead={INTRO_NOTE}
 >
-  <Plain text={PLAIN_TRACK} />
+  В Vue функция `reactive` создаёт реактивный объект, а `watchEffect` сразу запускает
+  переданную функцию и запоминает, какие поля она прочитала. С помощью `nextTick`
+  можно дождаться, пока Vue обработает изменения.
 
-  <Glossary items={GLOSSARY} min={240} />
+  <CodeBlock code={NAME_CODE} />
+
+  Функция прочитала только `user.name`. Поэтому изменение возраста не добавило
+  в консоль ни одной строки. Когда имя поменялось, Vue снова вызвал функцию.
+
+  <Disclosure title="Словарь реактивности">
+    <Glossary items={GLOSSARY} min={240} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="Что именно перехвачено"
-  lead="`reactive(obj)` в Vue 3 возвращает прокси. Когда код читает или меняет свойство через этот прокси, Vue видит операцию, даже если такого ключа раньше не было. Vue 2 добавлял геттеры и сеттеры к существующим свойствам, поэтому для новых ключей требовался `Vue.set`."
+  title="Какие изменения замечает Vue"
+  lead="У объекта `user` пока нет поля `city`. Что произойдёт, если шаблон уже прочитал `user.city`, а затем мы добавили это поле?"
 >
   <Plain text={PLAIN_PROXY} />
 
   <Table
-    head={['дырка Vue 2', 'как закрывается в Vue 3']}
+    head={['Ограничение Vue 2', 'Как это работает в Vue 3']}
     rows={VUE2_ROWS}
     kinds={['prose', 'muted']}
     cols="minmax(220px,1fr) minmax(280px,1.5fr)"
@@ -80,7 +109,11 @@ import {
     <Md text={VUE2_NOTE} />
   </Card>
 
-  ### Пять ловушек прокси: одни записывают чтение, другие сообщают об изменении
+  ### Как Vue узнаёт, что изменилось
+
+  У прокси есть функции для перехвата операций — **ловушки**. При чтении Vue запоминает,
+  какой эффект использует свойство (`track`). При изменении свойства Vue уведомляет
+  подписчиков (`trigger`). Вот как это работает для обычного объекта в `reactive`.
 
   <Table
     head={['ловушка', 'когда срабатывает', 'что делает']}
@@ -96,24 +129,118 @@ import {
 
   <Plain text={PLAIN_ACTIVE_SUB} />
 
+  <Disclosure id="reactive" title="Как написать `reactive` и проверить работу геттера">
+
+  В учебной реализации `reactive` возвращает прокси. Чтение `state.a` проходит через `get`,
+  запись — через `set`. Функция `effect` запускает код и запоминает его зависимости.
+  В примерах `log` выводит значения в журнал.
+
+  <CodeBlock code={STEP_REACTIVE} />
+
+  ### Зачем передавать `receiver` в `Reflect.get`
+
+  <Card title="Геттер внутри реактивного объекта" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
+    <CodeBlock code={RECEIVER_CODE} />
+
+    <Md text={RECEIVER_NOTE} />
+  </Card>
+
+  <CardGrid min={290} gap={16} align="start">
+    <Card title="Когда создавать прокси для вложенного объекта" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={CACHE_NOTE} />
+
+    <Card title="`set` различает «добавил» и «изменил»" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={SET_NOTE} />
+  </CardGrid>
+
+  В примере с геттером `full` сравните журнал чтений для `Reflect.get` и `target[key]`.
+  Во втором случае после смены имени в журнале останется «Ада Лавлейс».
+
+  <ProxyReactivity
+    client:visible
+    code={MINI_VUE_CODE}
+    scenarios={REACTIVE_SCENARIOS}
+    receiverLine={RECEIVER_LINE}
+    receiverLost={RECEIVER_LOST}
+  />
+
+  </Disclosure>
+
+  <Disclosure id="track-trigger" title="Как `track` и `trigger` работают с таблицей подписок">
+
+  У двух объектов может быть поле `a`. Функция `track` находит список подписчиков
+  по исходному объекту и ключу, а `trigger` использует ту же пару при записи.
+
+  <Plain text={PLAIN_TABLE} />
+
+  <ConceptDiagram data={DEP_TABLE_DIAGRAM} />
+
+  <CodeBlock lang="text" code={TABLE_SHAPE} />
+
+  <CodeBlock code={STEP_TRACK} />
+
+  <CardGrid min={290} gap={16} align="start">
+    <Card title="`activeEffect`: кого записывать" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={ACTIVE_NOTE} />
+
+    <Card title="Обратная ссылка `deps`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={BACKREF_NOTE} />
+
+    <Card title="`ITERATE_KEY`: зависимость от набора ключей" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={ITERATE_NOTE} />
+
+    <Card tone="warn" title="Копия перед обходом" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={NOTIFY_NOTE} />
+  </CardGrid>
+
+  <Disclosure title="Почему обход Set требует копии и проверки версии">
+
+  <CodeBlock code={NOTIFY_SCENE_CODE} size={12} lh={1.7} pad="14px 16px" />
+
+  <Md text={NOTIFY_SCENE_NOTE} />
+
+  <CardGrid min={290} gap={14} align="start">
+    {NOTIFY_STEPS.map((b) => (
+      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+        <Md text={`**Когда:** ${b.when}.`} />
+        <Md text={b.what} />
+        <Md text={`**Затраты и ограничения:** ${b.cost}`} />
+      </Card>
+
+    ))}
+
+  </CardGrid>
+
+  <Plain text={PLAIN_NOTIFY} />
+
+  </Disclosure>
+
+  </Disclosure>
+
   ### Зачем `ref`, если есть `reactive`
 
   <CardGrid min={290} gap={16} align="start">
-    <Card title="Почему `reactive` недостаточно" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+    <Card title="Как отслеживать число или строку" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
       <Md text={REF_NOTE} />
     </Card>
 
-    <Card tone="ok" title="Что брать по умолчанию" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+    <Card tone="ok" title="Когда выбрать `ref`, а когда `reactive`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
       <Md text={REF_VS_REACTIVE} />
     </Card>
   </CardGrid>
 
+  <Disclosure id="ref" title="Как устроены `ref` и `shallowRef`">
+
+  <Plain text={PLAIN_REF} />
+
+  <CodeBlock code={STEP_REF} />
+
+  <CardGrid min={290} gap={16} align="start">
+    <Card title="Почему объект-обёртка, а не прокси" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={MINI_REF_NOTE} />
+
+    <Card title="Что отслеживает `shallowRef`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={SHALLOW_NOTE} />
+  </CardGrid>
+
+  </Disclosure>
+
   <Disclosure title="Цена прокси: замер чтений и памяти">
 
-  ### Сколько стоит сам перехват
-
   <Table
-    head={['что меряли', 'во сколько раз дороже', 'почему именно столько']}
+    head={['Что измеряли', 'Относительная стоимость', 'Что влияет на результат']}
     rows={COST_ROWS.map((r) => [r.k, r.v, r.d])}
     kinds={['prose', 'mono', 'muted']}
     cols="minmax(220px,1.1fr) minmax(140px,.6fr) minmax(280px,1.7fr)"
@@ -136,26 +263,34 @@ import {
   id="s2"
   eyebrow="Раздел 2 · демо"
   eyebrowTone="demo"
-  title="Живой граф: связь появляется при чтении"
-  lead="Стрелка «кто от кого зависит» появляется, когда код прочитал значение, а не когда его объявили. В демо работают настоящие `reactive`, `computed` и `effect` из `@vue/reactivity`, прямо в браузере."
+  title="Как связаны цена, сумма и отметка «дорого»"
+  lead="В корзине два товара по 100. Сумма `total` равна 200. Вычисляемое значение `pricey` отвечает на вопрос, больше ли сумма 150. Если цена вырастет до 110, сумма изменится, а ответ останется прежним."
 >
   <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
     <Md text={GRAPH_DEMO_NOTE} />
   </Card>
 
+  <h3 id="push-pull">Когда Vue пересчитывает сумму</h3>
+
+  **Уведомление (push).** Цена выросла со 100 до 110 рублей. Vue сообщает зависимым
+  вычислениям, что их результаты могли устареть. Пока неизвестно, понадобится ли
+  менять отметку «дорого».
+
+  **Проверка при чтении (pull).** Когда Vue проверяет, нужно ли снова выводить отметку,
+  он запрашивает актуальную сумму. Получается 220 рублей. И 200, и 220 больше 150,
+  поэтому значение `pricey` осталось равным `true`. Сумму нужно обновить, а эффект,
+  который выводит только отметку, можно пропустить.
+
   <ReactiveGraph client:visible nodes={GRAPH_NODES} writes={GRAPH_WRITES} hint={GRAPH_HINT} />
 
   <Card tone="warn" color="tone" pad={16} radius={4} size={15.5} lh={1.6}>
 
-    **Как увидеть связи в своём приложении.** Штатный способ спросить, от чего зависит эффект, —
-    опции `onTrack` и `onTrigger`, а для компонента — `onRenderTracked`. Работают они только
-    в сборке для разработки: в продакшен-сборке этот код вырезан, и там они молчат без ошибки.
-    Демо отмечает связь собственными обёртками чтения рядом с обращением к реактивному значению.
-    Выполнение и счётчики настоящие; отображённые рёбра — журнал этих обёрток, а не чтение закрытого `targetMap`.
+    **Как проверить подписки в своём приложении.** В сборке для разработки `onTrack`
+    показывает, какие свойства прочитал эффект, а `onTrigger` — какое изменение его уведомило.
+    В этом примере счётчики отражают реальные запуски Vue. Список зависимостей строится
+    по журналу чтений, который ведёт само демо.
 
   </Card>
-
-  <Plain text={PLAIN_COMPUTED} />
 
   <CardGrid min={290} gap={14} align="start">
     {GRAPH_FACTS.map((fact) => (
@@ -165,12 +300,70 @@ import {
 
   </CardGrid>
 
+  <Disclosure id="computed" title="Как `computed` проверяет версии и обновляет кеш">
+
+  Вычисляемое значение участвует в двух списках. Оно подписано на поля, от которых
+  зависит результат. У него самого есть подписчики, которые читают `.value`.
+
+  <CodeBlock code={STEP_COMPUTED} />
+
+  <CardGrid min={290} gap={16} align="start">
+    <Card title="Ленивость и кеш" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={LAZY_NOTE} />
+
+    <Card tone="ok" title="Как номер версии помогает пропустить запуск" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={VERSION_NOTE} />
+  </CardGrid>
+
+  <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
+    <Md text={GLITCH_NOTE} />
+  </Card>
+
+  ### Откуда берётся лишняя пара `2 2`
+
+  <CodeBlock code={GLITCH_SCENE_CODE} size={12} lh={1.7} pad="14px 16px" />
+
+  <Md text={GLITCH_SCENE_NOTE} />
+
+  <CardGrid min={290} gap={14} align="start">
+    {GLITCH_STEPS.map((b) => (
+      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+        <Md text={`**Когда:** ${b.when}.`} />
+        <Md text={b.what} />
+        <Md text={`**Затраты и ограничения:** ${b.cost}`} />
+      </Card>
+
+    ))}
+
+  </CardGrid>
+
+  </Disclosure>
+
+  <h3 id="diamond">Как Vue решает проблему ромба</h3>
+
+  Пусть упаковка стоит 100 рублей и весит 250 граммов. От количества упаковок зависят
+  два вычисления — сумма и вес заказа. Оба результата читает одна функция. Если соединить
+  эти зависимости стрелками, получится ромб.
+
+  <ConceptDiagram data={DIAMOND_DIAGRAM} />
+
+  Здесь `Vue` — глобальный объект браузерной сборки Vue. Функция `watchSyncEffect`
+  сразу запускает наблюдатель и отслеживает его чтения.
+  При изменении количества он срабатывает синхронно. Так можно проверить, получит ли он
+  промежуточную пару значений ещё до обновления DOM.
+
+  <CodeBlock code={DIAMOND_CODE} />
+
+  <CodeBlock code={DIAMOND_OUTPUT} lang="text" tone="ok" />
+
+  Первая строка относится к двум упаковкам, вторая — к трём. Vue успевает уведомить
+  обе ветви до повторного запуска наблюдателя. Когда он читает `total.value` и
+  `weight.value`, оба вычисления уже учитывают новое количество. Для этого не нужно
+  ждать `nextTick()`.
+
   <Callout size={17} lh={1.55} pad="20px 22px">
 
-    Зависимости определяются **по тому, что код выполнил, а не по его тексту**. Ветка `if`
-    не выполнилась — чтений внутри неё не было, и зависимостей от них нет. Поэтому перед
-    каждым запуском эффект помечает старые связи как непроверенные, а после запуска
-    выбрасывает те, которые на этот раз не понадобились.
+    **После каждого запуска эффект зависит от тех свойств, которые он прочитал в этот раз.**
+    Если условие `if` стало ложным, Vue удалит подписки на поля, которые эффект
+    читал только внутри этой ветки.
 
   </Callout>
 
@@ -182,59 +375,75 @@ import {
 
   <Md text={BRANCH_SCENE_NOTE} />
 
-  <CardGrid min={290} gap={14} align="start">
-    {BRANCH_STEPS.map((b) => (
-      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Когда:** ${b.when}.`} />
-        <Md text={b.what} />
-        <Md text={`**Затраты и ограничения:** ${b.cost}`} />
-      </Card>
+  <Disclosure title="Как Vue проверяет подписки при каждом запуске">
+    <CardGrid min={290} gap={14} align="start">
+      {BRANCH_STEPS.map((b) => (
+        <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={b.what} />
+      ))}
+    </CardGrid>
+  </Disclosure>
 
-    ))}
+  <Disclosure id="effect" title="Как `effect` обновляет подписки при каждом вызове">
 
+  В учебной версии `effect` выполняется синхронно. При первом запуске функция
+  читает `show` и `a`. После переключения она читает `show` и `b`.
+  Теперь изменение `a` не даёт вывода, а изменение `b` выводит `3`.
+
+  <CodeBlock code={BRANCH_CODE} />
+
+  <CodeBlock code={STEP_EFFECT} />
+
+  <Md text={CLEANUP_NOTE} />
+
+  <Plain text={PLAIN_CLEANUP} />
+
+  ### Вложенные эффекты и защита от рекурсии
+
+  <CardGrid min={290} gap={16} align="start">
+    <Card title="`prev`: вложенный эффект возвращает место внешнему" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={NESTED_NOTE} />
+
+    <Card tone="warn" title="`running`: защита от повторного входа" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6} text={RECURSE_NOTE} />
   </CardGrid>
 
-  <Plain text={PLAIN_BRANCH} />
+  </Disclosure>
+
 </Section>
 
 <Section
   id="s3"
   eyebrow="Раздел 3 · демо"
   eyebrowTone="demo"
-  title="Очередь обновлений: почему три записи дают одну перерисовку"
-  lead="Три записи подряд дают одну перерисовку компонента, а DOM, замеренный сразу после записи, ещё показывает старое значение. За оба поведения отвечает одна очередь. Сама реактивность ничего не откладывает: запись в `ref` сразу оповещает подписчиков. Откладывает другая часть Vue — та, что управляет компонентами. Она отдаёт эффекты планировщику: очереди, которая копит задания и выполняет их одной пачкой."
+  title="Почему после трёх записей DOM обновляется один раз"
+  lead="Счётчик показывает 0. В обработчике клика мы трижды увеличиваем его на единицу. Первая запись ставит обновление компонента в очередь. Две следующие меняют значение, но повторно добавлять то же обновление в очередь Vue не нужно."
 >
-  <Plain text={PLAIN_FLUSH} />
-
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-    <Md text={QUEUE_DEMO_NOTE} />
-  </Card>
-
-  <SchedulerQueue client:visible scenarios={QUEUE_SCENARIOS} phases={QUEUE_PHASES} />
-
-  <Card tone="info" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
-    <Md text={QUEUE_NOTE} />
-  </Card>
+  <Md text={QUEUE_NOTE} />
 
   ### Три режима `flush`
-
-  <CodeBlock lang="jsx" code={FLUSH_SCENE_CODE} size={12} lh={1.7} pad="14px 16px" />
 
   <Md text={FLUSH_SCENE_NOTE} />
 
   <CardGrid min={290} gap={14} align="start">
     {FLUSH_STEPS.map((f) => (
-      <Card title={`flush: ${f.k}`} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Когда:** ${f.when}.`} />
-        <Md text={f.what} />
-        <Md text={`**Затраты и ограничения:** ${f.cost}`} />
-      </Card>
-
+      <Card title={`flush: ${f.k}`} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={f.what} />
     ))}
-
   </CardGrid>
 
-  <Plain text={PLAIN_FLUSH_THREE} />
+  Вызовем `addThree()` один раз после появления компонента на странице.
+  Каждый вызов `watch` добавляет наблюдателя за `n`. Функция `log` выводит
+  название режима и значение счётчика, которое получил обработчик.
+
+  <CodeBlock code={FLUSH_SCENE_CODE} size={12} lh={1.7} pad="14px 16px" />
+
+  ### В каком порядке выполняются обработчики
+
+  <Md text={QUEUE_DEMO_NOTE} />
+
+  <SchedulerQueue client:visible scenarios={QUEUE_SCENARIOS} phases={QUEUE_PHASES} />
+
+  <Disclosure title="Сравнить режимы и поведение при размонтировании">
+
+  Если компонент убрали после записи, пока его обновление ещё ждало в очереди,
+  `sync` уже успел выполниться. Отложенные обработчики этого компонента Vue пропустит.
 
   <Table
     head={FLUSH_HEAD}
@@ -243,45 +452,31 @@ import {
     cols="minmax(190px,1fr) minmax(180px,1fr) minmax(170px,1fr) minmax(170px,1fr)"
     minWidth={760}
   />
+  </Disclosure>
 
   <CardGrid min={290} gap={16} align="start">
-    <Card tone="ok" title="`'post'` выполняется после патча DOM своего компонента" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
-
-      Задание идёт в отдельную очередь. Она выполняется после основной — то есть после того,
-      как Vue внёс изменения в DOM (это называют патчем). Измерения, прокрутка, фокус и связка
-      со сторонней DOM-библиотекой — сюда.
-
+    <Card tone="ok" title="Когда нужен `flush: 'post'`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+      <Md text="Если после каждого изменения списка нужно прокрутить его до последней строки, используйте `watch` с `flush: 'post'`. К моменту вызова новая строка уже будет в DOM." />
       <CardNote tone="ok">
-
-        Сокращение `watchPostEffect(fn)` — это `watchEffect(fn, { flush: 'post' })`. У него
-        отложен даже первый запуск: в `setup()` он выполнится не сразу, а после первого рендера.
-        Обычно это ровно то, что нужно, — DOM к тому моменту уже есть.
-
+        У `watchPostEffect(fn)` даже первый запуск отложен до обновления DOM.
+        Это сокращение для `watchEffect(fn, { flush: 'post' })`.
       </CardNote>
     </Card>
 
-    <Card tone="warn" title="`nextTick` значит «когда очередь разобрана», а не «через тик»" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
-
-      Если разбор очереди уже запланирован, ваш колбэк встаёт **за его промисом**. Поэтому он
-      выполнится после `flushJobs` — функции, которая разбирает очередь, — то есть после
-      обновления DOM. Если очередь пуста, колбэк встаёт за уже выполненным промисом и
-      становится обычной следующей микрозадачей.
-
+    <Card tone="warn" title="Когда нужен `await nextTick()`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+      <Md text="Если прокрутка нужна только после нажатия кнопки, добавьте строку в обработчике, выполните `await nextTick()` и затем прокрутите список." />
       <CardNote tone="warn">
-
-        Отсюда порядок: **`flush: 'post'` срабатывает раньше `nextTick`**. Post-очередь
-        разбирается внутри `flushJobs`, а `nextTick` ждёт, пока `flushJobs` закончится.
-        И `await nextTick()` не обещает, что очередь пуста навсегда: post-watcher мог
-        изменить состояние и запустить второй проход.
-
+        В этом примере Vue сначала выполняет обработчики `post`, затем продолжает
+        код после `await nextTick()`. К этому моменту DOM обновлён, но браузер
+        ещё может не успеть показать новый кадр.
       </CardNote>
     </Card>
   </CardGrid>
 
-  ### Три уровня, на которых повторы схлопываются в одно
+  ### Как Vue сокращает повторную работу
 
   <Table
-    head={['уровень', 'механизм', 'что схлопывает']}
+    head={['Этап', 'Механизм', 'Какую работу можно пропустить']}
     rows={DEDUP_ROWS}
     kinds={['prose', 'mono', 'muted']}
     cols="minmax(150px,.7fr) minmax(190px,.9fr) minmax(300px,1.7fr)"
@@ -291,14 +486,40 @@ import {
   <Card tone="info" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
     <Md text={DEDUP_NOTE} />
   </Card>
+  <Disclosure id="scheduler" title="Как реализовать очередь заданий и `nextTick`">
+
+  <Plain text={PLAIN_QUEUE} />
+
+  <CodeBlock code={STEP_SCHEDULER} />
+
+  <CardGrid min={260} gap={14} align="start">
+    {QUEUE_FACTS.map((fact) => (
+      <Card title={fact.t} titleSize={16} pad={18} gap={10} size={15.5} lh={1.6} text={fact.d} />
+
+    ))}
+
+  </CardGrid>
+
+  <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
+    <Md text={SORT_WARN} />
+  </Card>
+
+  ### Когда срабатывает наблюдатель
+
+  <Card tone="info" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
+    <Md text={WATCH_NOTE} />
+  </Card>
+
+  </Disclosure>
+
 </Section>
 
 <Section
   id="s4"
   eyebrow="Раздел 4 · демо"
   eyebrowTone="demo"
-  title="Почему не обновляется"
-  lead="Шесть ловушек, в которые попадают чаще всего. Пять из них — не ошибки Vue, а обычные правила JavaScript, которые срабатывают в неожиданном месте."
+  title="Почему данные изменились, а на экране всё по-прежнему"
+  lead="Чтобы найти причину, проверьте два места. Какое свойство прочитал компонент? Через какую ссылку код записал новое значение?"
 >
   <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
     <Md text={TRAPS_DEMO_NOTE} />
@@ -324,7 +545,7 @@ import {
     <NumberedList items={DIAGNOSIS} size={15.5} />
   </Card>
 
-  ### Обратная задача: обновляется слишком часто
+  ### Почему компонент обновляется слишком часто
 
   <CardGrid min={290} gap={14} align="start">
     {TOO_OFTEN.map((item) => (
@@ -334,7 +555,7 @@ import {
 
   </CardGrid>
 
-  ### Чем реактивность выключают
+  ### Как ограничить отслеживание и запись
 
   <Table
     head={OFF_HEAD}
@@ -351,13 +572,13 @@ import {
       <CodeBlock code={"const chart = shallowRef(markRaw(new Chart(el, config)))"} size={12} />
     </Card>
 
-    <Card tone="warn" title="`readonly` — окно для чтения, а не замок" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
+    <Card tone="warn" title="Что защищает `readonly`" titleSize={16.5} pad={18} gap={11} size={15.5} lh={1.6}>
       <Md text={READONLY_NOTE} />
 
       <CardNote tone="warn">
 
-        Он не защищает от `toRaw(ro).a = 2`, а `shallowReadonly` защищает только верхний
-        уровень: `ro.nested.x = 1` пройдёт.
+        `shallowReadonly` защищает только поля верхнего уровня. Если `address` — обычный
+        объект, запись `ro.address.city = "Омск"` пройдёт.
 
       </CardNote>
     </Card>
@@ -368,37 +589,28 @@ import {
 <Section
   id="s5"
   eyebrow="Раздел 5"
-  title="Жизнь эффекта и тонкие места"
-  lead="Эффект работает, пока его не остановят. Компонент сам останавливает только эффекты, созданные синхронно. А `activeSub` указывает на эффект только до первого `await`. Почти все тонкие места этого раздела следуют из этих двух правил."
+  title="Когда Vue перестаёт следить за изменениями"
+  lead="При размонтировании компонента Vue останавливает его наблюдателей. Чтобы понять, произойдёт ли это автоматически, важно знать, где и когда создан наблюдатель."
 >
-  <Card tone="ok" title="Что останавливается само" titleSize={17} pad={20} gap={12} size={16} lh={1.6}>
-
-    `watch`, `watchEffect` и обычные эффекты, созданные **синхронно внутри `setup()`**,
-    входят в область компонента и останавливаются при размонтировании. Вложенные
-    неотсоединённые области останавливаются вместе с ней. `computed` в Vue 3.5 — отдельный
-    случай: если сохранить ссылку, его можно продолжать читать после остановки области.
-
+  <Card tone="ok" title="Когда нужна ручная остановка" titleSize={17} pad={20} gap={12} size={16} lh={1.6}>
     <CheckList
       items={[
-        'синхронно в `setup()` — привязано',
-        'синхронно внутри хука жизненного цикла — привязано',
-        '`effectScope()` со своим `scope.stop()` — под вашим контролем',
+        'Если создать `watch` или `watchEffect` синхронно в `setup()` или в начале `onMounted`, Vue сам остановит наблюдение при размонтировании.',
+        'Верхнеуровневый `await` в `<script setup>` сохраняет связь с компонентом. Контекст восстанавливает компилятор Vue.',
       ]}
       size={15}
     />
-
     <CheckList
       items={[
-        'после `await` в обычном async-колбэке — требуется своя остановка',
-        'в модуле, на верхнем уровне — живёт вечно',
-        'в колбэке таймера — ничьё',
+        'В таймере или после `await` внутри `onMounted` сохраните функцию остановки, которую вернёт `watch` или `watchEffect`. Вызовите её, когда наблюдение больше не нужно.',
+        'Наблюдатель на уровне модуля не связан с конкретным компонентом. При закрытии компонента он продолжит работать.',
       ]}
       tone="err"
       size={15}
     />
   </Card>
 
-  ### Своя область: `effectScope`
+  ### Как остановить несколько наблюдателей сразу
 
   <Card tone="info" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={SCOPE_NOTE} />
 
@@ -407,6 +619,65 @@ import {
   <Pitfalls items={PITFALLS} />
 </Section>
 
+
+<Section
+  id="implementation"
+  eyebrow="Практикум"
+  eyebrowTone="demo"
+  title="Как работает учебная реализация"
+  lead="В учебной версии можно проследить за каждым чтением и увидеть очередь заданий. В примере с переключателем проверьте, как эффект переходит из списка подписчиков поля `a` в список подписчиков поля `b`."
+>
+  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
+    <Md text={DEMO_NOTE} />
+  </Card>
+
+  <MiniReactivity client:visible code={MINI_VUE_CODE} scenarios={MINI_SCENARIOS} />
+
+  <Disclosure id="vue-35" title="Чем учебная версия отличается от Vue 3.5">
+
+  Учебная версия хранит подписчиков в `Set` и заново собирает связи.
+  В Vue 3.5 связь входит сразу в два списка и может сохраниться между запусками.
+
+  <Table
+    head={REAL_HEAD}
+    rows={REAL_ROWS}
+    kinds={['prose', 'muted', 'muted']}
+    cols="minmax(170px,.8fr) minmax(190px,.9fr) minmax(300px,1.7fr)"
+    minWidth={720}
+  />
+
+  <Card tone="info" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
+    <Md text={REAL_NOTE} />
+  </Card>
+
+  <Disclosure title="Как Vue отслеживает изменения в массивах и коллекциях">
+
+  <Plain text={PLAIN_COLLECTIONS} />
+
+  <Card title="Какие подписки зависят от ключа `Map` и длины массива" titleSize={16.5} pad={18} gap={12} size={15.5} lh={1.6}>
+    <CodeBlock code={COLLECTIONS_CODE} />
+
+    <CodeBlock lang="text" code={COLLECTIONS_LOG.join('\n')} tone="ok" />
+
+    <Md text={COLLECTIONS_NOTE} />
+
+    <Md text={COLLECTIONS_ARRAY_NOTE} />
+  </Card>
+
+  </Disclosure>
+
+  <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6}>
+    <Md text={ALIEN_NOTE} />
+  </Card>
+
+  </Disclosure>
+
+  <Disclosure id="implementation-pitfalls" title="Какие ошибки легко допустить в реализации">
+
+  <Pitfalls items={MINI_PITFALLS} />
+
+  </Disclosure>
+</Section>
 
 <Section
   id="s6"

@@ -23,7 +23,7 @@ export interface QueueScenario {
  * Фаза события в ленте. Порядок объявления — это и есть порядок внутри микрозадачи,
  * и он проверен запуском (см. комментарий в `SchedulerQueue.vue`).
  */
-export type QueuePhase = 'write' | 'sync' | 'pre' | 'render' | 'post' | 'updated' | 'tick';
+export type QueuePhase = 'write' | 'sync' | 'end-sync' | 'pre' | 'render' | 'post' | 'updated' | 'tick';
 
 /** Подпись фазы: как она называется на ленте и что означает. */
 export interface QueuePhaseCopy {

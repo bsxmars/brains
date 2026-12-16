@@ -185,7 +185,7 @@ export const PREREQ: Prereq[] = [
   {
     t: 'HTTP-кеш и `Cache-Control`',
     d: 'Чем `no-store` отличается от `no-cache` и что значит «ответ свежий». bfcache — другой кеш с другими правилами, и их легко спутать.',
-    href: '/platform/network/#s2',
+    href: '/platform/network/#s3',
     hrefLabel: '«Сеть и кеширование», раздел «Кеш и валидация»',
     tone: 'warn' as const,
   },
@@ -995,7 +995,7 @@ export const SOURCES: SourceGroup[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [View Transitions](/render/view-transitions/#s5) — анимация перехода между документами, в том числе к предрендеренной странице. [Планирование задач](/js/task-scheduling/#s4) — состояния страницы, заморозка и место bfcache среди них. [Сеть и кеширование](/platform/network/#s2) — HTTP-кеш, `no-store` и `no-cache`. [Критический путь](/render/rendering-crp/) — LCP, CLS, INP и чем их мерить. [Кадр браузера](/render/render-pipeline/#s2) — почему у спрятанной и замороженной страницы нет кадров. [Устройство браузера](/js/browser-architecture/#s1) — источник, сайт и процессы, в которых живёт предрендер.';
+  'Смежное на сайте: [View Transitions](/render/view-transitions/#s5) — анимация перехода между документами, в том числе к предрендеренной странице. [Планирование задач](/js/task-scheduling/#s4) — состояния страницы, заморозка и место bfcache среди них. [Сеть и кеширование](/platform/network/#s3) — HTTP-кеш, `no-store` и `no-cache`. [Критический путь](/render/rendering-crp/) — LCP, CLS, INP и чем их мерить. [Кадр браузера](/render/render-pipeline/#s2) — почему у спрятанной и замороженной страницы нет кадров. [Устройство браузера](/js/browser-architecture/#s1) — источник, сайт и процессы, в которых живёт предрендер.';
 
 
 /** Связи и границы механизма; числового замера схема не изображает. */

@@ -909,7 +909,7 @@ export const HELPERS_ROWS: { k: string; v: string; d: string }[] = [
   {
     k: '`new Response(stream).text()`',
     v: 'обе среды',
-    d: 'Самый короткий способ собрать весь стрим в одну строку; так же доступны `.json()` и `.arrayBuffer()`. Проверено: `.text()` над стримом из одного чанка даёт исходную строку. Работает и обратно: в Service Worker `event.respondWith(new Response(stream))` отдаёт странице поток, который собирается на лету, — шапка страницы уже рисуется, пока данные ещё идут. Сам Service Worker разобран в [«Сети и кешировании»](/platform/network/#s5).',
+    d: 'Самый короткий способ собрать весь стрим в одну строку; так же доступны `.json()` и `.arrayBuffer()`. Проверено: `.text()` над стримом из одного чанка даёт исходную строку. Работает и обратно: в Service Worker `event.respondWith(new Response(stream))` отдаёт странице поток, который собирается на лету, — шапка страницы уже рисуется, пока данные ещё идут. Сам Service Worker разобран в [«Сети и кешировании»](/platform/network/#s7).',
   },
   {
     k: '`CompressionStream(\'gzip\')`',

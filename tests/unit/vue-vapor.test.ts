@@ -418,8 +418,19 @@ describe('раздел «Одна запись»: MEASURED снят, а не н�
 
   it('смена заголовка: один эффект, два вызова setText, одна DOM-операция', async () => {
     const side = new RealVaporSide(VUE36.production, container());
+    const heading = side.el.querySelector('h2')!;
+    const counter = side.el.querySelector('p')!;
+    const list = side.el.querySelector('ul')!;
+    const text = heading.firstChild;
+    expect(heading.textContent).toBe('Корзина');
     const r = await side.run(scenario('title'));
     expect([r.effects, r.setText, r.ops.length]).toEqual([1, 2, 1]);
+    expect(r.ops[0].kind).toBe('text');
+    expect(r.ops[0].node).toBe(text);
+    expect(heading.textContent).toBe('Заказ');
+    expect(side.el.querySelector('h2')).toBe(heading);
+    expect(side.el.querySelector('p')).toBe(counter);
+    expect(side.el.querySelector('ul')).toBe(list);
     expect(D.BLOCK_EFFECT_NOTE).toContain('один прогон эффекта, два вызова `setText` и **одна** DOM-операция');
   });
 

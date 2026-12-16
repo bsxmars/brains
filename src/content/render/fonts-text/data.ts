@@ -107,7 +107,7 @@ export const PREREQ: Prereq[] = [
   {
     t: '`preload` и приоритеты загрузки',
     d: '`<link rel="preload">` просит скачать ресурс раньше, чем браузер сам до него дойдёт. Зачем `as` и `crossorigin` и почему без них файл качается дважды, — в теме про сеть.',
-    href: '/platform/network/#s4',
+    href: '/platform/network/#s6',
     hrefLabel: '«Сеть и кеширование», раздел «Приоритеты загрузки»',
     tone: 'info',
   },
@@ -617,4 +617,4 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Критический путь и Web Vitals, раздел «CLS»](/render/rendering-crp/#s3) — как считается сдвиг и окна сдвигов. [Сеть и кеширование, раздел «Приоритеты загрузки»](/platform/network/#s4) — `preload`, приоритеты и двойные загрузки. [Кадр браузера, раздел «Кадр по шагам»](/render/render-pipeline/#s1) — где в кадре раскладка. [Раскладка изнутри, раздел «Размеры содержимого»](/render/layout-internals/#s1) — min-content и max-content текста. [Стили веб-компонентов, раздел «Сброс и шрифт»](/render/web-components-styles/#s8) — `@font-face` внутри теневого корня. [Адаптивность изнутри](/render/responsive/) — вьюпорт, `svh`/`dvh`, `em` в медиазапросах, что ломает `container-type` и `clamp` при масштабе.';
+  'Смежное на сайте: [Критический путь и Web Vitals, раздел «CLS»](/render/rendering-crp/#s3) — как считается сдвиг и окна сдвигов. [Сеть и кеширование, раздел «Приоритеты загрузки»](/platform/network/#s6) — `preload`, приоритеты и двойные загрузки. [Кадр браузера, раздел «Кадр по шагам»](/render/render-pipeline/#s1) — где в кадре раскладка. [Раскладка изнутри, раздел «Размеры содержимого»](/render/layout-internals/#s1) — min-content и max-content текста. [Стили веб-компонентов, раздел «Сброс и шрифт»](/render/web-components-styles/#s8) — `@font-face` внутри теневого корня. [Адаптивность изнутри](/render/responsive/) — вьюпорт, `svh`/`dvh`, `em` в медиазапросах, что ломает `container-type` и `clamp` при масштабе.';

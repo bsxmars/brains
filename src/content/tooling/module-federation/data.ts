@@ -840,7 +840,7 @@ export const CACHE_ROWS: { k: string; header: string; why: string; tone: 'info' 
 ];
 
 export const CACHE_NOTE =
-  'Почему `no-cache` не значит «не хранить», а означает «хранить, но спрашивать», и как работает `ETag` — в [«Сети и кешировании», раздел «Кеш и валидация»](/platform/network/#s2). Как CDN держит постоянное имя свежим и зачем версия в адресе — в [«CDN и серверном кеше», раздел «Purge и версии»](/platform/cdn-cache/#s4).';
+  'Почему `no-cache` не значит «не хранить», а означает «хранить, но спрашивать», и как работает `ETag` — в [«Сети и кешировании», раздел «Как настроить кеширование»](/platform/network/#s4). Как CDN держит постоянное имя свежим и зачем версия в адресе — в [«CDN и серверном кеше», раздел «Purge и версии»](/platform/cdn-cache/#s4).';
 
 // ─── Раздел 5. Контракты, типы, стили ──────────────────────────────────────────────────────
 
@@ -958,7 +958,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Модули и сборка](/tooling/modules/#s1) — module map и import maps: почему один адрес — один экземпляр. [Модули и сборка, раздел «Чанки и кеш»](/tooling/modules/#s5) — хеши в именах и динамический `import()`. [Пакетные менеджеры](/tooling/package-managers/#s2) — двойники в `node_modules` и semver. [CDN и серверный кеш](/platform/cdn-cache/#s4) — постоянные имена и версии в адресе. [Сеть и кеширование](/platform/network/#s2) — `no-cache` и валидация. [Стили веб-компонентов](/render/web-components-styles/) — изоляция стилей теневым корнем.';
+  'Смежное на сайте: [Модули и сборка](/tooling/modules/#s1) — module map и import maps: почему один адрес — один экземпляр. [Модули и сборка, раздел «Чанки и кеш»](/tooling/modules/#s5) — хеши в именах и динамический `import()`. [Пакетные менеджеры](/tooling/package-managers/#s2) — двойники в `node_modules` и semver. [CDN и серверный кеш](/platform/cdn-cache/#s4) — постоянные имена и версии в адресе. [Сеть и кеширование](/platform/network/#s4) — `no-cache` и валидация. [Стили веб-компонентов](/render/web-components-styles/) — изоляция стилей теневым корнем.';
 
 /** Причинная схема: связи и границы совпадают с исполняемым примером темы. */
 export const FEDERATION_DIAGRAM = {

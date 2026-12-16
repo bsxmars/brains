@@ -1,7 +1,6 @@
 import type { ConceptDiagramData } from '@/shared/ui/concept-diagram';
 import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
 import type { CostBar, ProxyOp } from '@/widgets/proxy-traps/model/types';
-import type { ReactiveScenario } from '@/widgets/proxy-reactivity/model/types';
 import type { Snippet } from '@/widgets/snippet-lab/model/types';
 
 /**
@@ -9,8 +8,8 @@ import type { Snippet } from '@/widgets/snippet-lab/model/types';
  *
  * Редакторский проход: Reflect вызывает метод переданного объекта, а не отключает Proxy;
  * set преобразует ответ в boolean и не откатывает побочные эффекты. Это и новые вводный
- * пример, freeze и revocable проверяются proxy-reflect.test.ts. В мини-реактивности
- * trigger вызывается только после успешного Reflect.set — отказ сверяется с Vue.
+ * пример, freeze и revocable проверяются proxy-reflect.test.ts. Там же проверяются
+ * пересчёт суммы через геттер, проверка количества и копирование при первой записи.
  *
  * Тема написана 2026-10-02 выносом раздела «Proxy и Reflect» (`#s9`) из «Объектной модели»:
  * весь его материал переехал сюда без потерь — `PROXY_OPS`, `RECEIVER_*`, `SET_BOOL_*`,
@@ -20,11 +19,8 @@ import type { Snippet } from '@/widgets/snippet-lab/model/types';
  * на месте раздела остались два абзаца и ссылка сюда; якорь `#s9` там сохранён.
  *
  * ── Стенд ─────────────────────────────────────────────────────────────────────────────────
- * Node **24.11.0** (V8 13.6), Chromium **153.0.8010.12** (Playwright 1.63), `@vue/reactivity`
- * **3.5.42** и `immer` **11.1.18** — оба из `node_modules` проекта (Immer — зависимость
- * `@reduxjs/toolkit`; что цель черновика — служебная запись, а не исходник, прочитано
- * в `immer/src/core/proxy.ts`, `createProxyProxy`). Скрипты стенда лежали
- * в scratchpad агента; всё, что они показали, повторяет тест, кроме браузерной части:
+ * Node **24.11.0** (V8 13.6), Chromium **153.0.8010.12** (Playwright 1.63).
+ * Примеры с корзиной и заказом проверены в Node 26.8.2.
  *
  *   — журнал ловушек: handler из `TRACE_CODE` (тринадцать ловушек, каждая пишет имя
  *     и делегирует в `Reflect`) над `{ x: 1 }` и над функцией — по нему собраны `TRAP_ROWS`
@@ -39,8 +35,7 @@ import type { Snippet } from '@/widgets/snippet-lab/model/types';
  *     Apple M1 (там же история перемеров). Новых таймерных замеров тема не делала;
  *     отношение «прокси дороже в разы» сторожит `tests/unit/cost-invariants.test.ts`.
  *
- * Только из документации, без запуска: поведение MobX (пакета в проекте нет) — по странице
- * настроек MobX, раздел «Proxy support» (MobX 7 убрал режим без прокси, прочитано 2026-10-02). Номера шагов алгоритма клонирования в HTML — по тексту
+ * Номера шагов алгоритма клонирования в HTML — по тексту
  * спецификации (раздел StructuredSerializeInternal), не по исходникам браузера.
  */
 
@@ -342,7 +337,7 @@ export const PROXY_OPS: ProxyOp[] = [
     op: 'p.missing',
     traps: [{ name: 'get', note: 'ловушка вызвана и для несуществующего ключа' }],
     res: 'undefined',
-    note: 'В этом и разница с `defineProperty`: прокси узнаёт и о ключах, которых нет. Поэтому Vue 3 обходится без `Vue.set`.',
+    note: 'Ловушка `get` получает ключ `missing`, даже если такого свойства у объекта нет.',
   },
   {
     op: 'p.age = 30',
@@ -438,7 +433,7 @@ export const PROXY_OPS: ProxyOp[] = [
     traps: [],
     res: 'DataCloneError',
     tone: 'err',
-    note: 'Ни одной ловушки: клонирование отвергает прокси до всякого обращения к нему. Почему — в разделе [«Прокси и цель: разные ссылки и скрытые данные»](#s5). Живая проблема Vue 3: `reactive(obj)` нельзя отправить в воркер или в IndexedDB, лечится `toRaw(state)`.',
+    note: 'Ни одной ловушки: клонирование отвергает прокси до всякого обращения к нему. Почему — в разделе [«Прокси и цель: разные ссылки и скрытые данные»](#s5).',
   },
   {
     op: 'p.inc()  // внутри this.#n',
@@ -454,7 +449,7 @@ export const PROXY_OPS: ProxyOp[] = [
     traps: [{ name: 'get', note: 'вернула Map.prototype.get' }],
     res: 'TypeError',
     tone: 'err',
-    note: '«Method Map.prototype.get called on incompatible receiver». Та же природа: методы `Map` читают слот `[[MapData]]` у `this`, а `this` — прокси. Vue 3 решает это отдельными обработчиками для коллекций, вручную проксируя каждый метод.',
+    note: '«Method Map.prototype.get called on incompatible receiver». Та же природа: методы `Map` читают слот `[[MapData]]` у `this`, а `this` — прокси.',
   },
 ];
 
@@ -491,8 +486,8 @@ b.label;   // 'я Оля' — this = b, как и без прокси`;
 /** Один геттер, но разные получатели; исходник RECEIVER_CODE стоит перед схемой. */
 export const RECEIVER_DIAGRAM: ConceptDiagramData = {
   id: 'proxy-receiver-getter',
-  title: 'Где найден геттер и что станет его this — разные вопросы',
-  description: 'У a и b собственное name = «Оля». Геттер label найден на target, где name = «Аня». Отличие создаёт третий аргумент Reflect.get: он сохраняет исходного получателя чтения.',
+  title: 'Почему `a.label` возвращает «я Аня», а `b.label` — «я Оля»?',
+  description: 'В обоих случаях геттер читает `this.name`. Первая ловушка вызывает `Reflect.get` без третьего аргумента, поэтому `this` указывает на `target`. Вторая передаёт `b` третьим аргументом, и геттер берёт имя у `b`.',
   width: 920,
   height: 580,
   nodes: [
@@ -513,7 +508,7 @@ export const RECEIVER_DIAGRAM: ConceptDiagramData = {
 };
 
 export const RECEIVER_NOTE =
-  'Без третьего аргумента `Reflect.get` зовёт геттер с `this = target`, и наследник читает чужие данные. Во Vue 3 та же ошибка выглядит иначе: вычисляемое свойство читает «сырой» объект, зависимость не записывается, компонент молча не перерисовывается. Это видно в демо раздела [«Реактивность»](#s6).';
+  'Если не передать `receiver` в `Reflect.get`, геттер прочитает `this.name` напрямую у `target`, в обход прокси. Ловушка `get` этого чтения не заметит. Как это влияет на пересчёт суммы в корзине, видно в разделе [«Практическое применение прокси»](#s6).';
 
 export const SET_BOOL_CODE = `'use strict';
 const p = new Proxy({}, { set() { /* забыли return */ } });
@@ -800,7 +795,7 @@ export const PRIVATE_FACTS = [
   },
   {
     t: 'Привязка к цели — обход с ценой',
-    d: 'Ловушка `get`, которая отдаёт методы через `bind(target)`, лечит `#`-поля. Но внутри метода `this.count++` пойдёт прямо в цель: реактивная библиотека этого чтения не увидит. При обычном оборачивании экземпляра через Vue `reactive()` receiver остаётся прокси: вызов метода с `#`-полем бросает `TypeError`. Это поведение показано в сценарии реактивности ниже.',
+    d: 'Ловушка `get`, которая отдаёт методы через `bind(target)`, позволяет методу читать `#`-поля. Но внутри метода `this.count++` пойдёт прямо в цель: ловушка `get` этого чтения не увидит.',
     tone: 'warn' as const,
   },
   {
@@ -829,7 +824,7 @@ export const CLONE_NOTE =
   'Алгоритм клонирования из спецификации HTML смотрит на сам объект, а не на его свойства. Прокси — **экзотический объект**: у него свои внутренние методы и два слота, `[[ProxyTarget]]` и `[[ProxyHandler]]`. Алгоритм отказывает любому объекту со слотами, которых не знает, и любому экзотическому, кроме массива, — до того, как прочитает хоть одно свойство. Поэтому журнал ловушек пуст. Тот же алгоритм стоит за `postMessage` и записью в IndexedDB, и все три бросают `DataCloneError` (в браузере это `DOMException` с `code` 25). Где это ломает передачу сообщений, разобрано в [«MessageChannel», раздел «Transfer»](/js/message-channel/#s2).';
 
 export const CLONE_FIX_NOTE =
-  'Лечение — отдать алгоритму данные, а не прокси. Во Vue это `toRaw(state)` — исходный объект, который прокси оборачивает. В Immer — `current(draft)`, копия черновика на этот момент. Вручную — спред или `JSON.parse(JSON.stringify(…))`, если хватает плоских данных.';
+  'Если у вас есть ссылка на исходный объект, передайте её в `structuredClone`. Для плоского объекта с обычными полями подойдёт и `{ ...state }`. Спред копирует только верхний уровень, поэтому вложенный прокси по-прежнему вызовет `DataCloneError`.';
 
 /**
  * Песочница: листинги, которые читатель запускает и правит сам. Код уходит в воркер
@@ -902,250 +897,70 @@ console.log('typeof p           →', typeof p);`,
 export const LAB_DEMO_NOTE =
   'Четыре случая из раздела: потерянный receiver, `#`-поле сквозь прокси, клонирование прокси и что прокси пропускает к цели. Код исполняет ваш браузер, и его можно править.';
 
-// ─── Раздел 6 · реактивность ───────────────────────────────────────────────────────────────
+// ─── Раздел 6 · практическое применение прокси ────────────────────────────────────────────
 
-export const PLAIN_REACTIVE =
-  'Секретарь не только передаёт просьбы, но и ведёт журнал: «отчёт читал раздел про бюджет». Когда кто-то правит бюджет, секретарь открывает журнал и звонит всем, кто его читал. Журнал — это `track`, звонки — `trigger`, а вести журнал секретарь может только потому, что все просьбы идут через него.';
-
-/**
- * Учебная реактивность на прокси — одна строка, её печатает тема, исполняет демо
- * (`widgets/proxy-reactivity/model/run.ts`) и тест.
- *
- * Тест (блок «реактивность») прогоняет каждый сценарий `REACTIVE_SCENARIOS` этой строкой
- * и `@vue/reactivity` 3.5.42 и требует одинакового вывода эффектов. Вторая проверка — поломка:
- * строка `Reflect.get(target, key, receiver)` подменяется на `target[key]`, и сценарий
- * с геттером перестаёт перезапускаться, а сценарий с `#`-полем — наоборот, начинает работать.
- *
- * `trace` — журнал демо; в сверке с Vue он пустой. Мини-версия намеренно не умеет массивов,
- * коллекций, очистки зависимостей и `computed` — это разобрано в «Vue 3 изнутри».
- */
-export const REACTIVE_CODE = `const targetMap = new WeakMap(); // объект → Map(ключ → эффекты)
-const proxies = new WeakMap();   // объект → его прокси
-const ITERATE = Symbol('перебор'); // «ключ» для ownKeys
-let activeEffect = null;         // эффект, который выполняется сейчас
-
-function track(target, key) {
-  if (!activeEffect) return;
-  trace('track ' + String(key));
-  let deps = targetMap.get(target);
-  if (!deps) targetMap.set(target, (deps = new Map()));
-  let dep = deps.get(key);
-  if (!dep) deps.set(key, (dep = new Set()));
-  dep.add(activeEffect);
-}
-
-function trigger(target, key, type) {
-  trace('trigger ' + String(key) + ' · ' + type);
-  const deps = targetMap.get(target);
-  if (!deps) return;
-  const toRun = new Set(deps.get(key));
-  // новый или удалённый ключ меняет и список ключей
-  if (type !== 'set') deps.get(ITERATE)?.forEach((e) => toRun.add(e));
-  toRun.forEach((e) => e());
-}
-
-const handler = {
+/** В этом примере корзину читает только showTotal. */
+export const CART_CODE = `const used = new Set();
+const cart = new Proxy({
+  price: 100,
+  quantity: 2,
+  get total() { return this.price * this.quantity; },
+}, {
   get(target, key, receiver) {
-    track(target, key);
-    const value = Reflect.get(target, key, receiver);
-    // вложенный объект заворачивается при чтении
-    return Object(value) === value ? reactive(value) : value;
+    used.add(key);
+    return Reflect.get(target, key, receiver);
   },
   set(target, key, value, receiver) {
-    const had = Object.hasOwn(target, key);
     const old = target[key];
     const ok = Reflect.set(target, key, value, receiver);
-    if (ok) {
-      if (!had) trigger(target, key, 'add');
-      else if (!Object.is(old, value)) trigger(target, key, 'set');
+    if (ok && used.has(key) && !Object.is(old, value)) showTotal();
+    return ok;
+  },
+});
+
+function showTotal() {
+  console.log(cart.total);
+}
+
+showTotal();              // 200
+cart.quantity = 3;        // 300
+cart.note = 'Самовывоз';  // без вывода`;
+
+export const VALIDATION_CODE = `const item = new Proxy({ quantity: 2 }, {
+  set(target, key, value, receiver) {
+    if (key === 'quantity' && (!Number.isInteger(value) || value < 1)) {
+      return false;
     }
-    return ok;
+    return Reflect.set(target, key, value, receiver);
   },
-  deleteProperty(target, key) {
-    const had = Object.hasOwn(target, key);
-    const ok = Reflect.deleteProperty(target, key);
-    if (had && ok) trigger(target, key, 'delete');
-    return ok;
-  },
-  has(target, key) {
-    track(target, key);
-    return Reflect.has(target, key);
-  },
-  ownKeys(target) {
-    track(target, ITERATE);
-    return Reflect.ownKeys(target);
-  },
-};
-
-function reactive(target) {
-  let proxy = proxies.get(target);
-  if (!proxy) proxies.set(target, (proxy = new Proxy(target, handler)));
-  return proxy;
-}
-
-function effect(fn) {
-  const run = () => {
-    const prev = activeEffect;
-    activeEffect = run;
-    try { fn(); } finally { activeEffect = prev; }
-  };
-  run();
-}`;
-
-/** Строка, которую демо и тест подменяют, чтобы показать «потерянный receiver». */
-export const RECEIVER_LINE = 'Reflect.get(target, key, receiver)';
-export const RECEIVER_LOST = 'target[key]';
-
-/**
- * Сценарии демо. `out` — вывод эффектов, одинаковый у мини-версии и у Vue 3.5.42;
- * `lost` — вывод мини-версии с `target[key]` вместо `Reflect.get(…, receiver)`.
- * Оба поля сверяет тест.
- */
-export const REACTIVE_SCENARIOS: ReactiveScenario[] = [
-  {
-    id: 'basic',
-    label: 'чтение и запись',
-    code: `const s = reactive({ n: 1 });
-effect(() => log('n = ' + s.n));
-s.n = 2;
-s.n = 2; // то же значение`,
-    out: ['n = 1', 'n = 2'],
-    lost: ['n = 1', 'n = 2'],
-    note: '`get` записывает в журнал, что эффект читал `n`, `set` по журналу его будит. Вторая запись того же значения тишина: `Object.is` сравнил старое и новое.',
-  },
-  {
-    id: 'refused-write',
-    label: 'запись запрещена',
-    code: `const raw = { n: 1 };
-Object.defineProperty(raw, 'n', { writable: false });
-const s = reactive(raw);
-effect(() => log('n = ' + s.n));
-log('запись: ' + Reflect.set(s, 'n', 2));`,
-    out: ['n = 1', 'запись: false'],
-    lost: ['n = 1', 'запись: false'],
-    note: 'Запись отклонена: значение n осталось прежним. Нет успешного изменения — нет trigger и повторного запуска эффекта. Reflect.set сообщает об отказе через false.',
-  },
-  {
-    id: 'keys',
-    label: 'новый ключ',
-    code: `const s = reactive({ a: 1 });
-effect(() => log('ключи: ' + Object.keys(s)));
-s.b = 2; // новый ключ
-s.a = 5; // старый ключ`,
-    out: ['ключи: a', 'ключи: a,b'],
-    lost: ['ключи: a', 'ключи: a,b'],
-    note: '`Object.keys` не читает ни одного ключа — ловушка `ownKeys` ключа не получает. Поэтому зависимость пишется на выдуманный ключ `ITERATE`, и его будит только **добавление** или удаление. Запись в `a` список ключей не меняет — эффект молчит.',
-  },
-  {
-    id: 'has',
-    label: 'in и delete',
-    code: `const s = reactive({});
-effect(() => log('b есть: ' + ('b' in s)));
-s.b = 1;
-delete s.b;`,
-    out: ['b есть: false', 'b есть: true', 'b есть: false'],
-    lost: ['b есть: false', 'b есть: true', 'b есть: false'],
-    note: 'Ключа `b` ещё нет, а зависимость от него уже есть: ловушка `has` получила имя. Это то, чего не умел Vue 2 на `defineProperty`, — следить за ключом, которого нет.',
-  },
-  {
-    id: 'getter',
-    label: 'геттер',
-    code: `const s = reactive({
-  first: 'Ада',
-  last: 'Лавлейс',
-  get full() { return this.first + ' ' + this.last; },
-});
-effect(() => log(s.full));
-s.first = 'Августа';`,
-    out: ['Ада Лавлейс', 'Августа Лавлейс'],
-    lost: ['Ада Лавлейс'],
-    note: 'Геттер читает `this.first`. С receiver `this` — прокси, и оба чтения внутри попадают в журнал. С `target[key]` `this` — сырой объект: журнал видит только `full`, и запись в `first` никого не будит.',
-  },
-  {
-    id: 'nested',
-    label: 'вложенный объект',
-    code: `const s = reactive({ user: { name: 'Аня' } });
-effect(() => log('имя: ' + s.user.name));
-s.user.name = 'Оля';
-log('одна обёртка: ' + (s.user === s.user));`,
-    out: ['имя: Аня', 'имя: Оля', 'одна обёртка: true'],
-    lost: ['имя: Аня', 'имя: Оля', 'одна обёртка: true'],
-    note: 'Вложенный объект заворачивается в момент чтения, а `WeakMap` `proxies` держит одну обёртку на объект. Без неё каждое `s.user` давало бы новый прокси, и `s.user === s.user` было бы `false`.',
-  },
-  {
-    id: 'private',
-    label: '#-поле',
-    code: `class Counter {
-  #n = 0;
-  get n() { return this.#n; }
-}
-const s = reactive(new Counter());
-try {
-  effect(() => log(s.n));
-} catch (e) {
-  log(e.name);
-}`,
-    out: ['TypeError'],
-    lost: ['0'],
-    note: 'Обратная сторона receiver: геттер с `this` = прокси не находит слот `#n`. С `target[key]` поле читается — но ценой того, что журнал не видит чтений внутри геттера. Vue выбирает receiver, поэтому экземпляр с `#`-полем реактивным не станет.',
-  },
-];
-
-/** Утверждения сверены тестом (блок «реактивность»). */
-export const REACTIVE_FACTS = [
-  {
-    t: '`get` и `has` записывают',
-    d: 'Каждое чтение внутри эффекта — строка журнала «этот эффект зависит от этого ключа этого объекта». Журнал — `WeakMap` от объекта к `Map` от ключа к набору эффектов, чтобы запись не держала объект в памяти.',
-  },
-  {
-    t: '`set` и `deleteProperty` будят',
-    d: 'Успешная запись достаёт из журнала эффекты по ключу и перезапускает их. Если `Reflect.set` вернул `false`, уведомления нет. Ловушка различает «добавил» и «изменил»: от этого зависит, будить ли тех, кто перебирал ключи.',
-  },
-  {
-    t: '`ownKeys` пишет на выдуманный ключ',
-    d: 'Перебор не называет ни одного ключа, а следить за ним надо. Поэтому зависимость пишется на символ `ITERATE` — у Vue он называется `ITERATE_KEY`.',
-  },
-  {
-    t: 'Чего здесь нет',
-    d: 'Очистки зависимостей перед перезапуском, `computed`, очереди обновлений, массивов (`push` меняет `length` неявно) и коллекций. Всё это на тех же ловушках собрано и сверено с Vue в теме [«Vue 3 изнутри»](/frameworks/vue-internals/).',
-  },
-];
-
-/**
- * Immer — вторая библиотека на прокси, с другой целью: не следить за чтением, а записать
- * изменения в копию. Пример исполняет тест с настоящим `produce` из `immer` 11.1.18.
- */
-export const IMMER_CODE = `const base = { user: { name: 'Аня' }, tags: ['js'] };
-let leaked;
-
-const next = produce(base, (draft) => {
-  draft.user.name = 'Оля';  // пишем, как в обычный объект
-  leaked = draft.user;      // черновик утёк наружу
 });
 
-base.user.name;             // 'Аня' — исходник не тронут
-next.user.name;             // 'Оля'
-next.tags === base.tags;    // true — нетронутое не копируется
-// leaked.name → TypeError: Cannot perform 'get'
-//               on a proxy that has been revoked`;
+Reflect.set(item, 'quantity', 3);  // true
+Reflect.set(item, 'quantity', 0);  // false
+item.quantity;                     // 3`;
 
-export const IMMER_FACTS = [
-  {
-    t: 'Ловушка `set` пишет в копию',
-    d: 'Цель черновика — не ваш объект, а служебная запись Immer со ссылкой на исходник: тот самый «пустой target», при котором инварианты не мешают. Первая запись в объект делает его поверхностную копию, и дальше чтение и запись идут в копию. Объекты, в которые не писали, попадают в результат **теми же ссылками**.',
-    tone: 'info' as const,
+export const COPY_ON_WRITE_SETUP = `const saved = { quantity: 2, delivery: 'Самовывоз' };
+let copy = null;
+
+const order = new Proxy(saved, {
+  get(target, key, receiver) {
+    return Reflect.get(copy ?? target, key, receiver);
   },
-  {
-    t: 'Черновик отзывается',
-    d: 'Immer строит черновики через `Proxy.revocable` и в конце `produce` отзывает их все. Сохранённая наружу ссылка на черновик падает на любой операции — это тот же механизм, что у мембраны.',
-    tone: 'warn' as const,
+  set(target, key, value) {
+    if (copy === null) copy = { ...target };
+    return Reflect.set(copy, key, value);
   },
-  {
-    t: 'MobX — третий вариант',
-    d: 'MobX строит `observable` на прокси и следит за чтением, как Vue. Запасная реализация без прокси, для старых движков, жила до MobX 6 включительно; в MobX 7 её убрали, и `configure({ useProxies })` больше не поддерживается. Пакета MobX в проекте нет — это по документации, не по запуску.',
-    tone: 'dim' as const,
-  },
-];
+});`;
+
+export const COPY_ON_WRITE_CODE = `${COPY_ON_WRITE_SETUP}
+
+console.log(order.quantity, copy);  // 2, null
+
+order.quantity = 3;
+order.delivery = 'Курьер';
+
+console.log(order.quantity, order.delivery);  // 3, Курьер
+console.log(saved.quantity, saved.delivery);  // 2, Самовывоз`;
 
 // ─── Раздел 7 · мембрана ───────────────────────────────────────────────────────────────────
 
@@ -1257,10 +1072,10 @@ export const PROXY_COST: CostBar[] = [
 export const PROXY_COST_CAPTION = 'записанный замер · 10⁷ чтений одного свойства · Node 26.8.2, V8 14.6, Apple M1';
 
 export const PROXY_COST_NOTE =
-  'Порядок величины — **десятки раз**, не проценты. Это цена конкретного искусственного цикла, а не замедление приложения в целом. В приложении сначала находят горячее место профилировщиком. Если накладные расходы реактивности существенны, рассматривают «сырой» объект без прокси (`toRaw` в Vue) или поверхностную реактивность, следящую только за верхним уровнем. Отдельная деталь замера: `Reflect.get` в ловушке дороже прямого `t[k]` — 242 мс против 177.';
+  'Порядок величины — **десятки раз**, не проценты. Это цена конкретного искусственного цикла, а не замедление приложения в целом. В приложении сначала находят горячее место профилировщиком. Отдельная деталь замера: `Reflect.get` в ловушке дороже прямого `t[k]` — 242 мс против 177.';
 
 export const PROXY_POLYFILL_NOTE =
-  'Прокси **нельзя полифиллить**: без поддержки движка чтение произвольного ключа не перехватить никаким приёмом. Поэтому Vue 2 остался на `defineProperty`, а Vue 3 не работает в IE11.';
+  'Прокси **нельзя полифиллить**: без поддержки движка чтение произвольного ключа не перехватить никаким приёмом.';
 
 // ─── Тонкие места ──────────────────────────────────────────────────────────────────────────
 
@@ -1270,7 +1085,7 @@ export const PITFALLS: Pitfall[] = [
     n: '01',
     t: 'Прокси и цель — два разных ключа',
     code: "const raw = { id: 1 };\nconst p = new Proxy(raw, {});\nconst selected = new Set([raw]);\n\nselected.has(p);   // false",
-    d: 'Коллекции и `===` сравнивают ссылки, а у прокси своя. Баг выглядит как «элемент в списке, а `has` говорит нет»: в одном месте программы лежит сырой объект, в другом — его обёртка. → сравнивать по id или везде держать одно и то же — либо прокси, либо сырой объект (`toRaw` во Vue).',
+    d: 'Коллекции и `===` сравнивают ссылки, а у прокси своя. Баг выглядит как «элемент в списке, а `has` говорит нет»: в одном месте программы лежит сырой объект, в другом — его обёртка. → сравнивать по id или везде держать одно и то же — либо прокси, либо сырой объект.',
     tone: 'err',
   },
   {
@@ -1291,7 +1106,7 @@ export const PITFALLS: Pitfall[] = [
     n: '04',
     t: 'Метод встроенного объекта через прокси',
     code: "const m = new Proxy(new Map([['a', 1]]), {});\nm.get('a');\n// TypeError: Method Map.prototype.get\n// called on incompatible receiver",
-    d: 'Методы `Map`, `Set`, `Date`, `Promise`, `RegExp` читают внутренний слот у `this`, а `this` — прокси. Ловушка `get` отдаёт метод исправно, падает вызов. → в ловушке `get` привязывать методы к цели: `v.bind(target)`; так устроены коллекционные обработчики Vue.',
+    d: 'Методы `Map`, `Set`, `Date`, `Promise`, `RegExp` читают внутренний слот у `this`, а `this` — прокси. Ловушка `get` отдаёт метод исправно, падает вызов. → в ловушке `get` привязывать методы к цели через `v.bind(target)`.',
     tone: 'warn',
   },
   {
@@ -1302,9 +1117,9 @@ export const PITFALLS: Pitfall[] = [
   },
   {
     n: '06',
-    t: '`structuredClone` реактивного состояния',
-    code: 'structuredClone(reactive({ n: 1 }))\n// DataCloneError — ни одной ловушки',
-    d: 'Отказ приходит до чтения свойств, поэтому ни один handler его не исправит: проблема в самом объекте-прокси. То же с `postMessage` и IndexedDB. → `toRaw(state)` во Vue, `current(draft)` в Immer, спред для плоских данных.',
+    t: 'Прокси внутри обычного объекта',
+    code: 'const item = new Proxy({ n: 1 }, {});\nstructuredClone({ item })\n// DataCloneError — ни одной ловушки',
+    d: 'Отказ приходит до чтения свойств, поэтому ни один handler его не исправит: проблема в самом объекте-прокси. То же с `postMessage` и IndexedDB. Проверьте и вложенные значения перед копированием.',
     tone: 'err',
   },
 ];
@@ -1344,22 +1159,7 @@ export const SOURCES: Source[] = [
     href: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy',
     what: 'Справочник по ловушкам с примерами и раздел о том, почему методы встроенных объектов и приватные поля не работают через прокси.',
   },
-  {
-    title: 'Vue · Reactivity in Depth',
-    href: 'https://vuejs.org/guide/extras/reactivity-in-depth.html',
-    what: 'Как Vue 3 строит `reactive` на прокси и почему сравнение с сырым объектом ломается.',
-  },
-  {
-    title: 'Immer · Introduction',
-    href: 'https://immerjs.github.io/immer/',
-    what: 'Черновик-прокси, копирование при записи и общие ссылки на нетронутые части.',
-  },
-  {
-    title: 'MobX · Configuration: proxy support',
-    href: 'https://mobx.js.org/configuration.html#proxy-support',
-    what: 'Раздел «Proxy support»: MobX 7 работает только на прокси, режим без них остался в MobX 6.',
-  },
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Объектная модель](/js/object-model/) — внутренние методы, дескрипторы, замки и `#`-поля, которые перехватывает и не может перехватить прокси. [Vue 3 изнутри](/frameworks/vue-internals/) — полная мини-реактивность на тех же ловушках, с очисткой связей, `computed` и очередью. [Реактивность Vue](/frameworks/vue-reactivity/) — то же поведение снаружи, на настоящем Vue. [Транспиляция](/tooling/transpilation/) — почему прокси нельзя перенести в старый движок. [Копирование и сериализация, раздел «Structured clone по шагам»](/js/serialization/#s4) — алгоритм `structuredClone`: что ещё он теряет и на чём падает; там же `JSON.stringify` по шагам.';
+  'Смежное на сайте: [Объектная модель](/js/object-model/) — внутренние методы, дескрипторы, замки и `#`-поля, которые перехватывает и не может перехватить прокси. [Реактивность Vue](/frameworks/vue-reactivity/#reactive) — как отследить чтения через прокси и обновить подписки. [Транспиляция](/tooling/transpilation/) — почему прокси нельзя перенести в старый движок. [Копирование и сериализация, раздел «Structured clone по шагам»](/js/serialization/#s4) — алгоритм `structuredClone`: что ещё он теряет и на чём падает; там же `JSON.stringify` по шагам.';

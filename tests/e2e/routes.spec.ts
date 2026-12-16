@@ -89,3 +89,36 @@ test('старый адрес переехавшей темы ведёт на с
   const dangling = [...redirects].filter(([, target]) => !built.has(target));
   expect(dangling, `редирект ведёт в никуда: ${dangling.map(([a, b]) => `${a} → ${b}`).join(', ')}`).toEqual([]);
 });
+
+test('старые ссылки на /frameworks/vue-internals/ открывают нужный пример в /frameworks/vue-reactivity/', async ({ page }) => {
+  const anchors = [
+    'reactive', 'track-trigger', 'effect', 'ref', 'computed', 'scheduler',
+    'implementation', 'vue-35', 'implementation-pitfalls', 's6',
+  ];
+  for (const [i, id] of anchors.entries()) {
+    await page.goto('/frameworks/vue-internals/#s' + (i + 1));
+    await expect(page).toHaveURL('/frameworks/vue-reactivity/#' + id);
+    const target = page.locator('#' + id);
+    await expect(target).toBeVisible();
+    await expect(target).toBeInViewport();
+  }
+  await page.goto('/render/vue-internals/?from=bookmark#s3');
+  await expect(page).toHaveURL('/frameworks/vue-reactivity/?from=bookmark#effect');
+  await expect(page.locator('#effect')).toBeVisible();
+  await page.goto('/frameworks/vue-internals/');
+  await expect(page).toHaveURL('/frameworks/vue-reactivity/');
+});
+
+test('старые ссылки на /frameworks/signals/ ведут к примерам в уроках Vue', async ({ page }) => {
+  expect(PAGES).not.toContain('/frameworks/signals/');
+  for (const [from, to] of [
+    ['/frameworks/signals/', '/frameworks/vue-reactivity/'],
+    ['/frameworks/signals/#s2', '/frameworks/vue-reactivity/#push-pull'],
+    ['/render/signals/#s3', '/frameworks/vue-reactivity/#diamond'],
+    ['/frameworks/signals/?source=bookmark#s5', '/frameworks/vue-vapor/?source=bookmark#s2'],
+  ]) {
+    await page.goto(from);
+    await expect(page).toHaveURL(to);
+    if (to.includes('#')) await expect(page.locator('#' + to.split('#')[1])).toBeInViewport();
+  }
+});

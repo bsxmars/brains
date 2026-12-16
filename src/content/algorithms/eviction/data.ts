@@ -143,7 +143,7 @@ export const WHERE_ROWS: { k: string; what: string; limit: string; tone?: 'ok' |
   {
     k: 'HTTP-кеш браузера',
     what: 'ответы сервера по URL',
-    limit: 'бюджет HTTP-кеша и выбор жертвы определяет браузер — [«Сеть и кеширование»](/platform/network/#s2)',
+    limit: 'бюджет HTTP-кеша и выбор жертвы определяет браузер — [«Сеть и кеширование»](/platform/network/#s3)',
   },
   {
     k: '`Map` «на всякий случай»',
@@ -833,7 +833,7 @@ export const WHO_ROWS: { k: string; policy: string; note: string }[] = [
   { k: 'Redis', policy: 'приближённый LRU или LFU', note: 'не список, а выборка из `maxmemory-samples` ключей; LFU со счётчиком, который тает со временем — [«Кеш перед базой»](/data/redis-cache/#s6)' },
   { k: '`reselect` 5', policy: 'без предела или два поколения', note: '`weakMapMemoize`; `lruMemoize` — LRU на массиве с линейным поиском' },
   { k: 'TanStack Query', policy: 'по времени', note: '`gcTime` после ухода последнего подписчика, предела по числу нет — [«Кеш данных на клиенте»](/frameworks/data-cache/#s3)' },
-  { k: 'HTTP-кеш браузера', policy: 'решает движок', note: 'бюджет и вытеснение определяет браузер без участия страницы — [«Сеть и кеширование»](/platform/network/#s2)' },
+  { k: 'HTTP-кеш браузера', policy: 'решает движок', note: 'бюджет и вытеснение определяет браузер без участия страницы — [«Сеть и кеширование»](/platform/network/#s3)' },
   { k: '`WeakMap`', policy: 'не вытесняет', note: 'запись живёт столько же, сколько объект-ключ — [«Память и GC»](/js/memory-gc/#s4)' },
 ];
 
@@ -971,7 +971,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [CDN и серверный кеш, раздел «Кеш в приложении»](/platform/cdn-cache/#s6) — LRU в процессе перед Redis. [Кеш перед базой, раздел «Вытеснение»](/data/redis-cache/#s6) — `maxmemory-policy` и приближённый LRU. [Кеш данных на клиенте, раздел «Свежесть и сборка мусора»](/frameworks/data-cache/#s3) — `staleTime` и `gcTime`. [Сеть и кеширование, раздел «Кеш и валидация»](/platform/network/#s2) — HTTP-кеш браузера. [Память и GC, раздел «Слабые ссылки»](/js/memory-gc/#s4) — `WeakMap` и `WeakRef` как кеш без вытеснения. [Планировщики, раздел «Куча»](/algorithms/schedulers/#s2) — ещё одна структура, где порядок держат массив и индексы. [Пространственные индексы](/algorithms/spatial-index/) — другая структура «быстро найти нужное среди многого».';
+  'Смежное на сайте: [CDN и серверный кеш, раздел «Кеш в приложении»](/platform/cdn-cache/#s6) — LRU в процессе перед Redis. [Кеш перед базой, раздел «Вытеснение»](/data/redis-cache/#s6) — `maxmemory-policy` и приближённый LRU. [Кеш данных на клиенте, раздел «Свежесть и сборка мусора»](/frameworks/data-cache/#s3) — `staleTime` и `gcTime`. [Сеть и кеширование, раздел «Кеш и валидация»](/platform/network/#s3) — HTTP-кеш браузера. [Память и GC, раздел «Слабые ссылки»](/js/memory-gc/#s4) — `WeakMap` и `WeakRef` как кеш без вытеснения. [Планировщики, раздел «Куча»](/algorithms/schedulers/#s2) — ещё одна структура, где порядок держат массив и индексы. [Пространственные индексы](/algorithms/spatial-index/) — другая структура «быстро найти нужное среди многого».';
 
 
 /** PRACTICE_CODE исполняется тем же текстом в eviction.test.ts, часы управляются явно. */

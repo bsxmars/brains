@@ -98,7 +98,7 @@ export const PREREQ: Prereq[] = [
   {
     t: 'Кеш HTTP и валидация',
     d: '`Cache-Control: max-age=60` разрешает браузеру отдать копию без сети. `no-cache` с `ETag` — спросить сервер «не изменилось?» и получить короткий ответ `304`.',
-    href: '/platform/network/#s2',
+    href: '/platform/network/#s3',
     hrefLabel: '«Сеть и кеширование», раздел «Кеш и валидация»',
     tone: 'info',
   },
@@ -1352,7 +1352,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Сеть и кеширование, раздел «Кеш и валидация»](/platform/network/#s2) — `Cache-Control`, `ETag` и `304` подробно. [Сеть и кеширование, раздел «Preflight и его кеш»](/platform/network/#s3) — когда `POST` с JSON вызывает `OPTIONS`. [CDN и серверный кеш, раздел «Ключ и Vary»](/platform/cdn-cache/#s2) — почему общий кеш хранит только `GET`. [HTTP/2 и HTTP/3, раздел «Кадры»](/platform/http2-http3/#s2) — кадры HEADERS и DATA, из которых складываются трейлеры. [Кеш данных на клиенте, раздел «Кеш по ключу»](/frameworks/data-cache/#s2) — где клиент держит ответы API после того, как они пришли. [Безопасность бэкенда, раздел «Чужой объект по id»](/platform/backend-security/#s1) — проверка владельца, которая нужна каждому резолверу.';
+  'Смежное на сайте: [Сеть и кеширование, раздел «Кеш и валидация»](/platform/network/#s3) — `Cache-Control`, `ETag` и `304` подробно. [Сеть и кеширование, раздел «Preflight и его кеш»](/platform/network/#s5) — когда `POST` с JSON вызывает `OPTIONS`. [CDN и серверный кеш, раздел «Ключ и Vary»](/platform/cdn-cache/#s2) — почему общий кеш хранит только `GET`. [HTTP/2 и HTTP/3, раздел «Кадры»](/platform/http2-http3/#s2) — кадры HEADERS и DATA, из которых складываются трейлеры. [Кеш данных на клиенте, раздел «Кеш по ключу»](/frameworks/data-cache/#s2) — где клиент держит ответы API после того, как они пришли. [Безопасность бэкенда, раздел «Чужой объект по id»](/platform/backend-security/#s1) — проверка владельца, которая нужна каждому резолверу.';
 
 export const GQL_DATABASE_DIAGRAM: ConceptDiagramData = {
   "id": "graphql-http-versus-database",

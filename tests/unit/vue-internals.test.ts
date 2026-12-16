@@ -7,8 +7,11 @@ import {
   ITERATE_NOTE,
   MINI_VUE_CODE,
   RECEIVER_CODE,
+  REACTIVE_SCENARIOS,
+  RECEIVER_LINE,
+  RECEIVER_LOST,
   REAL_ROWS,
-} from '@/content/frameworks/vue-internals/data';
+} from '@/content/frameworks/vue-reactivity/implementation';
 import {
   API_NAMES,
   compileScenario,
@@ -16,6 +19,7 @@ import {
   MiniSession,
 } from '@/widgets/mini-reactivity/model/session';
 import type { MiniVue, ReactivityApi } from '@/widgets/mini-reactivity/model/types';
+import { journal, outputOf, replaceOnce } from '@/widgets/proxy-reactivity/model/run';
 import { loadVue } from '../helpers/load-vue';
 
 /**
@@ -23,7 +27,7 @@ import { loadVue } from '../helpers/load-vue';
  *
  * Все проверки здесь исполняют **ту же строку** `MINI_VUE_CODE`, что напечатана в теме
  * по шагам, и тот же модуль `widgets/mini-reactivity/model/session.ts`, которым её гоняет
- * демо. Сверка идёт с `@vue/runtime-core` 3.5.42 — он же реэкспортирует `@vue/reactivity`,
+ * демо. Сверка идёт с `@vue/runtime-core` — он же реэкспортирует `@vue/reactivity`,
  * так что планировщик и реактивность берутся из одного экземпляра.
  *
  * ⚠️ **Обе сборки — и здесь это труднее, чем кажется.** `@vue/*` выбирают сборку двумя путями:
@@ -121,6 +125,61 @@ async function transcript(api: ReactivityApi, index: number): Promise<string[]> 
   }
   return out;
 }
+
+describe('ловушки прокси: вывод эффектов и журнал мини-версии', () => {
+  const withoutReceiver = replaceOnce(MINI_VUE_CODE, RECEIVER_LINE, RECEIVER_LOST);
+
+  it.each(REACTIVE_SCENARIOS)('$label', (scenario) => {
+    for (const [name, load] of IMPLS) {
+      expect(outputOf(load(), scenario.code), name).toEqual(scenario.out);
+    }
+    const log = (code: string) => journal(code, scenario.code).filter(l => l.kind === 'out').map(l => l.text);
+    expect(log(MINI_VUE_CODE)).toEqual(scenario.out);
+    expect(log(withoutReceiver)).toEqual(scenario.lost);
+  });
+
+  it('отказ записи не порождает trigger и повторный запуск эффекта', () => {
+    const scenario = REACTIVE_SCENARIOS.find(s => s.id === 'refused-write')!;
+    expect(scenario.out).toEqual(['n = 1', 'запись: false']);
+    expect(journal(MINI_VUE_CODE, scenario.code).filter(l => l.text.startsWith('trigger'))).toEqual([]);
+  });
+
+  it('потеря receiver ломает ровно два сценария: геттер и #-поле', () => {
+    const broken = REACTIVE_SCENARIOS.filter((s) => s.out.join() !== s.lost.join()).map((s) => s.id);
+    expect(broken).toEqual(['getter', 'private']);
+  });
+
+  it('подмена ищет строку и падает, если её нет', () => {
+    expect(() => replaceOnce(MINI_VUE_CODE, 'нет такой строки', 'x')).toThrow('подменять нечего');
+  });
+
+  it('журнал: Object.keys пишет зависимость на ITERATE, новый ключ — trigger add', () => {
+    const keys = REACTIVE_SCENARIOS.find((s) => s.id === 'keys')!;
+    const lines = journal(MINI_VUE_CODE, keys.code).map((l) => l.text);
+    expect(lines).toContain('track Symbol(iterate)');
+    expect(lines).toContain('trigger b · add');
+    expect(lines).toContain('trigger a · set');
+  });
+
+  it('одна обёртка на объект — и у Vue тоже', () => {
+    const raw = { user: {} };
+    const a = loadMiniVue(MINI_VUE_CODE).reactive(raw);
+    expect(a.user).toBe(a.user);
+    const vue = VUE.production.api;
+    const v = vue.reactive(raw);
+    expect(v.user).toBe(v.user);
+    expect(vue.reactive(raw)).toBe(v);
+  });
+
+  it('Vue тоже не находит сырой объект в Set по прокси и наоборот', () => {
+    const vue = VUE.production.api;
+    const raw = {};
+    expect(new Set([raw]).has(vue.reactive(raw))).toBe(false);
+    expect(vue.toRaw(vue.reactive(raw))).toBe(raw);
+    expect(() => structuredClone(vue.reactive({ n: 1 }))).toThrow(expect.objectContaining({ name: 'DataCloneError' }));
+    expect(structuredClone(vue.toRaw(vue.reactive({ n: 1 })))).toEqual({ n: 1 });
+  });
+});
 
 describe('сценарии демо: журнал мини-версии совпадает с Vue', () => {
   it('сценариев четыре, и у каждого есть state', () => {

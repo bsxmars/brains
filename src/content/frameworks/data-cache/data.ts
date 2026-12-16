@@ -6,7 +6,7 @@ import type { Scenario, Step } from '@/widgets/query-cache-lab/model/types';
  *
  * Тема написана 2026-10-01 для направления «Фреймворки изнутри». Чего здесь нет намеренно,
  * потому что разобрано рядом: стор, подписчики и селекторы (`/frameworks/state-managers/`),
- * `stale-while-revalidate` в HTTP-кеше браузера и CDN (`/platform/network/#s2`,
+ * `stale-while-revalidate` в HTTP-кеше браузера и CDN (`/platform/network/#s3`,
  * `/platform/cdn-cache/#s3`), `useSyncExternalStore` (`/frameworks/react-hooks-internals/#s6`).
  * Здесь — то, что кеш данных добавляет поверх: запись по ключу, две оси состояния, свежесть
  * против сборки мусора, мутации и структурное разделение.
@@ -108,7 +108,7 @@ export const PREREQ: Prereq[] = [
   {
     t: 'Свежий и устаревший ответ в HTTP',
     d: 'Браузер отдаёт свежий ответ без сети, а устаревший проверяет у сервера. `stale-while-revalidate` разрешает отдать устаревшее сразу и обновить его фоном. Кеш данных переносит ту же идею в код приложения.',
-    href: '/platform/network/#s2',
+    href: '/platform/network/#s3',
     hrefLabel: '«Сеть и кеширование», раздел «Кеш и валидация»',
     tone: 'info',
   },
@@ -951,7 +951,7 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Стейт-менеджеры изнутри, раздел «Стор»](/frameworks/state-managers/#s1) — подписчики и селекторы, на которых стоит любой кеш. [CDN и серверный кеш, раздел «Устаревшее и толпа»](/platform/cdn-cache/#s3) — `stale-while-revalidate` и коллапс запросов в общем кеше. [Сеть и кеширование, раздел «Кеш и валидация»](/platform/network/#s2) — тот же приём в HTTP-кеше браузера. [SSR и гидратация](/frameworks/ssr-hydration/) — как страница с данными с сервера оживает в браузере. [Server Components изнутри, раздел «Async, Suspense и cache()»](/frameworks/server-components/#s6) — данные, которые загружает сервер, а не браузер. [Роутер изнутри](/frameworks/router/) — сопоставление адреса с маршрутами, guards и загрузка данных до перехода. [Suspense и границы ошибок](/frameworks/suspense-errors/) — что ловит граница в React и Vue, водопад и стабильный промис. [Ограничение частоты в API](/platform/rate-limits/) — 429 и `Retry-After`, джиттер, бюджет повторов и `RetryAgent` из undici. [Кеши с вытеснением](/algorithms/eviction/) — LRU на `Map` и в `lru-cache`, провалы LRU на скане и цикле, LFU, W-TinyLFU и SIEVE.';
+  'Смежное на сайте: [Стейт-менеджеры изнутри, раздел «Стор»](/frameworks/state-managers/#s1) — подписчики и селекторы, на которых стоит любой кеш. [CDN и серверный кеш, раздел «Устаревшее и толпа»](/platform/cdn-cache/#s3) — `stale-while-revalidate` и коллапс запросов в общем кеше. [Сеть и кеширование, раздел «Кеш и валидация»](/platform/network/#s3) — тот же приём в HTTP-кеше браузера. [SSR и гидратация](/frameworks/ssr-hydration/) — как страница с данными с сервера оживает в браузере. [Server Components изнутри, раздел «Async, Suspense и cache()»](/frameworks/server-components/#s6) — данные, которые загружает сервер, а не браузер. [Роутер изнутри](/frameworks/router/) — сопоставление адреса с маршрутами, guards и загрузка данных до перехода. [Suspense и границы ошибок](/frameworks/suspense-errors/) — что ловит граница в React и Vue, водопад и стабильный промис. [Ограничение частоты в API](/platform/rate-limits/) — 429 и `Retry-After`, джиттер, бюджет повторов и `RetryAgent` из undici. [Кеши с вытеснением](/algorithms/eviction/) — LRU на `Map` и в `lru-cache`, провалы LRU на скане и цикле, LFU, W-TinyLFU и SIEVE.';
 
 
 /** Учебная шкала сроков; staleTime и gcTime независимо проверены query-core в тесте. */

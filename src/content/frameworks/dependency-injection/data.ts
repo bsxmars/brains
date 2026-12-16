@@ -89,8 +89,8 @@ export const PREREQ: Prereq[] = [
   {
     t: '`ref` во Vue',
     d: 'Объект со свойством `value`. Кто прочитал `value` во время рендера, тот перерисуется, когда `value` поменяют. Число, вынутое из `ref`, — уже просто число.',
-    href: '/frameworks/vue-internals/#s4',
-    hrefLabel: '«Vue 3 изнутри», раздел «ref»',
+    href: '/frameworks/vue-reactivity/#ref',
+    hrefLabel: '«Реактивность Vue», раздел «ref»',
     tone: 'info',
   },
   {

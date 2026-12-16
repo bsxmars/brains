@@ -2,17 +2,19 @@
 title: Сеть и кеширование
 order: 1
 kicker: сеть и безопасность
-lead: "Вы открываете страницу впервые. Браузеру может понадобиться узнать адрес сервера, установить соединение и запросить файлы. При повторном визите часть этой работы уже сделана. По журналу запросов видно, что браузер взял из кеша и за чем сходил в сеть."
-summary: "Как проследить загрузку страницы, отличить свежий ответ от проверенного по ETag и понять, почему часть запросов начинается позже."
-verifiedOn: "Chromium 153.0.8010.12 (Playwright 1.63, headless) против локального сервера на Node 24.11, сентябрь 2026. HTTP/2, HTTP/3, QUIC, CDN и Service Worker замером не закрыты — локальный сервер отвечает по http/1.1"
+lead: "При повторном посещении сайт часто открывается быстрее. Браузер может использовать готовое соединение, взять файл из кеша или проверить, изменилась ли его версия. В журнале Network эти три случая выглядят по-разному."
+summary: "Почему картинка из CSS загружается позже логотипа, когда браузер отправляет условный запрос и как обновить сайт, сохранив кеш неизменившихся файлов."
+verifiedOn: "Chromium 153 и Playwright 1.63, локальные серверы на Node 24.11 и 26.8.2. Кеш HTTP/1.1, preflight, Resource Timing и Early Hints проверялись отдельно. Потеря пакета и время загрузки CSS показаны на моделях."
 nav:
-  - { id: s1, label: Транспорт и RTT-бюджет }
-  - { id: s2, label: Кеш и валидация }
-  - { id: s3, label: Preflight и его кеш }
-  - { id: s4, label: Приоритеты загрузки }
-  - { id: s5, label: Service Worker }
-  - { id: s6, label: Тонкие места }
-  - { id: s7, label: Источники }
+  - { id: s1, label: До первого байта }
+  - { id: s2, label: Водопад запросов }
+  - { id: s3, label: Кеш и валидация }
+  - { id: s4, label: Настройка кеша }
+  - { id: s5, label: Preflight и его кеш }
+  - { id: s6, label: Приоритеты загрузки }
+  - { id: s7, label: Service Worker }
+  - { id: s8, label: Тонкие места }
+  - { id: s9, label: Источники }
 ---
 
 import ConceptDiagram from '@/shared/ui/ConceptDiagram.astro';
@@ -20,13 +22,8 @@ import Disclosure from '@/shared/ui/Disclosure.astro';
 import Callout from '@/shared/ui/Callout.astro';
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
-import CardNote from '@/shared/ui/CardNote.astro';
-import CheckList from '@/shared/ui/CheckList.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
-import DarkPanel from '@/shared/ui/DarkPanel.astro';
-import DarkText from '@/shared/ui/DarkText.astro';
 import Md from '@/shared/ui/Md.astro';
-import NumberedList from '@/shared/ui/NumberedList.astro';
 import Section from '@/shared/ui/Section.astro';
 import Table from '@/shared/ui/Table.astro';
 import Plain from '@/shared/ui/Plain.astro';
@@ -36,776 +33,280 @@ import HolDiagram from '@/widgets/network-hol-diagram/ui/HolDiagram.astro';
 import CacheHeaders from '@/widgets/cache-headers/ui/CacheHeaders.vue';
 import ResourceWaterfall from '@/widgets/resource-waterfall/ui/ResourceWaterfall.vue';
 import {
-  MECHANISM_DIAGRAM,
-  RESOURCE_TIMING_SOURCE,
-  CACHE_MODES,
-  CONDITIONAL_CODE,
-  EARLY_HINTS_CODE,
-  FETCHPRIORITY_CODE,
-  FRESHNESS_CODE,
-  H1_PRACTICES,
-  H2_REGRESSION,
-  HASH_CONFIG_CODE,
-  HASH_TODO,
-  HINTS_ROWS,
-  LAYERS_ROWS,
-  PITFALLS,
-  PREFLIGHT_CACHE_FACTS,
-  PREFLIGHT_MEASURED,
-  PREFLIGHT_RTT_CODE,
-  PREFLIGHT_RULES,
-  PRELOAD_ATTRS,
-  PRIORITY_ROWS,
-  QUIC_FACTS,
-  REQUEST_PATH,
-  RTT_BUDGET_CODE,
-  SOURCES,
-  STORAGE_CODE,
-  STORAGE_RULES,
-  SW_KILLSWITCH_CODE,
-  SW_LATE,
-  SW_LIFECYCLE_CODE,
-  SW_STRATEGIES,
-  SW_UPDATE_CODE,
-  SW_WHEN,
-  VALIDATORS,
-  VARY_ROWS,
-  VERSIONS_ROWS,
-  GLOSSARY,
-  LAYERS_NOTE,
-  PLAIN_RTT,
-  PLAIN_HOL,
-  PLAIN_FRESHNESS,
-  PLAIN_VARY,
-  PLAIN_PREFLIGHT,
-  PLAIN_SW,
-  WATERFALL_DEMO_NOTE,
-  CACHE_DEMO_NOTE,
-  TIMING_NOTE,
-  RANGE_CODE,
-  RANGE_NOTE,
-  COMPRESSION_NOTE,
-  COMPRESSION_MEASURED,
-  COMPRESSION_LEVELS,
-  PREFLIGHT_WHEN,
-  NODE_CLIENT_FACTS,
-  DNS_PRIVACY_NOTE,
-  DNS_PRIVACY_SOURCE,
-  DICTIONARY_CODE,
-  DICTIONARY_NOTE,
-  DICTIONARY_MEASURED,
-  DICTIONARY_LIMITS,
-  HOL_SCENE_CODE,
-  HOL_DIAGRAM,
-  HOL_SCENE_NOTE,
-  HOL_STEPS,
-  SW_DEPLOY_SCENE_CODE,
-  SW_DEPLOY_SCENE_NOTE,
-  SW_DEPLOY_STEPS,
-  RELATED,
+  PAGE_HTML, PAGE_CSS, DEPENDENCIES, GLOSSARY, PLAIN_RTT, CONNECTION_ROWS,
+  HOL_SCENE_CODE, HOL_DIAGRAM, VERSIONS_ROWS, WATERFALL_ROWS, RESOURCE_TIMING_SOURCE,
+  PLAIN_FRESHNESS, CACHE_ROWS, FIRST_RESPONSE, CONDITIONAL_CODE, CACHE_SOURCE, CACHE_MODES, POLICY_ROWS,
+  HASH_CONFIG_CODE, RANGE_CODE, COMPRESSION_MEASURED, DICTIONARY_CODE, DICTIONARY_MEASURED,
+  DICTIONARY_LIMITS, PREFLIGHT_CODE, PREFLIGHT_STEPS, PREFLIGHT_MEASURED,
+  PRELOAD_CODE, HINTS_ROWS, EARLY_HINTS_CODE, LAYERS_ROWS, STRATEGIES, NETWORK_FIRST_CODE,
+  SW_UPDATE_CODE, SW_KILLSWITCH_CODE, PITFALLS, SOURCES, RELATED,
 } from './data';
 
-<Section variant="intro" eyebrow="Откуда берётся задержка" gap={24}>
-  <Callout size={19} pad="24px 26px">
+<Section variant="intro" eyebrow="Первое посещение" gap={24}>
+  На странице магазина две картинки. Браузер может запросить логотип, пока ещё загружает стили.
+  А вот с фоном обложки ему придётся подождать. Почему так, даже если оба файла одинакового размера?
 
-    Браузер может начать загружать картинку из CSS, только когда узнает её адрес. Если для этого нужно дождаться таблицы стилей, даже запрос небольшой картинки начнётся позже.
+  <CodeBlock lang="html" code={PAGE_HTML} />
+  <CodeBlock lang="css" code={PAGE_CSS} />
 
-  </Callout>
+  Адрес `logo.webp` указан прямо в HTML. Адрес `hero.webp` браузер узнает, когда получит и разберёт правило для `.hero` в файле `style.css`. Фон понадобится, когда это правило применится к видимому блоку.
 
-  Время пути от клиента до сервера и обратно называют **RTT**. Когда запросы зависят друг от друга, эти ожидания складываются. Если браузер узнает адреса раньше, часть ожиданий может идти одновременно.
-
-  <Plain text={PLAIN_RTT} />
-
-  Что браузер делает с байтами, когда они пришли, — в [«Критическом пути»](/render/rendering-crp/),
-  а где живёт сам сетевой процесс — в [«Устройстве браузера», раздел «Каталог процессов»](/js/browser-architecture/#s2).
-
-  <Card tone="warn" title="Бюджет RTT: сколько ожиданий до первого байта" titleSize={17} pad={20} gap={11} size={16} lh={1.6}>
-
-    У загрузки страницы есть **бюджет RTT**. Холодное соединение TCP + TLS 1.3 требует примерно двух RTT; промах DNS
-    добавляет своё ожидание. Новый источник (origin — схема, домен и порт) часто требует
-    нового соединения, хотя HTTP/2 может объединять подходящие источники. Соединения к трём сторонним доменам могут устанавливаться **параллельно**: их RTT нельзя
-    просто сложить. Время страницы растёт по **цепочке зависимостей**: HTML нашёл CSS, CSS
-    назвал шрифт с нового origin — и только теперь начинается следующий холодный запрос.
-
-    <CardNote tone="warn">
-
-      И весь этот бюджет **обнуляется**, если подходящая копия есть в кеше и политика разрешает
-      выдать её без проверки: ноль RTT.
-      Это на порядок сильнее любого улучшения протокола.
-
-    </CardNote>
-  </Card>
-
+  <ConceptDiagram data={DEPENDENCIES} />
   <Glossary items={GLOSSARY} />
 </Section>
 
-<Section
-  id="s1"
-  eyebrow="Раздел 1 · демо"
-  eyebrowTone="demo"
-  title="Транспорт и RTT-бюджет"
-  lead="У холодного HTTPS-запроса поверх TCP последовательно проходят DNS, TCP и TLS, затем сам HTTP-запрос. Кеш DNS, готовое соединение и QUIC убирают разные части этой цепочки. Потеря пакета добавляет ожидание, которое протоколы распределяют между потоками по-разному."
->
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Сколько стоит первый запрос к новому серверу" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="text" code={RTT_BUDGET_CODE} size={11.5} lh={1.7} pad="14px 16px" />
+<Section id="s1" eyebrow="Раздел 1" title="От адреса до первого байта"
+  lead="Сначала браузеру нужен сам HTML. Сколько времени пройдёт от начала перехода до первого байта ответа, зависит от того, какие шаги придётся выполнить последовательно.">
+  Время пути от клиента до сервера и обратно называют **RTT**. Если один обмен занимает 100 мс, то два последовательных обмена займут около 200 мс. Два одновременных могут уложиться в те же 100 мс.
 
-      В показанной модели холодного TCP + TLS 1.3 четыре RTT уходят на то, чтобы **начать** получать HTML. Дальше браузер его
-      разбирает, находит CSS и JS — и если они лежат на другом домене, снова ждёт 3 RTT
-      за новое соединение.
+  <Plain text={PLAIN_RTT} />
 
-      <CardNote tone="prose">
+  ### Сколько ждать первый байт HTML
 
-        Что с этим делают. DNS-запрос убирают кеширование и подсказка `dns-prefetch`. TCP и TLS
-        в QUIC склеены в один шаг. Все три шага можно сделать заранее через `preconnect`.
-        Ожидание, пока сервер собирает ответ, убирает CDN — кеширующий сервер рядом
-        с пользователем. Четвёртый RTT частично прячет `103 Early Hints`.
+  Допустим, браузер впервые открывает `https://shop.example/index.html` по HTTPS поверх TCP. Для простоты отведём на DNS и каждый следующий обмен по 100 мс. Время работы сервера пока опустим.
 
-      </CardNote>
-    </Card>
+  <Table head={['Этап', 'Что нужно сделать', 'От начала', 'Когда можно пропустить']} rows={CONNECTION_ROWS}
+    cols="0.7fr 1.6fr 0.8fr 1.6fr" minWidth={680} />
 
-    <Card tone="info" title="Кто может ответить на запрос по дороге к серверу" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-      <NumberedList items={REQUEST_PATH} size={14.5} />
+  Получилось четыре последовательных ожидания, или **400 мс до первого байта**. Если адрес известен и защищённое соединение открыто, остаётся один обмен. Если подходящую копию HTML можно использовать без проверки, все четыре шага отпадают.
 
-      <CardNote tone="info">
+  В реальности время до первого байта (**TTFB**) включает и работу сервера. Если серверу понадобилось 80 мс, чтобы собрать HTML, в нашем примере первый байт придёт примерно через 480 мс. Дальше браузер может начать разбирать документ, пока остальные байты ещё в пути.
 
-        **Любой слой может ответить сам и не пустить запрос дальше.** Поэтому при отладке
-        первым делом выясняют, кто именно ответил. Service Worker стоит **перед** HTTP-кешем:
-        если он зарегистрирован, он может ответить раньше, чем браузер посмотрит на заголовки
-        кеширования.
+  <Disclosure title="Как DNS и TLS передают имя сайта">
+    DNS помогает найти IP-адрес. Обычный запрос передаёт имя открыто. DoT и DoH шифруют обмен с DNS-сервером с помощью TLS и HTTPS соответственно.
 
-      </CardNote>
-    </Card>
-  </CardGrid>
+    При установке TLS браузер обычно передаёт имя сервера в поле `SNI`. Расширение ECH позволяет скрыть настоящее имя внутри зашифрованной части первого сообщения. Подробности — в [«DNS: от имени до адреса»](/delivery/dns/) и [«TLS и сертификатах»](/delivery/tls-certificates/).
+  </Disclosure>
 
-  <Card title="Кто по дороге видит имя сайта: DNS и TLS" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-    <Md text={DNS_PRIVACY_NOTE} />
+  ### Как три файла делят соединение
 
-    <CardNote tone="warn">
-      <Md text={DNS_PRIVACY_SOURCE} />
-    </CardNote>
-  </Card>
+  Адреса `style.css`, `app.js` и `logo.webp` уже известны. При HTTP/1.1 браузер может открыть несколько соединений и повторно использовать каждое. В Chromium на стенде из двенадцати медленных запросов к одному источнику одновременно выполнялись шесть. Остальные ждали.
 
-  ### Водопад этой страницы
+  В HTTP/2 и HTTP/3 одно соединение позволяет передавать несколько ответов одновременно. У каждого ответа свой поток. Разница заметна, если по дороге потеряется пакет с частью CSS.
 
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={WATERFALL_DEMO_NOTE} />
+  <CodeBlock lang="text" code={HOL_SCENE_CODE} />
 
-  <Disclosure title="Исходник чтения и размещения настоящих Resource Timing фаз">
-    <CodeBlock lang="js" code={RESOURCE_TIMING_SOURCE} />
+  TCP передаёт программе байты по порядку. Если потерялся пакет №4, следующие байты того же соединения будут ждать, пока пропуск восполнят. В HTTP/2 среди них могут оказаться уже полученные части логотипа и скрипта.
+
+  <HolDiagram diagram={HOL_DIAGRAM} />
+
+  <Table head={['', 'HTTP/1.1', 'HTTP/2', 'HTTP/3']} rows={VERSIONS_ROWS} minWidth={720} />
+
+  В HTTP/3 за порядок внутри каждого потока отвечает QUIC. Потеря части стилей сама по себе не мешает отдать уже полученные байты логотипа. При этом скорость всего соединения может снизиться. Как устроены потоки, разбирает тема [«HTTP/2 и HTTP/3»](/platform/http2-http3/#s6).
+
+  <Disclosure title="Как ведёт себя клиент на Node.js">
+    На стенде с Node 26.8.2 двадцать одновременных вызовов `fetch` к новому HTTP/2-серверу открыли двадцать TLS-соединений. Если сначала дождаться одного ответа, те же двадцать запросов использовали уже открытое соединение. Возможность делить соединение ещё не гарантирует, что клиент его переиспользует.
+
+    Для HTTP/1.1 у `http.globalAgent` в этой версии `maxSockets` равен `Infinity`. В сборке стенда модуля `node:quic` не было.
+  </Disclosure>
+</Section>
+
+<Section id="s2" eyebrow="Раздел 2 · демо" eyebrowTone="demo" title="Как читать водопад запросов"
+  lead="На вкладке Network в инструментах разработчика каждая строка соответствует одной загрузке. Положение полосы показывает, когда началась работа над ресурсом, а длина цветных отрезков — на что ушло время.">
+  У логотипа и фона могут быть одинаково короткие отрезки передачи. Если полоса фона начинается позже, сравните её начало с окончанием загрузки `style.css`. В DevTools колонка `Initiator` поможет проверить, откуда взялся адрес.
+
+  <Table head={['Что видно в Network', 'Что проверить']} rows={WATERFALL_ROWS} cols="1fr 2fr" minWidth={540} />
+
+  ### Что загрузил ваш браузер
+
+  Это журнал открытого урока. Здесь будут его собственные стили, шрифты и скрипты. При повторной загрузке часть полос может стать короче, даже если браузер снова обратился к серверу.
+
+  <Disclosure title="Как получить интервалы и размеры из Resource Timing">
+    <CodeBlock code={RESOURCE_TIMING_SOURCE} />
   </Disclosure>
 
   <ResourceWaterfall client:visible source={RESOURCE_TIMING_SOURCE} />
 
-  <Card tone="info" title="Откуда демо берёт числа — и почему у чужих файлов там нули" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-    <Md text={TIMING_NOTE} />
-  </Card>
+  <Callout>
 
-  ### HTTP/1.1, HTTP/2 и HTTP/3
+    Когда пропадают отрезки DNS и подключения, запрос всё ещё может уйти по открытому соединению. Ответ `304` экономит передачу тела. Свежая копия может сэкономить и сам запрос.
 
-  <Card title="HTTP/1.1: одна очередь на соединение" titleSize={18} pad={22} gap={14} size={16} lh={1.6}>
+  </Callout>
 
-    По одному соединению в каждый момент едет один запрос и один ответ. Слать запросы пачкой,
-    не дожидаясь ответов (pipelining), спецификация формально разрешает, но **во всех браузерах
-    это выключено**: ответы обязаны приходить в порядке запросов, и один медленный ответ
-    задерживает все остальные. Браузеры выкрутились иначе — **открывали несколько соединений
-    сразу**, и лимит устоялся на шести на источник.
+  <Disclosure title="Почему часть данных скрыта и откуда берутся 300 байт">
+    Браузер записывает время загрузки документа в `PerformanceNavigationTiming`, остальных ресурсов — в `PerformanceResourceTiming`. У файла с другого источника без разрешения `Timing-Allow-Origin` часть отметок может быть нулевой. По ним нельзя судить о скорости передачи.
 
-    <CardNote tone="prose">
-
-      Расхожая фраза «один запрос = одно TCP-соединение» неточна и путает. Соединение
-      **используется повторно** — за это отвечает `keep-alive`. Правильно так: одно соединение —
-      одна очередь, запросы в ней идут по одному, а параллельность даёт только открытие
-      нескольких соединений.
-      Это легко увидеть: двенадцать медленных ассетов с одного origin по `http/1.1` идут
-      не больше **6 одновременно**, остальные ждут в очереди.
-
-    </CardNote>
-
-    <Table
-      head={['приём времён HTTP/1.1', 'что решал', 'что с ним сегодня']}
-      rows={H1_PRACTICES.map((r) => [r.k, r.solved, r.now])}
-      tones={H1_PRACTICES.map((r) => r.tone)}
-      kinds={['mono', 'prose', 'muted']}
-      cols="minmax(180px,.9fr) minmax(210px,1.1fr) minmax(260px,1.6fr)"
-      minWidth={700}
-    />
-  </Card>
-
-  <Card tone="err" title="Что HTTP/2 не решил — и почему на плохой связи он бывает медленнее" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <Md text={H2_REGRESSION} />
-
-    <CardNote tone="err">
-
-      Каким протоколом ваш браузер получил эту страницу, видно в демо выше — в колонке
-      `nextHopProtocol`.
-
-    </CardNote>
-  </Card>
-
-  ### Одна потеря под тремя версиями HTTP
-
-  <CodeBlock lang="text" code={HOL_SCENE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-
-  <Md text={HOL_SCENE_NOTE} />
-
-  <HolDiagram diagram={HOL_DIAGRAM} />
-
-  <CardGrid min={290} gap={14} align="start">
-    {HOL_STEPS.map((b) => (
-      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Когда:** ${b.when}.`} />
-        <Md text={b.what} />
-        <Md text={`**Затраты и ограничения:** ${b.cost}`} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  <Plain text={PLAIN_HOL} />
-
-  <Table
-    head={['', 'HTTP/1.1', 'HTTP/2', 'HTTP/3']}
-    rows={VERSIONS_ROWS.map((r) => [r.k, r.h1, r.h2, r.h3])}
-    kinds={['mono', 'prose', 'prose', 'prose']}
-    cols="minmax(170px,.9fr) minmax(150px,1fr) minmax(150px,1fr) minmax(170px,1.1fr)"
-    minWidth={760}
-  />
-
-  <CardGrid min={280} gap={14}>
-    {QUIC_FACTS.map((fact) => (
-      <Card tone={fact.tone ?? 'neutral'} title={fact.t} titleSize={16} pad={17} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={fact.d} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  <DarkPanel eyebrow="Почему QUIC живёт в браузере, а не в ядре ОС">
-    <DarkText size={18} lh={1.55} tone="prose">
-
-      **TCP почти невозможно изменить: на его заголовки опирается сетевое оборудование по всему миру.**
-      Роутеры с NAT, файрволы и «оптимизаторы» операторов читают TCP-заголовки, а любое незнакомое
-      расширение режут или ломают. Это называют окостенением протокола (**ossification**). Поэтому
-      новый транспорт построили поверх UDP: внутрь него промежуточное оборудование не заглядывает.
-
-    </DarkText>
-
-    <DarkText size={16} lh={1.6}>
-
-      Из этого следует остальное. Доставка без потерь, порядок пакетов, подстройка скорости под
-      загруженность сети и шифрование переехали из ядра операционной системы в обычные
-      программы — браузер и сервер (это называют userspace). Значит, обновляются они вместе
-      с браузером, а не вместе с ОС. Сам HTTP при этом не изменился: те же методы, статусы
-      и заголовки, другой только способ доставки.
-
-    </DarkText>
-  </DarkPanel>
-
-  ### Со стороны Node: исходящие соединения
-
-  <CardGrid min={280} gap={14}>
-    {NODE_CLIENT_FACTS.map((fact) => (
-      <Card tone={fact.tone ?? 'neutral'} title={fact.t} titleSize={16} pad={17} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={fact.d} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
+    `transferSize` даёт оценку. Вместо точного размера заголовков стандарт использует 300 байт. При проверке сохранённой копии получается 300, при передаче тела — его размер до распаковки плюс 300. Поэтому у пустого ответа и у проверки может быть одинаковое значение. Фактический статус смотрите в Network.
+  </Disclosure>
 </Section>
 
-<Section
-  id="s2"
-  eyebrow="Раздел 2 · демо"
-  eyebrowTone="demo"
-  title="Кеш и валидация"
-  lead="«Выкатили правку, а у пользователя старая версия» и «каждый заход качает всё заново» — обе беды обычно растут из одной путаницы. У ответа в кеше две разные фазы жизни, и заголовки кеширования путают, потому что смешивают эти фазы. Пока подходящая копия **свежая** и нет требования проверки, браузер может отдать её без сети. Когда срок вышел, валидатор позволяет спросить сервер, годится ли старая копия; без валидатора нужен обычный запрос за телом."
->
+<Section id="s3" eyebrow="Раздел 3 · демо" eyebrowTone="demo" title="Кеш и валидация"
+  lead="В полдень браузер получил `style.css` с меткой версии `v1`. Что произойдёт при следующем открытии магазина?">
+  <CodeBlock lang="http" code={FIRST_RESPONSE} />
+
+  Директива `max-age` задаёт срок свежести в секундах. Здесь `max-age=600` позволяет использовать файл в течение десяти минут с момента создания ответа. Предположим, что промежуточный кеш его не задерживал.
+
+  **В 12:05** копия ещё свежая. Браузер может сразу применить сохранённые стили. Даже если на сервере уже лежит версия `v2`, браузер об этом пока не узнает.
+
+  **В 12:11** срок свежести истёк. Браузер отправляет условный запрос. В заголовке `If-None-Match` он указывает значение `ETag`, которое получил вместе с файлом.
+
+  <CodeBlock lang="http" code={CONDITIONAL_CODE} />
+
+  Если версия осталась прежней, сервер отвечает **`304 Not Modified`** без тела. Если стили изменились, сервер присылает **`200 OK`** с новым CSS и новой меткой. Проверка сохранённой версии называется **валидацией**.
+
   <Plain text={PLAIN_FRESHNESS} />
 
-  <ConceptDiagram data={MECHANISM_DIAGRAM} />
+  <Table head={['Ситуация', 'Запрос', 'Ответ', 'Откуда тело']} rows={CACHE_ROWS}
+    cols="1.5fr 1.25fr 0.6fr 0.85fr" minWidth={640} />
 
-  <CodeBlock lang="text" code={FRESHNESS_CODE} size={11.5} lh={1.7} pad="16px 18px" />
+  ### Что увидит посетитель
 
-  <Card tone="err" color="tone" pad="16px 18px" radius={4} size={16} lh={1.6}>
+  В каждом сценарии первый ответ получен в 12:00. Предположим, что браузер сохранил файл, если это разрешено, и сервер доступен. Каждый повторный визит отсчитывается от полудня независимо от остальных. При изменении файла новая версия появляется в 12:03.
 
-    **`ETag` экономит передачу тела**, поэтому большой ответ после `304` готов раньше, чем
-    после полной загрузки. Но запрос и ожидание сервера остаются. **Свежая копия** позволяет
-    не делать запрос вообще: срок задают `max-age`, `Expires` или допустимая эвристика. Это разные фазы, и управляют
-    ими разные заголовки.
+  <Disclosure title="Как модель выбирает ответ для повторного GET">
+    <CodeBlock code={CACHE_SOURCE} />
+  </Disclosure>
 
-  </Card>
+  <CacheHeaders client:visible modes={CACHE_MODES} source={CACHE_SOURCE} />
 
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={CACHE_DEMO_NOTE} />
+  ### Как браузер выбирает копию
 
-  <CacheHeaders client:visible modes={CACHE_MODES} />
+  Сначала браузер ищет ответ для метода и URL. Если сервер отдаёт по адресу `/style.css` разные варианты в зависимости от поддержки сжатия, он указывает `Vary: Accept-Encoding`. Тогда кеш сравнит ещё и заголовок `Accept-Encoding` двух запросов.
 
-  ### Условный запрос и метки версии
+  Аналогично работает `Vary: Accept-Language` для разных языков. Чем больше значений приходится различать, тем реже удаётся воспользоваться сохранённой копией. При `Vary: *` подходящего совпадения вообще не будет. Как это влияет на общий кеш, разобрано в [«CDN и серверном кеше»](/platform/cdn-cache/#s2).
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Что на самом деле уходит по сети" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="http" code={CONDITIONAL_CODE} size={11} lh={1.7} pad="14px 16px" />
+  <Disclosure title="Возраст ответа, Age и срок без Cache-Control">
+    У ответа с `max-age=600` и текущим возрастом 240 секунд остаётся 360 секунд свежести. Если файл уже провёл время в CDN, заголовок `Age` помогает учесть это время. Срок не начинается заново при получении файла браузером.
 
-      <CardNote tone="prose">
+    Когда нет ни `max-age`, ни `Expires`, для некоторых ответов кеш может оценить срок по разнице между `Date` и `Last-Modified`. Браузер может удалить даже свежую запись, например при нехватке места.
+  </Disclosure>
 
-        Если у браузера есть обе метки версии — `ETag` и дата изменения, — он шлёт **оба**
-        условия. Сервер, получив оба, обязан смотреть на `ETag`: он точнее. В `304` сервер передаёт
-        актуальные метаданные: сохранённые поля обновляются присланными, остальные сохраняются.
-        Поэтому отсутствие `Cache-Control` само по себе не стирает прежний срок. `no-cache`
-        продолжит требовать проверки, а прежний `max-age` может снова сделать ответ свежим
-        ([RFC 9111, §4.3.4](https://www.rfc-editor.org/rfc/rfc9111#section-4.3.4)).
+  <Disclosure title="Когда нужны сильная метка, Last-Modified и If-Match">
+    Сильная метка `"v1"` означает совпадение байтов представления. Слабая `W/"v1"` допускает различия, которые сервер считает несущественными. Для проверки через `If-None-Match` подходит и слабая метка.
 
-      </CardNote>
-    </Card>
+    Вместо метки браузер может передать дату `Last-Modified` в `If-Modified-Since`. Точность даты — секунда. Если пришли оба условия, приоритет у `If-None-Match`.
 
-    <Card tone="warn" title="Метки версии (валидаторы): сильная, слабая и дата" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-      {VALIDATORS.map((v) => (
-        <Md text={`**${v.t}.** ${v.d}`} />
-      ))}
+    При редактировании документа `If-Match` позволяет сохранить правку, только если на сервере осталась та же версия. Для сравнения нужна сильная метка. Если другой автор успел записать изменения, сервер может вернуть `412 Precondition Failed`.
+  </Disclosure>
 
-    </Card>
-  </CardGrid>
+  <Disclosure title="Как докачать файл с помощью Range и If-Range">
+    <CodeBlock lang="http" code={RANGE_CODE} />
 
-  <Card title="Докачка: `Range`, `206` и `If-Range`" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock lang="http" code={RANGE_CODE} size={11} lh={1.7} pad="14px 16px" />
+    Клиент уже получил первый мегабайт. Если сильная метка совпадает и сервер поддерживает диапазоны, ответ `206` содержит оставшуюся часть. Если версия изменилась, сервер возвращает весь новый файл. Так клиент не склеит байты двух разных версий.
+  </Disclosure>
 
-    <Md text={RANGE_NOTE} />
-  </Card>
+  <Disclosure title="Как прошлая версия файла помогает сжать новую">
+    Размер одного и того же файла `vue.global.prod.js` из Vue 3.5.47 зависит от выбранного способа сжатия. Для сжатого и исходного вариантов нужны разные сильные метки.
 
-  ### `Vary` и сжатие: один URL, несколько вариантов
+    <Table {...COMPRESSION_MEASURED} />
 
-  <Card title="`Vary`: как один заголовок ломает кеш" titleSize={18} pad={22} gap={14} size={16} lh={1.6}>
+    Если у браузера сохранилась первая версия, её можно использовать как словарь для следующей. Сервер разрешает это заголовком `Use-As-Dictionary`. Браузер сообщает, какой словарь ему доступен.
 
-    `Vary` перечисляет заголовки запроса, от которых зависит ответ, и кеш дописывает их значения
-    к ключу записи. Это правильно и нужно — но `Vary` **умножает число вариантов** одного URL.
-    А чем больше вариантов, тем **реже запрос попадает в готовую копию** (долю таких попаданий
-    называют hit rate). На некоторых заголовках вариантов столько, что кеш перестаёт работать.
+    <CodeBlock lang="text" code={DICTIONARY_CODE} />
+    <Table {...DICTIONARY_MEASURED} />
+    <Md text={DICTIONARY_LIMITS} />
 
-    <Table
-      head={['`Vary`', 'вариантов', 'вердикт']}
-      rows={VARY_ROWS.map((r) => [r.k, r.count, r.verdict])}
-      tones={VARY_ROWS.map((r) => r.tone)}
-      kinds={['mono', 'prose', 'muted']}
-      cols="minmax(180px,.8fr) minmax(130px,.5fr) minmax(280px,1.7fr)"
-      minWidth={680}
-    />
-
-    <CardNote tone="prose">
-
-      «`Vary: Cookie` обваливает долю попаданий» — это про **общие кеши**, CDN и прокси;
-      во что это обходится, посчитано в [«CDN и серверном кеше», раздел «Ключ и Vary»](/platform/cdn-cache/#s2).
-      Кеш браузера ведёт себя иначе: в Chromium 153 ответ с `Vary: Cookie` был взят из кеша
-      даже после смены куки, хотя новая кука до сервера доходила. Правило для обоих случаев
-      одно: список `Vary` держите коротким и явным, а если вариантов много — выносите
-      различие **в URL**.
-
-    </CardNote>
-  </Card>
-
-  <Plain text={PLAIN_VARY} />
-
-  <Card title="Сжатие: вариант, о котором договариваются заголовками" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <Md text={COMPRESSION_NOTE} />
-
-    <Table
-      head={COMPRESSION_MEASURED.head}
-      rows={COMPRESSION_MEASURED.rows}
-      cols={COMPRESSION_MEASURED.cols}
-      kinds={COMPRESSION_MEASURED.kinds}
-      minWidth={COMPRESSION_MEASURED.minWidth}
-    />
-
-    <CardNote tone="prose">
-      <Md text={COMPRESSION_LEVELS} />
-    </CardNote>
-  </Card>
-
-  <Card tone="ok" title="Сжатие со словарём: прошлая версия файла как подсказка" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <Md text={DICTIONARY_NOTE} />
-
-    <CodeBlock lang="text" code={DICTIONARY_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-
-    <Table
-      head={DICTIONARY_MEASURED.head}
-      rows={DICTIONARY_MEASURED.rows}
-      cols={DICTIONARY_MEASURED.cols}
-      kinds={DICTIONARY_MEASURED.kinds}
-      minWidth={DICTIONARY_MEASURED.minWidth}
-    />
-
-    <CardNote tone="ok">
-      <Md text={DICTIONARY_LIMITS} />
-    </CardNote>
-  </Card>
-
-  ### Хеш в имени файла и три слоя кеша
-
-  <Card tone="ok" title="Хеш в имени файла — основа всей схемы кеширования" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-
-    Два требования спорят друг с другом. Кешировать файлы навсегда — это скорость. Показать
-    новую версию сразу после деплоя — это корректность. Они несовместимы, **пока URL остаётся
-    прежним**. Решение — вписать в URL хеш содержимого: поменялось содержимое — поменялся хеш,
-    а с ним и URL. Для браузера это просто другой файл, и сбрасывать старый кеш не нужно вообще.
-
-    <CodeBlock lang="nginx" code={HASH_CONFIG_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-
-    <CheckList items={HASH_TODO} tone="ok" size={14.5} />
-
-    <CardNote tone="ok">
-
-      Почему на HTML `no-cache`, а не `no-store`. В HTML лежат **имена бандлов**, с него
-      начинается вся схема. Если закешировать HTML надолго, пользователь застрянет на старом
-      наборе имён, и приём с хешами перестанет работать. А `no-store` вместо `no-cache` заставит качать HTML целиком вместо
-      `304` на пару сотен байт и вдобавок поставит под удар bfcache — мгновенный возврат по кнопке
-      «назад»: такую страницу Chromium выбрасывает из кеша, стоит смениться куке
-      ([«Мгновенная навигация»](/platform/instant-navigation/#s2)).
-
-    </CardNote>
-  </Card>
-
-  <Table
-    head={['', 'HTTP-кеш браузера', 'CDN / общий кеш', 'Service Worker']}
-    rows={LAYERS_ROWS.map((r) => [r.k, r.browser, r.cdn, r.sw])}
-    kinds={['mono', 'prose', 'prose', 'prose']}
-    cols="minmax(160px,.8fr) minmax(160px,1fr) minmax(160px,1fr) minmax(170px,1.1fr)"
-    minWidth={760}
-  />
-
-  <Card tone="dim" color="tone" pad="16px 18px" radius={4} size={16} lh={1.6}>
-    <Md text={LAYERS_NOTE} />
-  </Card>
+    Как меняется выигрыш при более крупных правках, показано в [«Сжатии в вебе»](/platform/compression/#s5).
+  </Disclosure>
 </Section>
 
-<Section
-  id="s3"
-  eyebrow="Раздел 3"
-  title="Preflight: лишний запрос перед запросом — и его отдельный кеш"
-  lead="Запрос на другой источник, который не укладывается в «простой» — например, `POST` с JSON или со своим заголовком, — браузер отправляет не сразу. Сначала он спрашивает у сервера разрешение отдельным запросом `OPTIONS`: это и есть preflight. Он добавляет **ещё один RTT** к стоимости запроса, и у него собственный кеш, которым `Cache-Control` не управляет."
->
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6} text={PREFLIGHT_WHEN} />
+<Section id="s4" eyebrow="Раздел 4" title="Как настроить кеширование"
+  lead="У магазина изменился один цвет в CSS. Как показать новые стили при следующем открытии страницы и при этом оставить в кеше логотип и скрипты?">
+  Пусть сборка добавляет в имя каждого файла хеш его содержимого. После правки меняется адрес таблицы стилей. Браузер проверяет HTML, получает документ с новой ссылкой и запрашивает новый CSS. Если скрипт не изменился, его адрес остаётся прежним.
 
-  <CodeBlock lang="text" code={PREFLIGHT_RTT_CODE} />
+  <Table head={['Ресурс', 'Пример политики', 'Зачем']} rows={POLICY_ROWS}
+    cols="1fr 1.15fr 1.45fr" minWidth={680} />
 
-  <Plain text={PLAIN_PREFLIGHT} />
+  Если надолго сохранить и сам HTML без проверки, браузер продолжит ссылаться на старое имя. Очистка CDN здесь не поможет, ведь за документом браузер к нему даже не обратится.
 
-  ### Сколько `OPTIONS` дошло до сервера
+  <Disclosure title="Два правила для Nginx и порядок публикации">
+    <CodeBlock lang="nginx" code={HASH_CONFIG_CODE} />
 
-  <Table
-    head={PREFLIGHT_MEASURED.head}
-    rows={PREFLIGHT_MEASURED.rows}
-    cols={PREFLIGHT_MEASURED.cols}
-    kinds={PREFLIGHT_MEASURED.kinds}
-    minWidth={PREFLIGHT_MEASURED.minWidth}
-  />
-
-  <CardGrid min={280} gap={14} align="start">
-    {PREFLIGHT_CACHE_FACTS.map((fact) => (
-      <Card tone={fact.tone ?? 'neutral'} title={fact.t} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={fact.d} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  <Card title="Что с этим делать" titleSize={17} pad={20} gap={13}>
-    <NumberedList items={PREFLIGHT_RULES} size={15.5} />
-  </Card>
+    Первое правило рассчитано на имена с шестнадцатеричным хешем длиной от восьми символов. Сначала опубликуйте файлы с новыми именами, затем обновите HTML. Оставьте доступными старые файлы, которые могут понадобиться уже открытым вкладкам.
+  </Disclosure>
 </Section>
 
-<Section
-  id="s4"
-  eyebrow="Раздел 4"
-  title="Приоритеты загрузки"
-  lead="Когда браузер уже знает про десятки ресурсов, он решает, что качать первым и кому отдать канал. Приоритеты он расставляет сам, без всяких настроек. Вмешиваться стоит там, где браузер не может знать, что важно на самом деле."
->
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Какие приоритеты браузер ставит сам" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <Table
-        head={['ресурс', 'приоритет', 'почему']}
-        rows={PRIORITY_ROWS.map((r) => [r.k, r.p, r.why])}
-        kinds={['mono', 'prose', 'muted']}
-        cols="minmax(170px,1fr) minmax(120px,.6fr) minmax(160px,1fr)"
-        minWidth={520}
-      />
+<Section id="s5" eyebrow="Раздел 5" title="Preflight и его кеш"
+  lead="Покупатель добавляет товар в избранное. Скрипт со страницы `shop.example` отправляет JSON на `api.example`. В Network перед `POST` появляется ещё один запрос с методом `OPTIONS`.">
+  <CodeBlock lang="http" code={PREFLIGHT_CODE} />
 
-      <CardNote tone="prose">
+  Источники различаются, а `Content-Type: application/json` выходит за пределы разрешённого для простого запроса набора. Браузер сначала спрашивает, разрешены ли метод и заголовки. Эта проверка называется **preflight**. Если сервер не даст разрешение, браузер не отправит `POST`.
 
-        Картинки обычно стартуют с **Low**, но Chromium заранее поднимает первые пять
-        достаточно крупных изображений до **Medium**. После layout видимые изображения
-        получают **High**. Поэтому `fetchpriority="high"` полезен для известной LCP-картинки:
-        ей не приходится ждать layout, чтобы заявить свою важность. Это подсказка браузеру,
-        а не обещание конкретного порядка загрузки.
+  Предположим, что сервер разрешил запрос и указал `Access-Control-Max-Age: 600`. Покупатель сразу добавляет ещё один товар по тому же адресу.
 
-        Но приоритет помогает только ресурсу, про который браузер уже знает. Узнаёт он
-        об адресах раньше основного парсера — упреждающим парсером (preload scanner), и адрес
-        из CSS-фона или из кода тот не видит вовсе. Об этом и о том, как задержка старта
-        складывается в LCP, — в [«Критическом пути», раздел «LCP»](/render/rendering-crp/#s2).
+  <CodeBlock lang="text" code={PREFLIGHT_STEPS} />
 
-      </CardNote>
-    </Card>
+  На готовом соединении первый вызов потребовал двух последовательных обменов, второй — одного. Пока разрешение подходит, браузер пропускает `OPTIONS`. **Оба запроса `POST` дошли до сервера.** В отдельном кеше preflight хранится разрешение на отправку, а сохранением ответа API управляют правила HTTP-кеша.
 
-    <Card tone="warn" title="`fetchpriority`: подсказка, а не приказ" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-      <CodeBlock lang="html" code={FETCHPRIORITY_CODE} size={11.5} lh={1.7} pad="14px 16px" />
+  <Disclosure title="Сколько запросов OPTIONS получил сервер в Chromium">
+    <Table {...PREFLIGHT_MEASURED} />
 
-      <CardNote tone="warn">
+    Без `Access-Control-Max-Age` срок по умолчанию составляет пять секунд. Браузер может ограничить больший срок. На выбор записи влияют источник страницы, полный URL запроса, метод, заголовки и режим передачи учётных данных. `Cache-Control` этот срок не задаёт.
+  </Disclosure>
 
-        **Если пометить `high` всё, не выделится ничего.** Приоритет — это относительный
-        порядок: пометили десять ресурсов, и шкала просто сдвинулась. Практика — не больше одного-двух `high`
-        на страницу, обычно ровно один — LCP-элемент, самый крупный элемент первого экрана, —
-        и заметно больше `low`.
-
-      </CardNote>
-    </Card>
-  </CardGrid>
-
-  ### Подсказки: соединиться, скачать, подготовить заранее
-
-  <Card title="Пять подсказок, которые постоянно путают" titleSize={18} pad={22} gap={14}>
-    <Table
-      head={['подсказка', 'что делает', 'для чего', 'приоритет']}
-      rows={HINTS_ROWS.map((r) => [r.k, r.what, r.why, r.prio])}
-      kinds={['mono', 'prose', 'prose', 'muted']}
-      cols="minmax(150px,.8fr) minmax(190px,1.2fr) minmax(190px,1.2fr) minmax(110px,.5fr)"
-      minWidth={760}
-    />
-
-    <CheckList items={PRELOAD_ATTRS} tone="ok" size={14.5} />
-
-    <CardNote tone="prose">
-
-      `preconnect` экономит до 3 RTT, но требует установить и держать соединение, **даже
-      если ресурс не понадобился**, — поэтому ставьте не больше двух-четырёх. А неиспользованное
-      соединение Chrome закрывает примерно через десять секунд: `preconnect` ради ресурса,
-      который загрузится через минуту, — пустая трата.
-
-    </CardNote>
-  </Card>
-
-  <CardGrid min={300} gap={16} align="start">
-    <Card tone="ok" title="`103 Early Hints` вместо Server Push" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="http" code={EARLY_HINTS_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-      Браузер получил `103` — и начал грузить CSS, **пока сервер ещё собирает HTML**. Выигрыш
-      равен времени сборки ответа: на медленном серверном рендеринге (SSR) это сотни миллисекунд.
-
-      <CardNote tone="ok">
-
-        Чем это лучше Server Push, от которого отказались. При Push сервер сам присылал файлы,
-        а здесь шлёт **не данные, а подсказку**. Браузер сам заглядывает в свой кеш и решает,
-        качать или нет, — и проблема «прислали то, что уже лежит в кеше» не возникает в принципе.
-        В Chromium 153 это видно по журналу сервера: по подсказке CSS запрашивается ещё до HTML,
-        а на повторном заходе, когда он уже в кеше, запроса за ним нет вовсе.
-
-      </CardNote>
-    </Card>
-
-    <Card tone="err" title="Приоритеты HTTP/2: история неудачи" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
-
-      Первая спецификация HTTP/2 (RFC 7540) предлагала дерево зависимостей между потоками
-      с весами. Идея хорошая, на практике провалилась: слишком сложно (серверы писали с багами), значительная доля серверов и CDN
-      приоритеты просто игнорировала, а браузеры расходились — Chrome строил линейную цепочку,
-      Firefox дерево с якорями, Safari почти ничего.
-
-      <CardNote tone="err">
-
-        Итог: в новой редакции HTTP/2 (RFC 9113) схема объявлена **устаревшей** (deprecated).
-        На замену пришёл RFC 9218 — простой заголовок `Priority` с двумя параметрами: `u`
-        (срочность 0–7, меньше — важнее) и `i` (можно ли отдавать по частям). Именно в него
-        браузер и переводит `fetchpriority`.
-
-      </CardNote>
-    </Card>
-  </CardGrid>
+  Какие запросы требуют проверки и как браузер читает разрешения, разобрано в [«Безопасности фронтенда»](/platform/security/#s2).
 </Section>
 
-<Section
-  id="s5"
-  eyebrow="Раздел 5"
-  title="Service Worker"
-  lead="Service Worker — ваш JavaScript, который перехватывает запросы страницы раньше, чем браузер заглянет в свой кеш, и может вернуть что угодно. Это самый мощный и самый опасный слой. Поэтому брать его надо в последнюю очередь — и только для того, что нельзя сделать заголовками."
->
-  <Plain text={PLAIN_SW} />
+<Section id="s6" eyebrow="Раздел 6" title="Приоритеты загрузки"
+  lead="Фон обложки по-прежнему появляется поздно. Если адрес становится известен только из CSS, его можно сообщить браузеру ещё в HTML. Если адрес уже известен, можно подсказать, насколько срочно нужен файл.">
+  Для большой картинки первого экрана в `head` можно добавить такую строку.
 
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Чем Service Worker отличается от обычного скрипта" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
+  <CodeBlock lang="html" code={PRELOAD_CODE} />
 
-      Это скрипт, который живёт в **отдельном глобальном контексте**, вне страницы, и переживает
-      её: закрыли вкладку — SW может остаться жить. Доступа к DOM у него нет, общение только
-      через `postMessage`. Работает только по HTTPS, кроме `localhost`, — логично: механизм,
-      подменяющий любые ответы, по незащищённому каналу был бы готовым инструментом атаки.
+  `preload` позволяет начать загрузку `hero.webp` до получения стилей. `fetchpriority="high"` подсказывает браузеру, как распределить доступную скорость между этой картинкой и другими файлами. Если обложку увидят не все посетители, ранняя загрузка может зря занять канал.
 
-      <CardNote tone="prose">
+  <Table head={['Подсказка', 'Что браузер может сделать', 'Когда это полезно']} rows={HINTS_ROWS}
+    kinds={['mono', 'prose', 'muted']} cols="0.8fr 1.2fr 1.35fr" minWidth={630} />
 
-        **Он просыпается на событие и засыпает при простое.** Между событиями браузер
-        останавливает SW — обычно после десятков секунд тишины. Поэтому **глобальные переменные
-        простоя не переживают**: состояние храните в Cache Storage или IndexedDB. Это одна из самых частых
-        причин «работало-работало и перестало». Про то, что значит отдельный цикл событий, —
-        в [«Event Loop»](/js/event-loop/).
+  Чтобы браузер мог использовать предварительно загруженный файл, укажите тот же URL, верное назначение `as` и совместимый режим запроса. Для шрифта обычно нужны `as="font"` и `crossorigin` даже на своём домене.
 
-      </CardNote>
-    </Card>
+  <Disclosure title="Как начать загрузку стилей, пока сервер собирает HTML">
+    <CodeBlock lang="http" code={EARLY_HINTS_CODE} />
 
-    <Card tone="warn" title="Жизненный цикл: от регистрации до управления страницей" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <Disclosure title="Регистрация и жизненный цикл Service Worker">
-        <CodeBlock code={SW_LIFECYCLE_CODE} size={10.5} lh={1.65} pad="14px 16px" />
-      </Disclosure>
+    Промежуточный ответ `103 Early Hints` сообщает браузеру адрес стилей до основного ответа. На стенде Chromium запросил CSS ещё до получения HTML. При повторном переходе свежая копия уже была в кеше, и сервер не получил запроса за стилями.
+  </Disclosure>
 
-      <CardNote tone="warn">
-
-        В этой схеме обычно теряют одно состояние — **waiting**, — и именно оно объясняет
-        большинство вопросов «почему обновление не приехало». И отдельно: `activated`
-        («активирован») ещё **не значит** `controlling` («управляет страницей»). Особенно заметно на самой первой регистрации: SW
-        активировался, а текущая страница осталась неконтролируемой, и обработчик `fetch`
-        для её запросов не вызывается.
-
-      </CardNote>
-    </Card>
-  </CardGrid>
-
-  ### Пять стратегий перехвата
-
-  <CardGrid min={290} gap={14} align="start">
-    {SW_STRATEGIES.map((s) => (
-      <Card tone={s.tone ?? 'neutral'} title={s.t} titleSize={16} pad={17} radius={5} gap={10} size={15.5} lh={1.6}>
-        {s.code && <CodeBlock code={s.code} size={11} lh={1.65} pad="12px 14px" />}
-        <Md text={s.d} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  ### Обновление и аварийная кнопка
-
-  <CodeBlock lang="text" code={SW_DEPLOY_SCENE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-
-  <Md text={SW_DEPLOY_SCENE_NOTE} />
-
-  <CardGrid min={290} gap={14} align="start">
-    {SW_DEPLOY_STEPS.map((b) => (
-      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Когда:** ${b.when}.`} />
-        <Md text={b.what} />
-        <Md text={`**Затраты и ограничения:** ${b.cost}`} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  <Card tone="err" title="Чем опасен `skipWaiting()`" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-
-    После `skipWaiting()` страница, уже загруженная и работающая со **старым** набором ассетов,
-    внезапно попадает под управление **нового** SW. Дальше эта страница просит ленивый чанк
-    `route-abc123.js` — а новый SW про него не знает: заранее (precache) он сохранил файл
-    с другим именем, а старые записи только что вычистил в `activate`. Итог — `ChunkLoadError` посреди работающей сессии.
-
-    <CardNote tone="err">
-
-      Обратите внимание: `registerType: 'autoUpdate'` в `vite-plugin-pwa` включает **и
-      `skipWaiting`, и `clientsClaim`** — ровно тот режим, о котором речь, и включается он одной
-      строкой конфига, часто не глядя. Правило: `skipWaiting()` безопасен, только если приложение —
-      единый бандл без ленивых чанков; иначе его сопровождают немедленной перезагрузкой.
-
-    </CardNote>
-  </Card>
-
-  <CardGrid min={300} gap={16} align="start">
-    <Card title="Как выкатывать обновления" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <Disclosure title="Обновление Service Worker с подтверждением">
-        <CodeBlock code={SW_UPDATE_CODE} size={10.5} lh={1.65} pad="14px 16px" />
-      </Disclosure>
-
-      <CardNote tone="prose">
-
-        Проверка `navigator.serviceWorker.controller` отделяет **обновление** от самой первой
-        установки: при первой контроллера ещё нет, и показывать «доступна новая версия»
-        бессмысленно. Флаг `reloaded` спасает от цикла перезагрузок.
-
-      </CardNote>
-    </Card>
-
-    <Card tone="err" title="Аварийная кнопка: SW, который удаляет сам себя" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <Disclosure title="Исходник аварийного Service Worker">
-        <CodeBlock code={SW_KILLSWITCH_CODE} size={10.5} lh={1.65} pad="14px 16px" />
-      </Disclosure>
-
-      <CardNote tone="err">
-
-        Работает это, пока `sw.js` не закеширован намертво (`no-cache` плюс
-        `updateViaCache: 'none'`). Помешать своему обновлению старый SW не может, даже если
-        кладёт в кеш всё подряд и сам `/sw.js` тоже: браузер проверяет новую версию
-        **мимо обработчика `fetch`**.
-
-      </CardNote>
-    </Card>
-  </CardGrid>
-
-  ### Когда он нужен и сколько места ему дают
-
-  <Card title="Почему SW не должен быть первым делом в проекте" titleSize={18} pad={22} gap={14}>
-    <NumberedList items={SW_LATE} size={15} />
-
-    <CardNote tone="prose">
-
-      Если на вопрос «зачем SW» вы отвечаете «чтобы быстрее грузилось» — почти наверняка вам нужен
-      не SW, а правильные `Cache-Control` и `immutable`. А вот когда он действительно оправдан:
-
-    </CardNote>
-
-    <CheckList items={SW_WHEN} tone="ok" size={14.5} />
-  </Card>
-
-  <Card tone="info" title="Хранилище: сколько места дают, когда всё стирают и как попросить не стирать" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={STORAGE_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-    <CardGrid min={260} gap={12}>
-      {STORAGE_RULES.map((rule) => (
-        <Card tone={rule.tone ?? 'neutral'} title={rule.t} titleSize={15.5} pad={15} radius={4} gap={8} size={15} lh={1.55}>
-          <Md text={rule.d} />
-        </Card>
-
-      ))}
-
-    </CardGrid>
-
-    <CardNote tone="info">
-
-      Квоты по браузерам и семидневное вытеснение в Safari взяты из документации, и цифры
-      меняются от версии к версии. Поэтому правило — спрашивать `estimate()`, а не зашивать
-      лимит в код.
-
-    </CardNote>
-  </Card>
+  От чего ещё зависит время появления крупного изображения на экране, разбирает тема [«Критический путь и Web Vitals», раздел «LCP»](/render/rendering-crp/#s2).
 </Section>
 
-<Section id="s6" eyebrow="Раздел 6" title="Тонкие места">
+<Section id="s7" eyebrow="Раздел 7" title="Service Worker"
+  lead="Пользователь всё ещё видит старую обложку. Отключение HTTP-кеша не помогло. Кто ещё мог вернуть прежнюю страницу?">
+  Service Worker — скрипт сайта, который может перехватить запрос управляемой страницы. Например, он может вернуть HTML из **Cache Storage**. В этом хранилище код приложения сам решает, когда заменить запись.
+
+  Если воркер вызывает `fetch`, браузер обычно сначала проверяет HTTP-кеш. На сетевой запрос может ответить ближайший сервер сети доставки контента (CDN). Поэтому даже успешный `fetch` внутри воркера не доказывает, что запрос дошёл до исходного сервера.
+
+  <Table head={['Кто ответил', 'Как выбирается ответ', 'Что проверить']} rows={LAYERS_ROWS} cols="0.85fr 1.4fr 1.15fr" minWidth={640} />
+
+  Для файлов с хешем в имени часто достаточно заголовков HTTP. Воркер полезен, если магазин должен открывать сохранённый каталог без сети или показывать запасную страницу при сбое.
+
+  <Disclosure title="Пять стратегий и пример Network First с таймаутом">
+    <Table head={['Стратегия', 'Порядок действий', 'Пример']} rows={STRATEGIES} cols="0.9fr 1.5fr 1fr" minWidth={600} />
+
+    Для публичного каталога можно ограничить ожидание ответа тремя секундами. Если запрос завершится сетевой ошибкой или истечёт таймаут, обработчик попробует найти сохранённую страницу.
+
+    <CodeBlock code={NETWORK_FIRST_CODE} />
+  </Disclosure>
+
+  <Disclosure title="Почему установленная версия ждёт и как предложить обновление">
+    После регистрации новый воркер проходит установку. Пока старый управляет открытыми страницами, новый обычно ждёт в состоянии `waiting`. При первой установке даже активный воркер может ещё не управлять текущей страницей.
+
+    Если активировать новый воркер сразу, открытой вкладке могут понадобиться файлы прежней сборки. В примере `showToast` предлагает обновление, а после смены контроллера страница перезагружается. Для приложения с формами нужно предусмотреть сохранение черновиков во всех открытых вкладках.
+
+    <CodeBlock code={SW_UPDATE_CODE} />
+  </Disclosure>
+
+  <Disclosure title="Как отключить воркер, который отдаёт старый HTML">
+    По прежнему адресу `/sw.js` можно опубликовать версию без перехвата запросов. Она удалит свой кеш каталога и отменит регистрацию. Уже загруженный документ сам не изменится, его потребуется открыть заново.
+
+    <CodeBlock code={SW_KILLSWITCH_CODE} />
+
+    Браузер проверяет обновление скрипта **мимо обработчика `fetch`** старой версии. Это работает, даже если на обычный запрос страницы к `/sw.js` воркер отвечает из своего кеша.
+  </Disclosure>
+
+  Как проверить контроллер вкладки и отследить смену версий, показано в [«Service Worker изнутри»](/render/service-worker/#s9). Условия удаления сохранённых данных разбирают [«Хранилища браузера»](/platform/browser-storage/#s6).
+</Section>
+
+<Section id="s8" eyebrow="Раздел 8" title="Тонкие места">
   <Pitfalls items={PITFALLS} />
 </Section>
 
-
-<Section
-  id="s7"
-  eyebrow="Раздел 7"
-  title="Источники"
-  lead="Спецификации (RFC) меняются медленно, и в спорном вопросе последнее слово за ними. Статьи и блоги устаревают быстро, зато объясняют, зачем что-то придумано, — в RFC этого нет."
->
+<Section id="s9" eyebrow="Раздел 9" title="Источники">
   <CardGrid min={320} gap={16} align="start">
     {SOURCES.map((group) => (
-      <Card title={group.t} titleSize={16.5} pad={18} radius={5} gap={10} size={15} lh={1.6}>
-        {group.items.map((item) => (
-          <Md text={item} />
-        ))}
+      <Card title={group.t} pad={18} gap={10}>
+        {group.items.map((item) => <Md text={item} />)}
       </Card>
-
     ))}
-
   </CardGrid>
-
-  <Card tone="dim" color="tone" pad="14px 16px" radius={4} size={14.5} lh={1.55}>
-    <Md text={RELATED} />
-  </Card>
+  <Md text={RELATED} />
 </Section>

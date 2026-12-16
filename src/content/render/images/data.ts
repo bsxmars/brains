@@ -113,14 +113,14 @@ export const PREREQ: Prereq[] = [
   {
     t: 'Приоритеты загрузки и `fetchpriority`',
     d: 'Браузер сам решает, какой запрос важнее, и шлёт их в этом порядке. `fetchpriority` — подсказка, которая этот порядок правит.',
-    href: '/platform/network/#s4',
+    href: '/platform/network/#s6',
     hrefLabel: '«Сеть и кеширование», раздел «Приоритеты загрузки»',
     tone: 'info',
   },
   {
     t: 'HTTP-кеш',
     d: 'Ответ с `Cache-Control: max-age` браузер хранит и при повторном запросе берёт у себя, не спрашивая сервер. Отсюда в теме история «браузер взял файл больше нужного, потому что он уже был».',
-    href: '/platform/network/#s2',
+    href: '/platform/network/#s3',
     hrefLabel: '«Сеть и кеширование», раздел «Кеш и валидация»',
     tone: 'info',
   },
@@ -582,4 +582,4 @@ export const SOURCES: Source[] = [
 ];
 
 export const RELATED =
-  'Смежное на сайте: [Критический путь и Web Vitals, раздел «LCP»](/render/rendering-crp/#s2) — четыре части LCP и почему картинка в CSS-фоне стартует поздно. [Там же, раздел «CLS»](/render/rendering-crp/#s3) — как считается балл сдвига. [Сеть и кеширование, раздел «Приоритеты загрузки»](/platform/network/#s4) — приоритеты, `preload` и `fetchpriority` для всех ресурсов. [Кеширование на CDN, раздел «Ключ и Vary»](/platform/cdn-cache/#s2) — выбор формата по `Accept` и `Vary`. [Шрифты и текст, раздел «Когда шрифт качается»](/render/fonts-text/#s1) — другой ресурс, о котором браузер узнаёт только из раскладки. [WebGL и конвейер GPU, раздел «Конвейер GPU»](/render/webgl/#s2) — та же арифметика битмапа для текстур в видеопамяти. [Адаптивность изнутри](/render/responsive/) — вьюпорт, `svh`/`dvh`, `em` в медиазапросах, что ломает `container-type` и `clamp` при масштабе. [Наблюдатели](/render/observers/) — когда срабатывают Intersection-, Resize- и MutationObserver и где браузеры расходятся со спецификацией.';
+  'Смежное на сайте: [Критический путь и Web Vitals, раздел «LCP»](/render/rendering-crp/#s2) — четыре части LCP и почему картинка в CSS-фоне стартует поздно. [Там же, раздел «CLS»](/render/rendering-crp/#s3) — как считается балл сдвига. [Сеть и кеширование, раздел «Приоритеты загрузки»](/platform/network/#s6) — приоритеты, `preload` и `fetchpriority` для всех ресурсов. [Кеширование на CDN, раздел «Ключ и Vary»](/platform/cdn-cache/#s2) — выбор формата по `Accept` и `Vary`. [Шрифты и текст, раздел «Когда шрифт качается»](/render/fonts-text/#s1) — другой ресурс, о котором браузер узнаёт только из раскладки. [WebGL и конвейер GPU, раздел «Конвейер GPU»](/render/webgl/#s2) — та же арифметика битмапа для текстур в видеопамяти. [Адаптивность изнутри](/render/responsive/) — вьюпорт, `svh`/`dvh`, `em` в медиазапросах, что ломает `container-type` и `clamp` при масштабе. [Наблюдатели](/render/observers/) — когда срабатывают Intersection-, Resize- и MutationObserver и где браузеры расходятся со спецификацией.';

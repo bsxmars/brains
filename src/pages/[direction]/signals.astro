@@ -1,0 +1,22 @@
+---
+import LessonRedirect from '@/shared/ui/LessonRedirect.astro';
+
+export function getStaticPaths() {
+  return ['frameworks', 'render'].map((direction) => ({ params: { direction } }));
+}
+
+const sections = [
+  '#s2', // граф зависимостей
+  '#push-pull',
+  '#diamond',
+  '#s3', // объединение обновлений
+  '/frameworks/vue-vapor/#s2', // точечная запись в DOM
+  '/frameworks/react-vs-vue/', // две модели обновления
+  '#s6', // источники
+  '#vue-35',
+  '#s4', // ошибки при работе с реактивностью
+  '#s6',
+];
+---
+
+<LessonRedirect title="Реактивность Vue" href="/frameworks/vue-reactivity/" sections={sections} />

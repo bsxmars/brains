@@ -3,7 +3,7 @@ import { PAGES } from './pages';
 
 const TOPICS = PAGES.filter((path) => path !== '/kit/labs/'
   && path.split('/').filter(Boolean).length === 2);
-if (TOPICS.length < 166) throw new Error('Обход саммари потерял темы курса');
+if (TOPICS.length < 164) throw new Error('Обход саммари потерял темы курса');
 
 for (const path of TOPICS) {
   test(`саммари открыто и содержит список тезисов: ${path}`, async ({ page }) => {
