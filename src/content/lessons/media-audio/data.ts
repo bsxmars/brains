@@ -45,7 +45,9 @@ import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
  *     главный поток занят, этот переход не случается: созданный в клике контекст без
  *     `await ctx.resume()` за 300 мс занятого цикла не вызвал `process()` ни разу. Новый
  *     узел ворклета в WebKit тоже включается не сразу (1 вызов за 300 мс занятости сразу после
- *     создания), поэтому `BUSY_CODE` ждёт первого отчёта из `process()`;
+ *     создания), поэтому `BUSY_CODE` ждёт первого отчёта из `process()`. В Chromium
+ *     при 48 000 Гц сразу после старта получалось 41–63 вызова, после прогрева 500 мс
+ *     — 112. Тест media-audio.spec.ts и листинг используют один и тот же прогрев;
  *   — эхо на `DelayNode` 10 мс: ненулевые сэмплы ровно `0: 1` и `480: 0.5` (Chromium, Firefox);
  *     WebKit даёт ещё `479: 0.0000054` и `480: 0.49999` — задержка там интерполируется;
  *   — фильтр нижних частот 1000 Гц: 440 Гц −28 → −27 дБ, 6000 Гц −28 → −59 дБ (Chromium,
@@ -63,7 +65,7 @@ import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
  *   — `baseLatency` при `latencyHint` interactive / balanced / playback: Chromium 0.00533 /
  *     0.01 / 0.02133 с (256 / 480 / 1024 кадра); Firefox 0 у всех; WebKit 0.00267 у всех.
  *     `outputLatency` Chromium: 0 до первого блока, затем 0.016; Firefox ≈0.0128; WebKit ≈0.0051.
- *     `sampleRate` живого контекста — 48 000 во всех трёх: это частота устройства вывода;
+ *     Первый замер на устройстве 48 000 Гц, повторный — 44 100 Гц (см. LATENCY_ROWS).
  *   — `renderQuantumSize`: в Chromium 153 есть (128; с `renderSizeHint: 256` — 256), в Firefox
  *     и WebKit свойства нет;
  *   — ворклет: блок 128 сэмплов, 1280 кадров — 10 вызовов `process()`, константа 0.8 → 0.4;
@@ -432,14 +434,24 @@ export const LATENCY_FACTS = [
   '**`outputLatency`** — путь через систему и звуковую карту до колонки. Браузер получает оценку этого пути от аудиосистемы; на стенде Chromium до первого посчитанного блока возвращал 0.',
 ];
 
-export const LATENCY_ROWS: { k: string; v: string; w: string; x: string }[] = [
-  { k: '`interactive` (по умолчанию)', v: '256 кадров, 5,3 мс', w: '0', x: '128 кадров, 2,7 мс' },
-  { k: '`balanced`', v: '480 кадров, 10 мс', w: '0', x: '128 кадров, 2,7 мс' },
-  { k: '`playback`', v: '1024 кадра, 21,3 мс', w: '0', x: '128 кадров, 2,7 мс' },
-];
+// baseLatency × sampleRate, при частоте устройства по умолчанию. Строки каждого
+// замера сверяются в media-audio.spec.ts на устройстве с соответствующей частотой.
+export const LATENCY_ROWS = [
+  { rate: 44100, hint: 'interactive', chromium: 256, firefox: 0, webkit: 128 },
+  { rate: 44100, hint: 'balanced', chromium: 441, firefox: 0, webkit: 128 },
+  { rate: 44100, hint: 'playback', chromium: 1024, firefox: 0, webkit: 128 },
+  { rate: 48000, hint: 'interactive', chromium: 256, firefox: 0, webkit: 128 },
+  { rate: 48000, hint: 'balanced', chromium: 480, firefox: 0, webkit: 128 },
+  { rate: 48000, hint: 'playback', chromium: 1024, firefox: 0, webkit: 128 },
+] as const;
+
+export function formatLatency(frames: number, rate: number): string {
+  const ms = (1000 * frames / rate).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
+  return frames === 0 ? '0' : frames + ' / ' + ms + ' мс';
+}
 
 export const LATENCY_TABLE_NOTE =
-  'Это headless-браузеры на ноутбуке, и для чисел своего устройства это не ответ. `sampleRate` живого контекста у всех трёх — 48 000: это наблюдение стенда. Частоту можно запросить через опцию sampleRate при создании контекста. Но вывод из таблицы общий: `latencyHint` — **просьба**, а не приказ. Firefox показывает 0 при любом выборе, WebKit — один блок. Полагаться можно только на то, что прочитали из `baseLatency` и `outputLatency` у себя. Сумма оценок не заменяет измерение всей задержки от действия до слышимого звука. Для сопоставления часов контекста и страницы служит getOutputTimestamp(), разобранный в разделе [«Часы звука»](#s3).';
+  'В Chromium при `balanced` задержка одинакова — 10 мс. За это время при 44 100 Гц проходит 441 кадр, при 48 000 Гц — 480. В Firefox оценка равна нулю, в WebKit — одному блоку. Это результаты двух замеров с частотой устройства по умолчанию. `latencyHint` задаёт предпочтение. На своём устройстве читайте `baseLatency` и `outputLatency` у контекста. Даже их сумма не даёт точного времени от нажатия до слышимого звука.';
 
 export const QUANTUM_NOTE =
   'В Web Audio 1.1 размер по умолчанию равен 128; интерфейс предусматривает выбор другого размера, а поддержка зависит от движка. В Chromium 153 у контекста есть свойство `renderQuantumSize` и параметр `renderSizeHint`: `new AudioContext({ renderSizeHint: 256 })` даёт блок в 256 сэмплов. В Firefox 155 и WebKit 26.6 такого свойства нет. Код, который зашил 128 в длину массивов, сломается там, где блок станет другим; длину берут у самого массива — `output[0].length`.';
@@ -512,7 +524,7 @@ export const WORKLET_PORT_LINKS =
 
 /** Исполняется тестом: страница с кнопкой, клик запускает живой контекст. */
 export const BUSY_CODE = `document.querySelector('button').onclick = async () => {
-  const ctx = new AudioContext();
+  const ctx = new AudioContext({ sampleRate: 48000 });
   await ctx.resume();                          // дождаться, пока звук действительно пошёл
   await ctx.audioWorklet.addModule('quieter.js');
   const quieter = new AudioWorkletNode(ctx, 'quieter');
@@ -527,6 +539,7 @@ export const BUSY_CODE = `document.querySelector('button').onclick = async () =>
     quieter.port.postMessage('сколько?');
   });
 
+  await new Promise(resolve => setTimeout(resolve, 500)); // прогрев вне замера
   const before = await calls();
   const start = performance.now();
   while (performance.now() - start < 300) {}   // главный поток занят 300 мс
@@ -540,12 +553,12 @@ export const BUSY_OUT = `за 300 мс занятости: 112 вызовов pr
 блоков в 300 мс звука: 113`;
 
 export const BUSY_NOTE =
-  'Это проба с нулевым сигналом: она считает вызовы process, а не оценивает слышимость или отсутствие треска. Главный поток 300 мс крутил пустой цикл. А ворклет за это время отработал 110–114 блоков из 113 положенных — каждый запуск число своё. Под нагрузкой (три браузера разом на одном ноутбуке) бывало и 94: поток звука делит процессор с остальными, но от главного потока не зависит. Ради этого звук и считают в отдельном потоке. Раньше свою обработку писали на `ScriptProcessorNode`, и её колбэк исполнялся на главном потоке: любая долгая задача страницы оборачивалась треском. Узел до сих пор есть во всех трёх движках, но объявлен устаревшим.';
+  'Первые полсекунды отведены на запуск аудиосистемы. Затем главный поток занят 300 мс, а ворклет продолжает вызывать `process()`. При 48 000 Гц за это время проходит 14 400 кадров. Делим на 128 кадров в блоке и получаем 112,5 блока. При 44 100 Гц за те же 300 мс получится около 103 блоков. Число вызовов меняется от запуска к запуску. Проба с нулевым сигналом показывает работу ворклета, но не позволяет судить о качестве звука.';
 
 // ─── Раздел 6. Декодирование ───────────────────────────────────────────────────────────────
 
 /** Исполняется тестом как модуль; `tone-440.wav` — из `tests/fixtures/media-audio/`. */
-export const DECODE_CODE = `const ctx = new AudioContext();
+export const DECODE_CODE = `const ctx = new AudioContext({ sampleRate: 48000 });
 const bytes = await (await fetch('tone-440.wav')).arrayBuffer();
 console.log('файл:', bytes.byteLength, 'байт');
 

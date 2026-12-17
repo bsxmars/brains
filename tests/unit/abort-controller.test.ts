@@ -160,6 +160,31 @@ describe('раздел «Контроллер и сигнал»', () => {
     close();
   });
 
+  it('PAIR_CODE: finally старого поиска оставляет новый контроллер для закрытия экрана', async () => {
+    const input = Object.assign(new EventTarget(), { value: 'кот' });
+    const requests: { signal: AbortSignal; finish: () => void }[] = [];
+    const fetchImpl = (_url: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((resolve) => {
+        // Имитируем уже полученные данные. Отмена не помешает вернуть ответ.
+        requests.push({ signal, finish: () => resolve({ ok: true, json: async () => ['данные'] }) });
+      });
+    const shown: unknown[] = [], errors: unknown[] = [];
+    const close = attach(fetchImpl)(input, (value) => shown.push(value), (error) => errors.push(error));
+    input.dispatchEvent(new Event('input'));
+    input.value = 'котлета';
+    input.dispatchEvent(new Event('input'));
+    requests[0].finish();
+    await sleep(0);
+    expect(requests[0].signal.aborted).toBe(true);
+    expect(requests[1].signal.aborted).toBe(false);
+    close();
+    expect(requests[1].signal.aborted).toBe(true);
+    requests[1].finish();
+    await sleep(0);
+    expect(shown).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   it('PAIR_CODE: HTTP-ошибка активной задачи попадает в report', async () => {
     const input = Object.assign(new EventTarget(), { value: 'кот' });
     const errors: unknown[] = [];

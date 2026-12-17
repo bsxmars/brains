@@ -232,13 +232,13 @@ for (const [name, type] of ENGINES) {
         const quantum = (ctx as AudioContext & { renderQuantumSize?: number }).renderQuantumSize;
         return { frames: [...seen], hints, sampleRate: ctx.sampleRate, quantum };
       });
-      expect(got.sampleRate).toBe(48000);
+      const rows = LATENCY_ROWS.filter((row) => row.rate === got.sampleRate);
+      expect(rows, `Нет замера для частоты устройства ${got.sampleRate} Гц`).toHaveLength(3);
       expect(got.frames.every((f) => f % 128 === 0), 'все значения часов — на границе блока').toBe(true);
       if (name === 'firefox') expect(got.frames.length, 'в Firefox часы стоят всю задачу').toBe(1);
       else expect(got.frames.length, 'часы идут внутри задачи').toBeGreaterThan(5);
-      const column = name === 'chromium' ? 'v' : name === 'firefox' ? 'w' : 'x';
-      const want = LATENCY_ROWS.map((r) => (r[column] === '0' ? 0 : Number(r[column].split(' ')[0])));
-      expect([got.hints.interactive, got.hints.balanced, got.hints.playback]).toEqual(want);
+      const column = name === 'chromium' ? 'chromium' : name === 'firefox' ? 'firefox' : 'webkit';
+      expect(got.hints).toEqual(Object.fromEntries(rows.map((r) => [r.hint, r[column]])));
       expect(got.quantum).toBe(name === 'chromium' ? 128 : undefined);
     });
   });

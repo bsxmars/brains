@@ -104,6 +104,17 @@ describe('гонки: модель шаг в шаг совпадает с жур
     expect(t.TTL_NOTE).toContain('одной записи от её SET');
   });
 
+  it('три причины одного результата в профиле — последний GET у C после переименования', () => {
+    expect(t.RACE_ONLY.map((sc) => sc.id)).toEqual(['slow-reader', 'early-del', 'replica']);
+    expect(t.RACE_ROWS).toHaveLength(t.RACE_ONLY.length);
+    t.RACE_ONLY.forEach(({ id }, index) => {
+      const { primary, log } = t.STAND_RACE[id];
+      expect(primary).toBe('2:Мария');
+      expect(t.RACE_ROWS[index][2]).toBe('1:Анна');
+      expect(log.at(-1)).toBe(`C: GET user:1 → "${t.RACE_ROWS[index][2]}"`);
+    });
+  });
+
   for (const sc of t.RACE_SCENARIOS) {
     it(sc.id, async () => {
       const r = await runRace(model, sc, t.ROWS);

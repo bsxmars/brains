@@ -227,4 +227,9 @@ describe('практический контракт', () => {
     checkPage(t.PRACTICE_CODE);
     expect(await execute(t.PRACTICE_CODE)).toEqual(t.PRACTICE_OUT);
   });
+
+  it('без копирования общая запись сохраняет черновик даже между разными замыканиями', async () => {
+    const shared = t.PRACTICE_CODE.replace('{ ...db.findUser(userId) }', 'db.findUser(userId)');
+    expect(await execute(shared)).toEqual([true, 'Борис', 'Черновое имя', 3]);
+  });
 });

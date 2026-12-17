@@ -72,7 +72,9 @@ describe('модель шаг в шаг совпадает с журналами
     await pg.exec('ALTER TABLE order_projection ADD COLUMN points int NOT NULL DEFAULT 0');
     await pg.exec('UPDATE order_projection SET version = 0');
     for (const version of [2, 1]) await pg.query('UPDATE order_projection SET points = points + 10, version = $1 WHERE version < $1', [version]);
-    expect((await pg.query('SELECT points FROM order_projection')).rows).toEqual([{ points: 10 }]);
+    const [{ points }] = (await pg.query<{ points: number }>('SELECT points FROM order_projection')).rows;
+    expect(points).toBe(10);
+    expect(t.VERSION_STATE_NOTE).toContain(`${points} вместо 20`);
     expect(t.ORDER_ROWS.find((row) => row.k === 'версия в событии')!.cost).toContain('полное состояние');
     await pg.close();
   });
@@ -121,8 +123,17 @@ describe('перебор точек падения: модель против ST
     const clean = t.CRASH_SUMMARY.filter((r) => r.lost + r.extra === 0);
     expect(clean).toEqual([expect.objectContaining({ producer: 'outbox', handler: 'ключ в транзакции' })]);
     expect(t.CRASH_SUMMARY).toHaveLength(12);
-    // DarkPanel: «Ровно один раз из двенадцати вариантов даёт только один».
+    // В колонке «верный итог» учитываются и откаты, когда начислять нечего.
     for (const r of t.CRASH_SUMMARY) expect(r.once + r.lost + r.extra).toBe(r.points);
+  });
+
+  it('откат заказа до COMMIT и успешное начисление дают разные, но верные итоги', () => {
+    const cases = t.STAND_FULL['outbox/idempotent'];
+    const totals = cases.map(([, orders, points]) => [orders, points]);
+    expect(totals).toContainEqual([0, 0]);
+    expect(totals).toContainEqual([1, 10]);
+    for (const [orders, points] of totals) expect(outcomeOf({ orders, points })).toBe('once');
+    expect(t.CRASH_CAPTION).toContain('0 заказов и 0 бонусов');
   });
 
   it('XACK до работы теряет, XACK после — удваивает (таблица гарантий)', () => {

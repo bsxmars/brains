@@ -130,6 +130,20 @@ describe('раздел 4 · обход дерева', () => {
     expect(await execute(flat)).toEqual([...t.UNION_OUT, ...t.WALK_OUT, ...t.FLAT_OUT]);
   });
 
+  it('поиск первого товара дешевле 250 проходит ровно те узлы, что показаны в таблице', async () => {
+    const probe = flat + `
+for (const traverse of [walkFlat, walkNaive, walkWide]) {
+  const seen: string[] = [];
+  const found = traverse(order).find(item => {
+    seen.push(item.title);
+    return item.kind === 'product' && item.price < 250;
+  });
+  console.log([seen.join(' → '), found?.title]);
+}`;
+    checkPage(probe);
+    expect((await execute(probe)).slice(-3)).toEqual(t.SEARCH_ROWS.map(row => row.slice(1)));
+  });
+
   it('JSON.parse строит 100 000 уровней, рекурсивный генератор падает, явный стек проходит', async () => {
     checkPage(t.DEEP_CODE);
     expect(await execute(t.DEEP_CODE)).toEqual(t.DEEP_OUT);
@@ -219,5 +233,12 @@ describe('практический контракт', () => {
   it('обход считает вхождения общего узла и отвергает активного предка', async () => {
     checkPage(t.PRACTICE_CODE);
     expect(await execute(t.PRACTICE_CODE)).toEqual(t.PRACTICE_OUT);
+  });
+
+  it('после выхода из общей коробки можно пройти её снова', async () => {
+    const code = t.PRACTICE_CODE + `
+console.log(total({ kind: 'box', children: [left, left] }));`;
+    checkPage(code);
+    expect((await execute(code)).at(-1)).toBe(200);
   });
 });

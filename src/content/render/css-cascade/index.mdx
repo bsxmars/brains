@@ -2,7 +2,7 @@
 title: Каскад и вычисление стилей
 order: 2
 kicker: браузер и рендеринг
-lead: "Почему кнопка синяя, хотя ниже в CSS написано `color: red`? Сначала браузер сравнивает приоритет подходящих объявлений. Порядок в файле решает исход только тогда, когда предыдущие критерии совпали."
+lead: "Правило `#panel .btn` задаёт синий цвет, а текст кнопки красный. Почему побеждает короткий селектор `.btn` и когда поможет `!important`?"
 summary: "Как каскад выбирает объявление, откуда берётся значение по умолчанию и когда чтение через `getComputedStyle` запускает пересчёт стилей или раскладки."
 verifiedOn: Chromium 153 (headless, Playwright 1.63), сентябрь 2026
 nav:
@@ -15,7 +15,6 @@ nav:
   - { id: s7, label: Источники }
 ---
 
-import Callout from '@/shared/ui/Callout.astro';
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
 import CardNote from '@/shared/ui/CardNote.astro';
@@ -125,7 +124,7 @@ import {
   GLOSSARY,
   SOURCES,
   RELATED,
-  LAYER_SCENE_CODE,
+  LAYER_SCENE_HTML, LAYER_SCENE_CODE, LIBRARY_UPDATE,
   LAYER_SCENE_NOTE,
   LAYER_SCENE_STEPS,
   STAGE_SCENE_CODE,
@@ -135,13 +134,12 @@ import {
 } from './data';
 
 <Section variant="intro" eyebrow="Каскад и шаг style" gap={24}>
-  <Callout size={19} pad="24px 26px">
+  <CodeBlock lang="html" code={LAYER_SCENE_HTML} />
+  <CodeBlock lang="css" code={LAYER_SCENE_CODE} />
 
-    Если к элементу подходят несколько объявлений одного свойства, браузер сравнивает их
-    по порядку. <b>Результат определяет первый критерий, по которому одно объявление
-    получает преимущество.</b>
+  <Md text={LAYER_SCENE_NOTE} />
 
-  </Callout>
+<Disclosure title="Какие объявления сравнивает каскад и где начинается наследование">
 
   <CardGrid min={270} gap={14}>
     {INTRO_CARDS.map((card) => (
@@ -153,9 +151,17 @@ import {
 
   </CardGrid>
 
+</Disclosure>
+
   <Plain text={PLAIN_CASCADE} />
 
+<Disclosure title="Словарь каскада">
+
   <Glossary items={GLOSSARY} />
+
+</Disclosure>
+
+<Disclosure title="От объявления в CSS до значения на экране">
 
   <Card title="Путь значения: шесть стадий от строки в CSS до экрана" titleSize={18} pad={22} gap={14}>
     <FlowChips
@@ -176,6 +182,9 @@ import {
     поэтому её использованное значение определяется при раскладке.
 
   </Card>
+
+</Disclosure>
+
 </Section>
 
 <Section
@@ -183,10 +192,9 @@ import {
   eyebrow="Раздел 1 · демо"
   eyebrowTone="demo"
   title="Почему победило именно это правило"
-  lead="В исходном примере цвет текста кнопки задаёт объявление `color` вне слоёв. Среди обычных объявлений оно имеет приоритет перед правилами в слоях `vendor` и `app`."
+  lead="Попробуйте убрать правило вне слоёв. Из двух оставшихся слоёв победит `app`, потому что он объявлен позже. В интерактивном примере у каждого объявления свой оттенок, поэтому следите за именем победителя."
 >
-  Здесь после специфичности решает порядок объявлений. У правил с `@scope` перед порядком
-  учитывается ещё и близость корня области к элементу.
+  Проверки идут по порядку. Как только остался один кандидат, дальнейшие критерии уже не влияют на результат. В примере нет `@scope`. При его использовании после специфичности учитывается ещё и близость корня области.
 
   <FlowChips
     minWidth={720}
@@ -200,9 +208,6 @@ import {
     ]}
   />
 
-  Правило с `!important` может переопределить обычное объявление из атрибута `style`.
-  Браузер сравнивает важность раньше, чем учитывает приоритет самого атрибута.
-
   <CascadeReferee
     client:visible
     decls={CASCADE_DECLS}
@@ -215,6 +220,8 @@ import {
   Сначала браузер учитывает, откуда пришло объявление и есть ли у него `!important`.
   Значения анимаций и переходов тоже имеют свой приоритет. К следующему критерию
   переходят, только если объявления получили одинаковый приоритет на этом шаге.
+
+<Disclosure title="Полный порядок приоритетов от стилей браузера до переходов">
 
   <Table
     head={['приоритет', 'что это', 'что из этого следует']}
@@ -235,17 +242,13 @@ import {
 
   </CardGrid>
 
+</Disclosure>
+
   ### Критерии 2 и 3: граница компонента и атрибут `style`
 
   <CardGrid min={300} gap={16} align="start">
     <Card tone="warn" title="Критерий 2: стили страницы против стилей компонента" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={SHADOW_NOTE}>
-      <CardNote tone="warn">
 
-        Переворот здесь тот же, что у `!important` в критерии 1, и по той же причине. Право сказать
-        «без этого всё сломается» получает тот, кому это нужнее: пользователь в критерии 1,
-        компонент в критерии 2.
-
-      </CardNote>
     </Card>
 
     <Card tone="warn" title={INLINE_FACT.t} titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={INLINE_FACT.d} />
@@ -258,6 +261,8 @@ import {
   правило `.btn` из более позднего слоя может переопределить `#app .btn` из более раннего слоя.
 
   <Plain text={PLAIN_LAYERS} />
+
+<Disclosure title="Объявление слоёв и исключения для важных стилей">
 
   <CardGrid min={300} gap={16} align="start">
     <Card title="Две формы и четыре правила порядка" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
@@ -275,11 +280,15 @@ import {
     </Card>
   </CardGrid>
 
+</Disclosure>
+
   ### Одна кнопка и чужой `!important`
 
-  <CodeBlock lang="css" code={LAYER_SCENE_CODE} size={12} lh={1.7} pad="14px 16px" />
+  После обновления библиотеки в слое `vendor` появилась ещё одна строка.
 
-  <Md text={LAYER_SCENE_NOTE} />
+  <CodeBlock lang="css" code={LIBRARY_UPDATE} />
+
+  Теперь текст серый. Важность сравнивается раньше слоёв. Чтобы применить синий цвет из стилей приложения, нужно учесть ещё одно правило. Среди важных объявлений выигрывает **более ранний** слой. Его порядок задаётся при первом упоминании, поэтому `overrides` нужно объявить до `vendor`.
 
   <CardGrid min={290} gap={14} align="start">
     {LAYER_SCENE_STEPS.map((l) => (
@@ -293,6 +302,8 @@ import {
 
   </CardGrid>
 
+<Disclosure title="Как вернуть значение из предыдущего слоя через `revert-layer`">
+
   <CardGrid min={300} gap={16} align="start">
     <Card title="`revert-layer` — исключение внутри своего слоя" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
       <CodeBlock lang="css" code={REVERT_LAYER_CODE} size={11.5} lh={1.7} pad="14px 16px" />
@@ -304,7 +315,9 @@ import {
     </Card>
   </CardGrid>
 
-  ### Слои в живом проекте: чужой CSS и старый код
+</Disclosure>
+
+<Disclosure title="Как распределить библиотеку и старый CSS по слоям проекта">
 
   <Card title="Порядок слоёв и импорт стилей" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
     <CodeBlock lang="css" code={LAYER_PROJECT_CODE} size={11.5} lh={1.7} pad="14px 16px" />
@@ -319,6 +332,8 @@ import {
     ))}
 
   </CardGrid>
+
+</Disclosure>
 
 <Disclosure title="Начальный стиль и композиция нескольких анимаций">
 
@@ -501,7 +516,6 @@ import {
     </Card>
   </CardGrid>
 
-
 </Section>
 
 <Section
@@ -637,10 +651,10 @@ import {
   id="s5"
   eyebrow="Раздел 5"
   title="Переменные, `:has()` и цена инвалидации"
-  lead="Пользовательское свойство участвует в каскаде как любое другое, а подставляется в значение уже после каскада. Из этого следуют и главная ловушка переменных, и их цена: смена одной переменной или одного класса может заставить браузер пересчитать стиль у тысяч элементов."
+  lead="Почему пропал отступ, хотя выше в CSS задано `padding: 8px`? Сначала каскад выбирает `padding: var(--gap)`. Только потом браузер подставляет значение `--gap` и узнаёт, подходит ли оно для отступа."
 >
 
-  ### Переменная — обычное свойство, которое подставляют после каскада
+  ### Что произойдёт, если забыть единицу длины
 
   <CardGrid min={280} gap={14}>
     {VAR_FACTS.map((fact) => (
@@ -672,6 +686,8 @@ import {
 
   <VarSubstitution client:visible cases={VAR_CASES} />
 
+<Disclosure title="Как задать тип переменной и переключать тему">
+
   <CardGrid min={300} gap={16} align="start">
     <Card tone="ok" title="Тип и наследование через `@property`" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
       <CodeBlock lang="css" code={PROPERTY_CODE} size={11.5} lh={1.7} pad="14px 16px" />
@@ -692,7 +708,9 @@ import {
     </Card>
   </CardGrid>
 
-  ### Контейнерные запросы: по размеру и по значению переменной
+</Disclosure>
+
+<Disclosure title="Как размер контейнера и значение переменной влияют на выбор правил">
 
   <CardGrid min={280} gap={14}>
     {CONTAINER_FACTS.map((fact) => (
@@ -728,6 +746,8 @@ import {
 
   </CardGrid>
 
+</Disclosure>
+
   ### Какие изменения затрагивают правила с `:has()`
 
   <Table
@@ -743,10 +763,7 @@ import {
 
   ### Инвалидация: скольким элементам пересчитать стиль
 
-  Когда что-то меняется, браузер помечает элементы, которым надо пересчитать стиль, — это
-  называют инвалидацией. Цена зависит и от числа затронутых элементов, и от работы для каждого: проверки
-  подходящих правил, каскада, подстановки переменных и вычисления значений. Сначала полезно
-  выяснить, почему пересчёт захватил большую часть дерева. Эти цены меряют профайлером: в спецификации их нет.
+  После изменения класса или переменной браузер помечает элементы, чьи стили могли измениться. Это называют **инвалидацией**. В записи Performance найдите нужное действие и проверьте, сколько элементов затронул пересчёт. Если их мало, а пересчёт дорогой, переходите к отдельным селекторам.
 
   <CardGrid min={300} gap={16} align="start">
     <Card tone="ok" title="Пересчёт задевает мало элементов" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
@@ -759,6 +776,8 @@ import {
   </CardGrid>
 
   <Card tone="warn" color="tone" pad="16px 18px" radius={4} size={16} lh={1.6} text={INVALIDATION_NOTE} />
+
+<Disclosure title="Как проверить стоимость селекторов в DevTools">
 
   <CardGrid min={280} gap={14}>
     {MATCH_FACTS.map((fact) => (
@@ -790,6 +809,8 @@ import {
     </CardNote>
   </Card>
 
+</Disclosure>
+
 <Disclosure title="Печать и каскад">
 
 ### Печать: другой носитель, тот же каскад
@@ -817,7 +838,6 @@ import {
 <Section id="s6" eyebrow="Раздел 6" title="Тонкие места">
   <Pitfalls items={PITFALLS} />
 </Section>
-
 
 <Section
   id="s7"

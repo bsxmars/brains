@@ -82,6 +82,19 @@ function anomalyCells(level: Level) {
 }
 
 describe('таблицы темы следуют из стенда', () => {
+  it('пополнения на Read Committed различаются формой записи, оба сеанса фиксируют изменения', () => {
+    for (const [i, id] of ['lost-update', 'increment'].entries()) {
+      const sc = t.SCENARIOS.find((s) => s.id === id)!;
+      const [a, b, total] = t.BALANCE_ROWS[i];
+      const { steps } = t.STAND_RUNS[`${id}/read committed`];
+      expect(sc.steps.filter((s) => s.op.t === 'update').map((s) => [s.s, s.sql])).toEqual([['A', a], ['B', b]]);
+      expect(steps.slice(2, 4)).toEqual(['100', '100']);
+      expect(steps.slice(-2)).toEqual(['COMMIT', 'COMMIT']);
+      expect(total).toBe(finalOf(model, sc, 'read committed'));
+    }
+    expect(t.BALANCE_ROWS.map((row) => row[2])).toEqual(['120', '130']);
+  });
+
   it('LEVEL_TABLE', () => {
     expect(t.LEVELS.map((l) => anomalyCells(l.value))).toEqual(t.LEVEL_TABLE);
   });

@@ -835,6 +835,10 @@ describe('async, Suspense и cache', () => {
 
   it('SSR поверх Flight: листинг темы даёт SSR_FROM_FLIGHT_HTML', () => {
     expect(client.ssr).toBe(t.SSR_FROM_FLIGHT_HTML);
+    // В Flight есть ссылка на Like, но при SSR тот же клиентский компонент даёт HTML.
+    expect(client.ssr).toContain('<button>♥');
+    expect(t.SSR_VS_RSC.rows[1][1]).toContain('может выполняться и клиентский компонент');
+    expect(t.SSR_VS_RSC.rows[1][2]).toContain('для клиентских записываются ссылки');
   });
 
   it('cache(): вызовов ровно столько, сколько в CACHE_RUNS', () => {

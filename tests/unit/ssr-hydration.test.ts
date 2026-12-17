@@ -403,6 +403,10 @@ describe('браузер: демо гидратации — тот же моду
   });
 
   it('атрибут: у обоих все узлы на месте, класс серверный, в продакшене — ни звука', () => {
+    // Пересоздание корня при расхождении текста не переносится на class.
+    const note = PITFALLS.find((p) => p.n === '07')!.d;
+    expect(note).toContain('расходится только `class`');
+    expect(note).toContain('сохраняет все узлы и серверный класс');
     for (const fw of ['react', 'reactBoundary', 'vue'] as Fw[]) {
       const { run } = results[`${fw}:attr`];
       expect(run.nodes.every((n) => n.fate === 'kept'), fw).toBe(true);

@@ -425,6 +425,10 @@ describe('таблицы пересчитываются кодом темы', ()
     for (const row of t.JITTER_ROWS) {
       expect(expiryPeak(row.spread === null ? null : aside.ttlWithJitter, 10_000, 3600, row.spread ?? 0, 9), row.k).toBe(row.peak);
     }
+    // expiryPeak группирует ключи по сроку. Входящего потока запросов в этой модели нет.
+    const peak = expiryPeak(aside.ttlWithJitter, 10_000, 3600, 0.1, 9);
+    expect(t.JITTER_NOTE, 'Пик показывает число истёкших ключей за секунду').toContain(`истёк срок у ${peak} ключей`);
+    expect(t.JITTER_NOTE, 'Чтение базы зависит от спроса на записи').toContain('какие ключи запросят');
     const spread = Array.from({ length: 1000 }, () => aside.ttlWithJitter(3600, 0.1));
     expect(Math.min(...spread)).toBeGreaterThanOrEqual(3240);
     expect(Math.max(...spread)).toBeLessThanOrEqual(3960);

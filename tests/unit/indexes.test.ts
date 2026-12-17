@@ -62,7 +62,7 @@ async function json(db: PGlite, sql: string, opts = 'ANALYZE, BUFFERS'): Promise
   return r[0]['QUERY PLAN'][0].Plan;
 }
 
-/** Верхний узел второго запуска: тип и сколько страниц прочитано. */
+/** Верхний узел второго запуска и обращения к страницам в буферах. */
 async function scan(db: PGlite, sql: string) {
   await json(db, sql);
   const p = await json(db, sql);
@@ -144,13 +144,16 @@ describe('таблица — это страницы', () => {
     expect(t.PK_TREE.rootSeparators).toContain(1099);
   });
 
-  it('PLAN_LOOPS: вложенный цикл, loops=5, 3 + 15 = 18 страниц', async () => {
+  it('PLAN_LOOPS: вложенный цикл, loops=5, 3 + 15 = 18 обращений к буферам', async () => {
     const sql = t.LOOPS_SQL.replace(/^EXPLAIN \(ANALYZE, BUFFERS\)\n/, '').replace(/;$/, '');
     expect(await plan(db, sql)).toBe(t.PLAN_LOOPS);
     // Пять строк пользователей лежат на одной heap-странице, но буферные обращения повторяются.
     const heap = await rows<{ ctid: string }>(db, 'SELECT u.ctid FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id <= 5');
     expect(new Set(heap.map((r) => pageOf(r.ctid))).size).toBe(1);
-    expect((await json(db, sql)).Plans![1]['Shared Hit Blocks']).toBe(15);
+    const root = await json(db, sql);
+    const [orders, users] = root.Plans!.map((p) => p['Shared Hit Blocks']);
+    expect([orders, users, root['Shared Hit Blocks']]).toEqual([3, 15, 18]);
+    expect(t.EXPLAIN_NOTE).toContain(`${orders} + ${users} = ${root['Shared Hit Blocks']}`);
   });
 
   it('индекс ленты задаёт порядок и курсор из даты плюс уникального id без отдельной сортировки', async () => {
@@ -162,6 +165,16 @@ describe('таблица — это страницы', () => {
     const second = (await feed.query<FeedRow>(t.FEED_QUERY_SQL, ['Москва', last.created_at, last.id])).rows;
     expect(second).toHaveLength(20);
     expect(new Set([...first, ...second].map((r) => Number(r.id))).size).toBe(40);
+    // У Москвы страница заканчивается в конце дня. У Омска та же дата есть по обе стороны курсора.
+    const omsk = (await feed.query<FeedRow>(t.FEED_QUERY_SQL, ['Омск', '2027-01-01', 100000])).rows;
+    const cursor = omsk.at(-1)!;
+    const next = (await feed.query<FeedRow>(t.FEED_QUERY_SQL, ['Омск', cursor.created_at, cursor.id])).rows;
+    const boundary = [cursor, ...next.slice(0, 4)];
+    expect(boundary.map((row, i) => [String(omsk.length + i), row.created_at.toISOString().slice(0, 10), String(row.id)]))
+      .toEqual(t.FEED_BOUNDARY);
+    const byDate = (await feed.query<FeedRow>(t.FEED_DATE_ONLY_SQL, ['Омск', cursor.created_at])).rows;
+    expect(next.slice(0, 3).every((r) => r.created_at.getTime() === cursor.created_at.getTime())).toBe(true);
+    expect(byDate[0]).toEqual(next[3]);
     const r = await feed.query<{ 'QUERY PLAN': { Plan: JsonNode }[] }>(`EXPLAIN (FORMAT JSON) ${t.FEED_QUERY_SQL}`, ['Москва', '2027-01-01', 100000]);
     const p = r.rows[0]['QUERY PLAN'][0].Plan;
     expect(p['Node Type']).toBe('Limit');
@@ -387,7 +400,7 @@ describe('WHY_CASES: план каждого запроса на стенде', 
       }
       // Код карточки собран из тех же шагов.
       const code = t.whyCode(c);
-      for (const s of c.steps) expect(code).toContain(`-- ${s.node}, страниц: ${s.pages}`);
+      for (const s of c.steps) expect(code).toContain(`-- ${s.node}, обращений к буферам: ${s.pages}`);
     }, 60_000);
   }
 
@@ -427,7 +440,12 @@ describe('WHY_CASES: план каждого запроса на стенде', 
     expect(await plan(db, t.STALE_QUERY)).toBe(t.PLAN_STALE);
     await db.exec('ANALYZE users');
     expect(await plan(db, t.STALE_QUERY)).toBe(t.PLAN_FRESH);
-    expect(Math.round(36103 / 486)).toBe(74);
+    // Сравниваем одни и те же узлы — корни планов, включая все дочерние обращения.
+    const total = (p: string) => Number(/^ {2}Buffers: shared hit=(\d+)/m.exec(p)![1]);
+    const before = total(t.PLAN_STALE);
+    const after = total(t.PLAN_FRESH);
+    expect(t.STALE_NOTE).toContain(`${before.toLocaleString('ru-RU').replace(/\s/g, ' ')} до ${after}`);
+    expect(Math.round(before / after)).toBe(74);
   }, 60_000);
 });
 

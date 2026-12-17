@@ -1,14 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { PAGES } from './pages';
 
-const MIN_TOPICS = { render: 20, frameworks: 20, platform: 20, tooling: 17, delivery: 20, algorithms: 10, data: 4, patterns: 5 };
+const MIN_TOPICS = { js: 38, render: 20, frameworks: 20, platform: 20, tooling: 17, delivery: 20, algorithms: 10, data: 4, patterns: 5 };
 const DIRECTIONS = Object.keys(MIN_TOPICS) as (keyof typeof MIN_TOPICS)[];
-const EXTRA_TOPICS = ['/js/browser-architecture/', '/js/wasm-threads/'];
-const TOPICS = PAGES.filter((path) => EXTRA_TOPICS.includes(path)
-  || DIRECTIONS.some((direction) => path.startsWith(`/${direction}/`) && path.split('/').filter(Boolean).length === 2));
-for (const path of EXTRA_TOPICS) {
-  if (!TOPICS.includes(path)) throw new Error(`Обход не нашёл тему ${path}`);
-}
+const TOPICS = PAGES.filter((path) => path.split('/').filter(Boolean).length === 2
+  && DIRECTIONS.some((direction) => path.startsWith(`/${direction}/`)));
 
 for (const direction of DIRECTIONS) {
   if (TOPICS.filter((path) => path.startsWith(`/${direction}/`)).length < MIN_TOPICS[direction]) {

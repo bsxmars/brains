@@ -144,6 +144,8 @@ const ja = new IntlMessageFormat('「{folder}」から{n}個のファイルを�
 
 ru.format({ n: 1, folder: 'Загрузки' });   // → 'Удалить 1 файл из папки «Загрузки»?'
 ru.format({ n: 3, folder: 'Загрузки' });   // → 'Удалить 3 файла из папки «Загрузки»?'
+ru.format({ n: 11, folder: 'Загрузки' });  // → 'Удалить 11 файлов из папки «Загрузки»?'
+ru.format({ n: 21, folder: 'Загрузки' });  // → 'Удалить 21 файл из папки «Загрузки»?'
 ja.format({ n: 3, folder: 'Downloads' });  // → '「Downloads」から3個のファイルを削除しますか？'`;
 
 export const CONCAT_NOTE =

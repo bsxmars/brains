@@ -207,6 +207,17 @@ describe('через настоящий OpenFeature SDK', () => {
     }
   });
 
+  it('у сотрудника из Германии итог меняется при перестановке правил с той же долей', async () => {
+    const key = 'new-cart';
+    const ctx = { targetingKey: 'user-7', email: 'anna@shop.example', country: 'DE' };
+    const flag = FLAGS[key];
+    const reversed = { ...flag, rules: [...flag.rules!].reverse() };
+    await OpenFeature.setProviderAndWait('country-first', loadProvider({ [key]: reversed }));
+    await OpenFeature.setProviderAndWait('email-first', loadProvider({ [key]: flag }));
+    expect(await OpenFeature.getClient('email-first').getBooleanValue(key, false, ctx)).toBe(true);
+    expect(await OpenFeature.getClient('country-first').getBooleanValue(key, true, ctx)).toBe(false);
+  });
+
   it('тот же набор совпадает с InMemoryProvider: значение, вариант, ошибка', async () => {
     // Правила new-cart написаны здесь заново, без кода темы: корзина — через imurmurhash и BigInt.
     const mem = new InMemoryProvider({

@@ -427,6 +427,12 @@ describe('числа в тексте — со стенда', () => {
     expect(t.INCIDENT_CARDS[2].d).toContain('6 спанов, 5 из них');
     const db = e.spans.find((s) => s.name === 'SELECT stock')!;
     expect(db.end - db.start).toBe(1000);
+    const api = e.spans.find((s) => s.service === 'api' && s.kind === 'SERVER')!;
+    expect(api.start).toBeLessThanOrEqual(db.start);
+    expect(api.end).toBeGreaterThanOrEqual(db.end);
+    // Интервалы в подписи вложены друг в друга, складывать их нельзя.
+    expect(t.DEMO_CAPTION).toContain(`${db.end - db.start} мс из ${api.end - api.start} мс`);
+    expect(new Set(e.logs.map((l) => l.trace_id))).toEqual(new Set([e.traceId]));
     expect(db.events.map((x) => x.name)).toEqual(['exception']);
     expect(t.INCIDENT_CARDS[1].d).toContain('1,024 с');
     expect(e.logs).toHaveLength(4);

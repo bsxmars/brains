@@ -1,10 +1,9 @@
 ---
 title: Тест-раннеры изнутри
-heading: "Тест-раннеры изнутри: Vitest и Jest"
 headingWidth: 24
 order: 9
 kicker: сборка и инструменты
-lead: "В тестовом файле два блока `describe` и несколько проверок. Сначала раннер загружает файл и регистрирует тесты и хуки. Только после этого он знает, какие проверки запускать и что выполнить до и после каждой."
+lead: "В файле сначала объявлен тест A, а ниже — группа `describe` с тестом B. Почему сообщение из тела группы попадает в журнал раньше, чем сообщение из A?"
 summary: "Как тестовый файл превращается в набор проверок и почему между ними иногда сохраняется состояние."
 verifiedOn: "vitest 5.0.0, jest 30.5.2 (jest-circus, babel-jest 30.5.2, babel-plugin-jest-hoist 30.5.0), @sinonjs/fake-timers 15.4.0, Node 24.11.0, октябрь 2026: журналы хуков, изоляции, таймеров, перемешивания и трансформации моков сняты настоящими раннерами на фикстурах темы и пересобираются tests/unit/test-runners.test.ts; учебный раннер сверен с обоими на шести фикстурах, учебные часы — с @sinonjs/fake-timers, шпион — с @vitest/spy и jest-mock"
 nav:
@@ -106,18 +105,14 @@ import {
   RUNNER_PHASE_DIAGRAM,
 } from './data';
 
-<Section variant="intro" eyebrow="Что внутри раннера" gap={24}>
+<Section variant="intro" eyebrow="Когда выполняется код тестового файла" gap={24}>
   <Callout size={19} pad="24px 26px">
 
-    Сначала раннер вычисляет модуль тестового файла: `describe` вызывает свою функцию
-    и собирает дерево, а функции тестов и хуков регистрируются на будущее. Потом раннер
-    вызывает эти функции по собранному дереву — **модуль не исполняется второй раз целиком**. Отсюда почти всё неожиданное в тестах: и порядок
-    строк, и моки, которые «не сработали», и тест, который падает только вместе с соседом.
+    При сборе тестов раннер выполняет код верхнего уровня и вызывает функции, переданные в `describe`. Обработчики `test` и хуков пока только регистрируются. Поэтому **тело группы выполнится до первого теста**.
 
   </Callout>
 
-  Если проверка проходит отдельно и падает после другого теста, проверьте, что пережило предыдущий запуск: подменённый таймер, значение в модуле или запись во внешней базе.
-
+  Когда дерево тестов готово, раннер вызывает зарегистрированные функции. Он не загружает весь файл заново перед каждой проверкой. Например, два теста могут обращаться к одной и той же переменной, объявленной в начале файла.
 
   <Plain text={PLAIN_RUNNER} />
 
@@ -128,9 +123,9 @@ import {
   id="s1"
   eyebrow="Раздел 1"
   title="Сначала сбор, потом исполнение"
-  lead="Раннер начинает не с ваших тестов, а с файловой системы: находит файлы по шаблону. Потом для каждого файла — две фазы. При сборе файл исполняется сверху вниз, и `describe`, `test`, хуки только записывают себя в дерево. При исполнении раннер обходит дерево и вызывает записанное."
+  lead="Раннер находит файлы по шаблону и загружает каждый выбранный модуль. В примере запись «сбор: тело describe» относится к построению дерева, а «тест A» появляется при выполнении проверок."
 >
-  ### Какие файлы — тесты
+<Disclosure title="По каким именам Vitest и Jest находят файлы тестов">
 
   <Table
     head={['файл', 'Vitest', 'Jest']}
@@ -141,6 +136,8 @@ import {
   />
 
   <Md text={FIND_NOTE} />
+
+</Disclosure>
 
   ### Две фазы на одном файле
 
@@ -154,7 +151,7 @@ import {
     </Card>
 
     <Card title="Журнал Jest" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={REAL.hooks.jest.log.join('\n')} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
+      <CodeBlock lang="text" code={REAL.hooks.jest.log.join('\n')} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
     </Card>
   </CardGrid>
 
@@ -191,7 +188,7 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="Изоляция: файл в своём мире"
-  lead="При включённой изоляции раннер разделяет реестры модулей файлов. Тесты внутри одного файла обычно видят общий экземпляр модуля. Файловая система, сеть и база данных не становятся отдельными от смены реестра; опция Vitest isolate:false снимает и эту границу."
+  lead="Два файла могут импортировать один счётчик и получить разные экземпляры модуля. Внутри одного файла счётчик обычно общий. Даже при изоляции модулей оба файла могут записать данные в одну базу или один файл на диске."
 >
   <Plain text={PLAIN_ISOLATION} />
 
@@ -220,8 +217,7 @@ import {
 
   <CodeBlock code={ISOLATION_RECORDER_CODE} />
 
-  Оба файла запущены при лимите в один воркер, друг за другом. В таблице — что увидел первый тест
-  второго по счёту файла.
+  Один воркер выполнил два файла по очереди. Если первый тест второго файла видит изменённое значение, значит, состояние пережило переход между файлами.
 
   <Table
     head={ISO_HEAD}
@@ -246,7 +242,7 @@ import {
   </Card>
   </Disclosure>
 
-  ### Цена vm-контекста: чужой `Error`
+<Disclosure title="Почему instanceof Error зависит от контекста выполнения">
 
   <CardGrid min={300} gap={16} align="start">
     <Card title="Фикстура" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
@@ -254,11 +250,14 @@ import {
     </Card>
 
     <Card title="Vitest и Jest" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={`// Vitest\n${REALM_LOG.vitest.join('\n')}\n\n// Jest\n${REALM_LOG.jest.join('\n')}`} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
+      <CodeBlock lang="text" code={`// Vitest\n${REALM_LOG.vitest.join('\n')}\n\n// Jest\n${REALM_LOG.jest.join('\n')}`} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
     </Card>
   </CardGrid>
 
   <Card tone="warn" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={REALM_NOTE} />
+
+</Disclosure>
+
 </Section>
 
 <Section
@@ -345,7 +344,7 @@ import {
     </Card>
 
     <Card title="Журнал" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={`// Vitest\n${SPY_LOG.vitest.join('\n')}\n\n// Jest\n${SPY_LOG.jest.join('\n')}`} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
+      <CodeBlock lang="text" code={`// Vitest\n${SPY_LOG.vitest.join('\n')}\n\n// Jest\n${SPY_LOG.jest.join('\n')}`} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
     </Card>
   </CardGrid>
 
@@ -366,7 +365,7 @@ import {
     </Disclosure>
 
     <Card title="Журнал Vitest" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={TIMERS_LOG.vitest.join('\n')} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
+      <CodeBlock lang="text" code={TIMERS_LOG.vitest.join('\n')} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
     </Card>
   </CardGrid>
 
@@ -398,8 +397,8 @@ import {
 <Section
   id="s6"
   eyebrow="Раздел 6"
-  title="Почему тесты текут"
-  lead="Утечка — когда результат теста зависит не только от его кода, но и от того, что делали тесты до него. Внутри файла раннер от этого не защищает вовсе: общие модули, глобальные объекты и таймеры переживают границу теста. Видно это при смене порядка."
+  title="Почему тест проходит только в одиночку"
+  lead="Один тест меняет имя пользователя на «Аня». Другой ожидает, что нового пользователя зовут «гость». Оба вызывают `getUser(1)`. Если ранее созданный объект остался в общей `Map`, перестановка тестов меняет результат."
 >
   <CardGrid min={300} gap={16} align="start">
     <Card title="Фикстура" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
@@ -407,11 +406,13 @@ import {
     </Card>
 
     <Card title="Порядок и итог" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={SEED_ROWS.map((r) => `${r.runner} ${r.flags.join(' ') || '(по порядку)'}\n  ${r.order.join(' → ')}: ${r.failed ? `упал ${r.failed}` : 'всё зелёное'}`).join('\n\n')} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
+      <CodeBlock lang="text" code={SEED_ROWS.map((r) => `${r.runner} ${r.flags.join(' ') || '(по порядку)'}\n  ${r.order.join(' → ')}: ${r.failed ? `упал ${r.failed}` : 'всё зелёное'}`).join('\n\n')} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
     </Card>
   </CardGrid>
 
   <Md text={SEED_NOTE} />
+
+  Для независимых проверок можно создавать новую `Map` перед каждым тестом или очищать общую в `beforeEach`. Перемешивание порядка помогает найти зависимость, но само по себе её не устраняет.
 
   ### Таймер, который пережил свой тест
 
@@ -421,7 +422,7 @@ import {
     </Card>
 
     <Card title="Журнал и конец прогона" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock code={`${OPEN_LOG.join('\n')}\n\n// Jest после отчёта:\n// ${OPEN_JEST_TAIL}`} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
+      <CodeBlock lang="text" code={`${OPEN_LOG.join('\n')}\n\n// Jest после отчёта:\n// ${OPEN_JEST_TAIL}`} size={11.5} lh={1.65} pad="14px 16px" tone="ok" />
     </Card>
   </CardGrid>
 

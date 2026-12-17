@@ -153,6 +153,10 @@ describe('N+1 и загрузчик — литералы темы', () => {
     expect(naive.journal.join('\n')).toBe(t.N1_JOURNAL);
     expect(batched.journal.join('\n')).toBe(t.BATCH_JOURNAL);
     expect(naive.journal).toHaveLength(16);
+    // В разборе N+1 считаем отдельно список заказов, покупателей и товары.
+    expect(naive.journal.filter((entry) => entry.startsWith('orders('))).toHaveLength(1);
+    expect(naive.journal.filter((entry) => entry.startsWith('user('))).toHaveLength(5);
+    expect(naive.journal.filter((entry) => entry.startsWith('product('))).toHaveLength(10);
     expect(batched.journal).toHaveLength(3);
     expect(naive.calls).toHaveLength(16);
     expect(batched.calls).toHaveLength(16);

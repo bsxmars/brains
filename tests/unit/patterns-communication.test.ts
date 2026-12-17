@@ -333,6 +333,22 @@ console.log(JSON.stringify(result));
 
 
 describe('практический контракт', () => {
+  it('письмо с номером уходит только после успешного сохранения', async () => {
+    checkPage(t.CONFIRM_CODE);
+    expect(await execute(t.CONFIRM_CODE)).toEqual(t.CONFIRM_OUT);
+    const probe = t.CONFIRM_CODE + `
+try {
+  await confirmLead(async () => 43, async () => { throw new Error('Почта недоступна'); });
+} catch (error) { console.log((error as Error).message); }`;
+    checkPage(probe);
+    expect((await execute(probe)).at(-1)).toBe('Почта недоступна');
+  });
+
+  it('прямой вызов в map прерывает запуск остальных слушателей', async () => {
+    const direct = t.PRACTICE_CODE.replace('Promise.resolve().then(() => listener(value))', 'listener(value)');
+    await expect(execute(direct)).rejects.toThrow('CRM недоступна');
+  });
+
   it('асинхронная рассылка сохраняет результаты остальных после синхронного throw', async () => {
     checkPage(t.PRACTICE_CODE);
     expect(await execute(t.PRACTICE_CODE)).toEqual(t.PRACTICE_OUT);
@@ -352,9 +368,9 @@ describe('отклонённый промис слушателя в настоя
     expect(result.error).toBeUndefined();
     expect(result.stdout.trim().split('\n')).toEqual(['рассылка вернулась', channel]);
     expect(result.status).toBe(status);
-    // ASYNC_NOTE различает ожидание отправителя и обработку отказа платформой.
-    expect(t.ASYNC_NOTE).toContain('Node `EventTarget` перехватывает отказ');
-    expect(t.ASYNC_NOTE).toContain('`captureRejections: true`');
-    expect(t.ASYNC_NOTE).not.toContain('не смотрят на него');
+    // REJECTION_NOTE описывает канал отказа в каждом из трёх режимов.
+    expect(t.REJECTION_NOTE).toContain('Node `EventTarget` перехватывает отказ');
+    expect(t.REJECTION_NOTE).toContain('`captureRejections: true`');
+    expect(t.REJECTION_NOTE).not.toContain('не смотрят на него');
   });
 });

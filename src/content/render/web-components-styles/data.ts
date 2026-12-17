@@ -70,7 +70,7 @@ import type { BoundaryRow, SdBase, SdRule } from '@/widgets/shadow-lab/model/typ
 /* ──────────────────── Вводный раздел ──────────────────── */
 
 export const INTRO_NOTE =
-  'Пусть внутри теневого дерева my-card находится абзац. Правило страницы `my-card p` его не выберет. Но цвет, заданный самому my-card, может унаследоваться абзацем. Для этого браузеру достаточно передать значение от родителя к потомку.';
+  'Сравните два способа покрасить текст. Правило `sd-demo-card p` пытается найти абзац из документа. Правило `sd-demo-card` задаёт цвет самой карточке. Во втором случае внутренний абзац получит цвет по наследству, если у него нет собственного объявления.';
 
 export const PLAIN_INTRO =
   'Если автор карточки хочет разрешить сайту менять только оформление заголовка, он может пометить заголовок атрибутом `part="title"`. Тогда правило страницы `my-card::part(title)` получит доступ именно к этой части.';
@@ -183,7 +183,7 @@ export const SD_DEFINE_CODE = `class SdDemoCard extends HTMLElement {
 if (!customElements.get('sd-demo-card')) customElements.define('sd-demo-card', SdDemoCard);`;
 
 export const SD_DEFINE_NOTE =
-  '`customElements.get` перед `define` нужен не для красоты: повторный `define` того же имени бросает `NotSupportedError`, а занятое имя освобождается только перезагрузкой страницы. Так регистрируется элемент для демо на этой странице, и его теневой корень собран ровно из этой разметки.';
+  'Проверка `customElements.get` позволяет повторно выполнить код регистрации. Повторный `define` с уже занятым именем вызовет `NotSupportedError`.';
 
 export const BOUNDARY_ROWS: BoundaryRow[] = [
   { key: 'inherit-color', what: 'Наследуемое свойство: `color` родителя хоста доходит до абзаца внутри', chromium: true, firefox: true, webkit: true },

@@ -26,6 +26,19 @@ for (const memo of ['off', 'on']) {
       // Ожидания взяты из видимой таблицы: её числа обязаны совпасть с исполнением.
       await expect.poll(() => read(react)).toEqual([Number(cells[memo === 'off' ? 1 : 2]), Number(cells[4])]);
       await expect.poll(() => read(vue)).toEqual([Number(cells[3]), Number(cells[5])]);
+      if (action === 'счётчик +1') {
+        // Сумма 2 не различает App + Status и ошибочную пару Counter + Status.
+        const breakdown = page.locator('#s2 table').filter({
+          has: page.getByRole('columnheader', { name: 'Status', exact: true }),
+        });
+        const names = (await breakdown.locator('thead th').allTextContents()).slice(1, -1);
+        expect(names).toEqual(['App', 'Filter', 'Counter', 'List', 'Row', 'Status']);
+        for (const [pane, row] of [[react, memo === 'off' ? 0 : 1], [vue, 2]] as const) {
+          const counts = (await breakdown.locator('tbody tr').nth(row).locator('td').allTextContents()).slice(1, -1);
+          await expect(pane.locator('.tm-chip')).toHaveText(names.map((name, i) => name + counts[i]));
+          await expect(pane.getByText('нажатий: 1', { exact: true })).toBeVisible();
+        }
+      }
     });
   }
 }

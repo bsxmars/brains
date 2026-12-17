@@ -375,7 +375,7 @@ function useShallow(selector) {
 }`;
 
 export const HOOK_NOTE =
-  'После уведомления React вызывает `getSnapshot` и сравнивает результат с предыдущим через `Object.is`. Если снимок изменился, React планирует рендер. Вне компонента состояние можно прочитать через `useApp.getState()` и изменить через `useApp.setState()`.';
+  'После уведомления React запрашивает снимок через `getSnapshot` и сравнивает его с предыдущим через `Object.is`. Само уведомление ещё не означает, что React вызовет компонент. Механизм подписки разобран в [«React изнутри: хуки и контекст»](/frameworks/react-hooks-internals/#s6).';
 
 /** Компоненты таблицы рендеров. */
 export const REACT_COMPONENTS = [
@@ -678,69 +678,69 @@ export const RELATED =
 /** Предметная схема: границы и условия из сквозного примера темы. */
 export const STORE_NOTIFICATION_DIAGRAM: ConceptDiagramData = {
   "id": "store-notify-versus-render",
-  "title": "Новый объект состояния ещё не означает новое число для Counter",
-  "description": "В Zustand объектная запись с прежним count создаёт новый корень и уведомляет подписчиков. Дальше React сравнивает снимок каждого читателя: Counter может пропустить рендер, Whole — нет.",
-  "width": 1020,
-  "height": 580,
+  "title": "Одна запись, два разных снимка",
+  "description": "В Zustand повторно записали прежнее число. Стор уведомил обоих подписчиков. React сравнивает каждый снимок с его предыдущим значением.",
+  "width": 810,
+  "height": 430,
   "nodes": [
     {
       "id": "set",
-      "x": 20,
-      "y": 20,
-      "width": 260,
-      "height": 210,
+      "x": 15,
+      "y": 15,
+      "width": 196,
+      "height": 165,
       "label": "set({ count: 1 })",
-      "detail": "До записи count уже был равен 1. Обновление возвращает новый частичный объект.",
+      "detail": "Число уже равно 1. Передаём его в новом объекте.",
       "tone": "info"
     },
     {
       "id": "root",
-      "x": 380,
-      "y": 20,
-      "width": 260,
-      "height": 210,
-      "label": "Новый корень состояния",
-      "detail": "Слияние создало другой объект. Проверка ссылки самого стора пропускает уведомление.",
+      "x": 307,
+      "y": 15,
+      "width": 196,
+      "height": 165,
+      "label": "Новый объект",
+      "detail": "Zustand объединяет поля. Ссылка на состояние меняется.",
       "tone": "warn"
     },
     {
       "id": "notify",
-      "x": 740,
-      "y": 20,
-      "width": 260,
-      "height": 210,
-      "label": "Уведомление подписчиков",
-      "detail": "React проверяет getSnapshot для каждого читателя внешнего стора.",
+      "x": 599,
+      "y": 15,
+      "width": 196,
+      "height": 165,
+      "label": "Уведомление",
+      "detail": "React запрашивает снимки для Counter и Whole.",
       "tone": "neutral"
     },
     {
       "id": "stop",
-      "x": 20,
-      "y": 350,
-      "width": 260,
-      "height": 210,
-      "label": "Counter не обновляется",
-      "detail": "Object.is(1, 1) = true. Снимок для Counter не изменился.",
+      "x": 15,
+      "y": 250,
+      "width": 196,
+      "height": 165,
+      "label": "Без рендера",
+      "detail": "Object.is(1, 1) даёт true. Снимок прежний.",
       "tone": "ok"
     },
     {
       "id": "counter",
-      "x": 380,
-      "y": 350,
-      "width": 260,
-      "height": 210,
-      "label": "Counter: s => s.count",
-      "detail": "Селектор снова вернул 1, хотя корень состояния другой.",
+      "x": 307,
+      "y": 250,
+      "width": 196,
+      "height": 165,
+      "label": "Counter",
+      "detail": "Селектор s => s.count снова вернул 1.",
       "tone": "info"
     },
     {
       "id": "whole",
-      "x": 740,
-      "y": 350,
-      "width": 260,
-      "height": 210,
-      "label": "Whole: s => s",
-      "detail": "Снимок — новый корень. Сравнение ссылок даёт false, React планирует обновление.",
+      "x": 599,
+      "y": 250,
+      "width": 196,
+      "height": 165,
+      "label": "Whole",
+      "detail": "Селектор s => s вернул новый объект. React вызывает Whole.",
       "tone": "warn"
     }
   ],
@@ -766,12 +766,12 @@ export const STORE_NOTIFICATION_DIAGRAM: ConceptDiagramData = {
       "toSide": "top",
       "via": [
         [
-          870,
-          285
+          697,
+          215
         ],
         [
-          510,
-          285
+          405,
+          215
         ]
       ]
     },
@@ -782,5 +782,5 @@ export const STORE_NOTIFICATION_DIAGRAM: ConceptDiagramData = {
       "toSide": "right"
     }
   ],
-  "note": "Схема соответствует строке «то же число» в таблице рендеров. В Pinia отбор зависимых эффектов организует Vue; это другой путь, рассмотренный в «Pinia: зависимости собирает Vue»."
+  "note": "Сравните со случаем `set(s => s)`. Тогда Zustand получает сам прежний объект и пропускает уведомление."
 };

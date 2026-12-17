@@ -273,7 +273,12 @@ for (const name of ALL) {
     if (name === 'chromium') {
       expect(got).toEqual(expected);
     } else if (name === 'firefox') {
-      expect(got).toEqual([expected[0], expected[1].replace('readyState = 4', 'readyState = 3'), expected[2], expected[3]]);
+      // Firefox на границе первого сегмента показывал 0.9 и 1.0 с.
+      // Возобновление должно остаться на той же отметке, состояния и диапазоны точные.
+      const resumed = expected[1].replace('readyState = 4', 'readyState = 3');
+      expect(['0.9', '1.0'].map((time) => [
+        expected[0].replace('0.9', time), resumed.replace('0.9', time), expected[2], expected[3],
+      ])).toContainEqual(got);
     } else {
       // WebKit встаёт на 1.0, а на перемотке оставляет readyState 3
       expect(got).toEqual([

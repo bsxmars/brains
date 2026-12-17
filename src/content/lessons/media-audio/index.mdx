@@ -2,7 +2,7 @@
 title: "Звук: Web Audio API"
 headingWidth: 24
 order: 24
-lead: "Чтобы кнопка сыграла ноту, страница соединяет три узла: генератор сигнала, регулятор громкости и звуковой выход. Начало и конец ноты можно задать по часам `AudioContext`; браузер воспроизведёт её по этому расписанию."
+lead: "Начало ноты и затухание можно запланировать заранее. По каким часам браузер сыграет ноту, если главный поток страницы занят?"
 summary: "Как собрать звук из узлов, изменить громкость и запланировать начало ноты по часам AudioContext."
 verifiedOn: "Chromium 153, Firefox 155 и WebKit 26.6 (Playwright 1.63, headless, macOS arm64), ноябрь 2026: каждый пример с выводом исполняет tests/e2e/media-audio.spec.ts; сэмплы — на OfflineAudioContext, где рендер одинаков от запуска к запуску"
 nav:
@@ -70,6 +70,7 @@ import {
   LATENCY_NOTE,
   LATENCY_FACTS,
   LATENCY_ROWS,
+  formatLatency,
   LATENCY_TABLE_NOTE,
   QUANTUM_NOTE,
   WORKLET_LEAD_NOTE,
@@ -93,8 +94,7 @@ import {
 } from './data';
 
 <Section variant="intro" eyebrow="Звук из узлов" gap={24}>
-  Источник, обработка и выход образуют звуковой граф. Узлы задают, **что** считать,
-  а расписание по часам контекста — **когда** должен измениться сигнал.
+  Генератор создаёт сигнал, регулятор меняет громкость, выход передаёт звук устройству. Вместе эти узлы образуют звуковой граф. Момент начала ноты и затухание можно назначить заранее по часам `AudioContext`.
 
   <Plain text={PLAIN_AUDIO} />
 
@@ -107,7 +107,7 @@ import {
   id="s1"
   eyebrow="Раздел 1"
   title="Первый звук: контекст, генератор, громкость"
-  lead="Короткая нота по клику — это контекст, два узла, одна цепочка `connect` и время начала и конца по часам контекста."
+  lead="Обработчик клика соединяет генератор с регулятором громкости, а регулятор — с выходом. Если цепочка обрывается до выхода, генератор может работать в тишине."
 >
   <CodeBlock code={FIRST_HTML} lang="html" />
 
@@ -136,7 +136,6 @@ import {
   <CodeBlock code={AUTOPLAY_CODE} />
 
   <CodeBlock lang="text" code={AUTOPLAY_OUT} tone="ok" />
-
 
   </Disclosure>
 
@@ -195,7 +194,7 @@ import {
   id="s3"
   eyebrow="Раздел 3"
   title="Часы звука и плавные изменения"
-  lead="Звук живёт по своим часам, а не по часам страницы. По ним планируют начало нот и изменения громкости — с точностью до сэмпла."
+  lead="Таймер страницы может опоздать из-за долгого обработчика. Для звука можно заранее назначить начало ноты и изменение громкости относительно `AudioContext.currentTime`. Это время в секундах."
 >
   <Card pad={20} gap={11} size={15.5} lh={1.6}>
     <Md text={CLOCK_NOTE} />
@@ -217,7 +216,7 @@ import {
 
   ### Откуда берётся щелчок
 
-  Для затухания из текущего состояния задаём начало перехода и его конец:
+  Пусть `now` — текущее время контекста. Зафиксируем в этой точке текущую громкость и за следующие `0.01` секунды плавно уменьшим её до нуля.
 
   <CodeBlock code={SMOOTH_GAIN_CODE} />
 
@@ -300,12 +299,17 @@ import {
 
   <Disclosure title="Снятые значения задержек и запрос sampleRate">
 
+  В каждой ячейке указана `baseLatency` в кадрах и миллисекундах. Чтобы перевести кадры в секунды, разделите их число на частоту контекста.
+
   <Table
-    head={['`latencyHint`', '`baseLatency` в Chromium 153', 'в Firefox 155', 'в WebKit 26.6']}
-    rows={LATENCY_ROWS.map((r) => [r.k, r.v, r.w, r.x])}
-    kinds={['prose', 'prose', 'prose', 'prose']}
-    cols="minmax(180px,1.1fr) minmax(170px,1fr) minmax(110px,0.7fr) minmax(150px,0.9fr)"
-    minWidth={620}
+    head={['Частота, Гц', '`latencyHint`', 'Chromium 153', 'Firefox 155', 'WebKit 26.6']}
+    rows={LATENCY_ROWS.map((r) => [
+      r.rate.toLocaleString('ru-RU'), r.hint, formatLatency(r.chromium, r.rate),
+      formatLatency(r.firefox, r.rate), formatLatency(r.webkit, r.rate),
+    ])}
+    kinds={['prose', 'mono', 'prose', 'prose', 'prose']}
+    cols="minmax(95px,.7fr) minmax(140px,1fr) minmax(160px,1.2fr) minmax(95px,.7fr) minmax(140px,1fr)"
+    minWidth={680}
   />
 
   <Md text={LATENCY_TABLE_NOTE} />
@@ -329,7 +333,6 @@ import {
 
   AudioWorklet доступен в безопасном контексте: HTTPS или localhost. У неподключённого
   входа может не быть каналов; обработчик ниже подставляет ноль и продолжает работу.
-
 
   <CodeBlock code={WORKLET_PROCESSOR_CODE} />
 
@@ -379,7 +382,6 @@ import {
   <Card title="Что ещё делает decodeAudioData" titleSize={17} pad={20} gap={13}>
     <NumberedList items={DECODE_FACTS} size={15.5} />
   </Card>
-
 
 </Section>
 

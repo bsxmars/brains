@@ -46,13 +46,13 @@ watch(
   { immediate: true },
 );
 
-const LABEL: Record<Outcome, string> = { once: 'ровно один', lost: 'потеряно', extra: 'лишнее' };
+const LABEL: Record<Outcome, string> = { once: 'верно', lost: 'потеряно', extra: 'лишнее' };
 const TONE: Record<Outcome, string> = { once: 'ok', lost: 'err', extra: 'err' };
 
 const count = (o: Outcome) => rows.value.filter((r) => r.outcome === o).length;
 const summary = computed(
   () =>
-    `Меток: **${rows.value.length}**. Ровно один раз — ${count('once')}, потеряно — ${count('lost')}, лишнее — ${count('extra')}.`,
+    `Проверено точек сбоя — **${rows.value.length}**. Верный итог — ${count('once')}, потеря бонусов — ${count('lost')}, лишние бонусы — ${count('extra')}.`,
 );
 </script>
 

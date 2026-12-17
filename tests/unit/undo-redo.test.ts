@@ -136,8 +136,17 @@ describe('HISTORY_CODE: стопки, снимки, группировка', () 
       play(ed, [{ do: 'type', s: 'Привет' }, { do: 'wait', ms: 600 }, { do: 'type', s: ', мир' }]);
       [...'Борис: '].forEach((ch, k) => ed.remote({ type: 'ins', pos: k, ch }));
       expect(ed.text).toBe('Борис: Привет, мир');
+      const before = ed.text;
       ed.undo();
       const u1 = ed.text;
+      if (mode === 'naive') {
+        // Старый диапазон захватывает пробел и первые четыре буквы приветствия.
+        const start = 'Привет'.length;
+        const end = start + ', мир'.length;
+        expect(before.slice(start, end)).toBe(' Прив');
+        expect(u1).toBe(before.slice(0, start) + before.slice(end));
+        expect(t.COLLAB_NOTE).toContain(u1);
+      }
       ed.undo();
       const u2 = ed.text;
       ed.redo();

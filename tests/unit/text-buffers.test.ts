@@ -311,7 +311,10 @@ describe('сквозной пример демо', () => {
 
   it('DEMO_CAPTION: печать подряд — один символ у gap buffer и тот же кусок у piece table; прыжок в конец растит дырку', () => {
     const s = playDemo(apis, t.DEMO);
+    const steps = playAll(apis, t.DEMO);
     expect(s).toHaveLength(t.DEMO.steps.length + 1);
+    expect(steps[1].texts[0]).toBe('котик!\nпёс\nёж');
+    expect(s[2].gap.cells).not.toContain(null);
     expect(s[2].cost.gap.copied).toBe(1);
     expect(s[2].piece.pieces).toHaveLength(s[1].piece.pieces.length);
     expect(s[3].gap.start).toBe(0);
@@ -319,6 +322,8 @@ describe('сквозной пример демо', () => {
     expect(s[5].cost.rope.visited).toBeLessThan(s[5].cost.string.visited);
     expect(s[5].cost.piece.visited).toBeLessThan(s[5].cost.gap.visited);
     expect(s[5].found).toBe(13);
+    expect(steps[4].texts[0].slice(s[5].found!)).toBe('уж');
+    expect(t.DEMO_CAPTION).toContain(`позиции ${s[5].found}`);
     // ячейки дырки — без «дыр» массива: демо печатает каждую
     for (const x of s) expect(Array.from(x.gap.cells).every((c) => c === null || typeof c === 'string')).toBe(true);
     expect(s[1].gap.cells.filter((c) => c === null).length + s[1].gap.cells.filter((c) => c !== null).length).toBe(13);

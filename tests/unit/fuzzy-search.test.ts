@@ -468,12 +468,12 @@ describe('Fuse.js 7.5.0', () => {
     }
   });
 
-  it('LOCATION_CODE: «исходников» в позиции 138 не найдено, с ignoreLocation — найдено', () => {
-    expect(t.LONG_TEXT.toLowerCase().indexOf('исходников')).toBe(138);
-    const run = new Function('Fuse', 'LONG_TEXT', `${t.LOCATION_CODE}\nreturn [fuse.search('исходников').length, wide.search('исходников').length];`);
+  it('LOCATION_CODE: «исходном» в позиции 130 не найдено, с ignoreLocation — найдено', () => {
+    expect(t.LONG_TEXT.toLowerCase().indexOf('исходном')).toBe(130);
+    const run = new Function('Fuse', 'LONG_TEXT', `${t.LOCATION_CODE}\nreturn [fuse.search('исходном').length, wide.search('исходном').length];`);
     expect(run(Fuse, t.LONG_TEXT)).toEqual([0, 1]);
     expect([...t.LOCATION_CODE.matchAll(/\/\/ (\d+)/g)].map((m) => Number(m[1]))).toEqual([0, 1]);
-    expect(t.LOCATION_CODE).toContain('позиции 138');
+    expect(t.LOCATION_CODE).toContain('позиции 130');
     // Лид в теме — копия: тема «Source maps» пока говорит то же самое.
     const fm = parse(readFileSync('src/content/tooling/source-maps/index.mdx', 'utf8').split('---')[1]) as { lead: string };
     expect(fm.lead).toBe(t.LONG_TEXT);

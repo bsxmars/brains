@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Узел `<Status/>`: единственный, кто читает счётчик нажатий. */
+/** App передаёт число нажатий в Status для вывода. */
 import { useNode } from '../model/useNode';
 
 defineProps<{ tick: number }>();

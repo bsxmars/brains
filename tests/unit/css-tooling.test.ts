@@ -27,9 +27,8 @@ import { loadModuleNamer, loadScanner } from '@/widgets/css-tooling-lab/model/ru
  * исполняет демо: `MODULE_NAME_CODE` сверяется с именами Vite посимвольно (на фикстурах и на
  * правках файла), `TW_SCAN_CODE` — с oxide по набору утилит, которые из кандидатов получаются.
  *
- * Не пересобирается только Chromium (`LAYER_PROBE` и цвет в `ORDER_*`): здесь проверяется
- * порядок правил в CSS сборки и то, что утилиты лежат в слое, — вывод «кто победил» из этого
- * следует по каскаду.
+ * Chromium вычисляет цвет кнопки для двух вариантов порядка импортов из сборки Vite
+ * и проверяет порядок каскадных слоёв в примере с !important.
  */
 
 const LESSON = realpathSync(process.cwd());
@@ -407,6 +406,14 @@ describe('порядок CSS модулей в сборке', () => {
     expect(bb).toBeLessThan(tb);
     expect(t.ORDER_A_CODE).toContain('сначала ._text_xlfbh_1, потом ._button_1kgoy_1');
     expect(t.ORDER_B_CODE).toContain('сначала ._button_1kgoy_1, потом ._text_xlfbh_1');
+    await withBrowser(chromium, {}, async (browser) => {
+      const page = await browser.newPage();
+      for (const [css, example] of [[main(a, 'a'), t.ORDER_A_CODE], [main(b, 'b'), t.ORDER_B_CODE]]) {
+        await page.setContent(`<style>${css}</style><button class="_button_1kgoy_1 _text_xlfbh_1">Купить</button>`);
+        const color = await page.locator('button').evaluate((el) => getComputedStyle(el).color);
+        expect(example).toContain(`Chromium: color — ${color}`);
+      }
+    });
 
     expect(cssOf(a).some((c) => c.includes('._panel_1sbzj_1'))).toBe(true);
     expect(main(a, 'a')).not.toContain('_panel_');

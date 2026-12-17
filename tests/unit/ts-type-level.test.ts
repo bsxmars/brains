@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AUGMENT_FILES,
   COMPILE_BOUNDARY_CODE,
+  DIST_EXAMPLES_CODE,
   ERASURE_SIZE_EXAMPLES,
   INFER_EXTENDS_CODE,
   MECHANISM_DIAGRAM,
@@ -189,12 +190,11 @@ type _7 = Expect<IsEqual<unknown extends unknown ? 1 : 0, 1>>;
 
   it('дистрибуция включается голым параметром и выключается кортежем', () => {
     check(`${HEAD}
-type IsString<T> = T extends string ? 'да' : 'нет';
-type Exact<T> = [T] extends [string] ? 'да' : 'нет';
+${DIST_EXAMPLES_CODE}
 
-type _1 = Expect<IsEqual<IsString<string | number>, 'да' | 'нет'>>;
-type _2 = Expect<IsEqual<Exact<string | number>, 'нет'>>;
-type _3 = Expect<IsEqual<IsString<boolean>, 'нет'>>;
+type _1 = Expect<IsEqual<A, 'да' | 'нет'>>;
+type _2 = Expect<IsEqual<C, 'нет'>>;
+type _3 = Expect<IsEqual<B, 'нет'>>;
 type _4 = Expect<IsEqual<(string | number) extends string ? 1 : 0, 0>>;
 type _5 = Expect<IsEqual<Exclude<'a' | 'b' | 'c', 'a'>, 'b' | 'c'>>;
 `);
@@ -951,7 +951,7 @@ describe('третий проход · раздел 4: как найти мед�
   });
 });
 
-describe('третий проход · раздел 5: полиморфный `this` и схемы', () => {
+describe('полиморфный `this` и проверка данных по схеме', () => {
   it('`this` в возврате держит цепочку, имя класса её рвёт — и код при этом работает', () => {
     checkPage(THIS_CODE, WITH_CONSOLE);
     expect(execute(THIS_CODE)).toEqual(THIS_OUT);
@@ -970,7 +970,14 @@ describe('третий проход · раздел 5: полиморфный `t
   it('zod: `z.infer`, `safeParse` с путём к полю и бренд, который не получить присваиванием', () => {
     checkPage(ZOD_CODE, { ...MODULES, ...WITH_CONSOLE });
     checkPage(
-      `${ZOD_CODE}\n${HEAD}\ntype _1 = Expect<IsEqual<User, { id: string; age: number }>>;`,
+      `${ZOD_CODE}
+${HEAD}
+type _1 = Expect<IsEqual<User, { id: string; age: number }>>;
+type _2 = Expect<IsEqual<typeof id, UserId>>;
+const checked = UserId.safeParse('u_1a2b3c4d');
+if (checked.success) {
+  type _3 = Expect<IsEqual<typeof checked.data, UserId>>;
+}`,
       { ...MODULES, ...WITH_CONSOLE },
     );
     expect(execute(ZOD_CODE)).toEqual(ZOD_OUT);

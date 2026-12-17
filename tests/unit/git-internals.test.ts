@@ -241,6 +241,10 @@ describe.skipIf(!HAS_GIT)('литералы стенда: транскрипты
     expect(idx.readUInt32BE(4)).toBe(2);
     expect(idx.readUInt32BE(8)).toBe(2);
     expect(t.INDEX_NOTE).toContain('184 байта');
+
+    replay(dir, t.STAGED_SHELL, T0);
+    expect(ok(dir, 'git show :README.md')).toBe(t.INIT_FILES['README.md'].trim());
+    expect(readFileSync(join(dir, 'README.md'), 'utf8')).toBe('# Shop API\n');
   });
 
   it('ссылки, reflog и тег', () => {

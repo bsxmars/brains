@@ -177,6 +177,14 @@ describe('главный факт темы: граница джоба дорож
 });
 
 describe('что переживает границу — против того, что напечатали шаги', () => {
+  it('$GITHUB_ENV передаёт значение и следующему, и последнему шагу того же задания', () => {
+    const raw = fixture('p1-sequential.log');
+    const hash = raw.match(/::set-env:: DEPS_HASH=([a-f0-9]+)/)?.[1];
+    expect(hash).toBeDefined();
+    expect(raw).toContain(`DEPS_HASH from previous step = [${hash}]`);
+    expect(raw).toContain(`deploy: env-file carried DEPS_HASH=[${hash}]`);
+  });
+
   it('$GITHUB_ENV не виден в том же шаге, а export не переживает шаг', () => {
     const raw = fixture('a-steps.log');
 

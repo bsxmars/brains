@@ -227,6 +227,36 @@ describe('конвейер демо: обратное давление на на
   });
 });
 
+describe('pipeTo без флагов prevent', () => {
+  it('штатный конец чтения закрывает приёмник', async () => {
+    const source = new ReadableStream({ start: (c) => c.close() });
+    const events: string[] = [];
+    await source.pipeTo(new WritableStream({ close() { events.push('close'); } }));
+    expect(events).toEqual(['close']);
+  });
+
+  it('ошибка источника прерывает запись с той же причиной', async () => {
+    const error = new Error('read');
+    const source = new ReadableStream({ start: (c) => c.error(error) });
+    let reason: unknown;
+    const sink = new WritableStream({ abort(value) { reason = value; } });
+    await expect(source.pipeTo(sink)).rejects.toBe(error);
+    expect(reason).toBe(error);
+  });
+
+  it('ошибка записи отменяет чтение с той же причиной', async () => {
+    const error = new Error('write');
+    let reason: unknown;
+    const source = new ReadableStream({
+      start: (c) => c.enqueue(1),
+      cancel(value) { reason = value; },
+    });
+    const sink = new WritableStream({ write() { throw error; } });
+    await expect(source.pipeTo(sink)).rejects.toBe(error);
+    expect(reason).toBe(error);
+  });
+});
+
 describe('разбор SSE: состояние между чанками', () => {
   const byKey = (key: string) => {
     const found = SSE_CASES.find((c) => c.key === key);

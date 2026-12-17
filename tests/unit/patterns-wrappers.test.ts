@@ -133,7 +133,10 @@ describe('раздел 5 · декоратор', () => {
 
   it('обёртки: порядок в стопке меняет поведение; спред теряет методы — ts(2339)', async () => {
     checkPage(t.DECORATOR_WRAP_CODE);
-    expect(await execute(t.DECORATOR_WRAP_CODE, COMPILE_ONLY)).toEqual(t.DECORATOR_WRAP_OUT);
+    const lines = await execute(t.DECORATOR_WRAP_CODE, COMPILE_ONLY);
+    expect(lines).toEqual(t.DECORATOR_WRAP_OUT);
+    const counts = ['снаружи', 'внутри'].map((label) => lines.filter((line) => line === label + ': 1000').length);
+    expect(t.LOG_ROWS.map((row) => Number(row[2]))).toEqual(counts);
   });
 
   it('спред экземпляра при выполнении действительно без метода', async () => {
@@ -255,7 +258,9 @@ describe('тонкие места', () => {
 describe('практический контракт', () => {
   it('граница API различает данные, форму, статус и синтаксис JSON', async () => {
     checkPage(t.PRACTICE_CODE);
-    expect(await execute(t.PRACTICE_CODE)).toEqual(t.PRACTICE_OUT);
+    const result = await execute(t.PRACTICE_CODE);
+    expect(result).toEqual(t.PRACTICE_OUT);
+    expect(result.slice(0, 3)).toEqual(['Анна', 'Некорректный пользователь', 'Ответ для другого пользователя']);
   });
 });
 

@@ -242,6 +242,24 @@ describe('GitLab CI: раннеры, конвейеры MR, выкат, матр
 
 
 describe('EndpointSlice: адрес и готовность — разные данные API', () => {
+  it('в замере адрес обоих подов уже виден, пока под с пробой ещё не готов', () => {
+    const [withProbe, withoutProbe] = k8s.READY_MEASURE.rows;
+    const seconds = (value: string) => Number(value.match(/[\d.]+/)?.[0]);
+    expect(seconds(withProbe[1])).toBe(seconds(withoutProbe[1]));
+    expect(seconds(withProbe[2])).toBeGreaterThan(seconds(withProbe[1]));
+    expect(seconds(withoutProbe[2])).toBe(seconds(withoutProbe[1]));
+
+    // В этих объяснениях раньше исчезал сам адрес, хотя у него меняется состояние.
+    const explanations = [
+      k8s.GLOSSARY.find(({ k }) => k === 'readiness')?.d,
+      k8s.PROBE_KINDS.rows.find(([probe]) => probe === '`readiness`')?.[1],
+      k8s.PROBE_STEPS.find(({ k }) => k === 'readiness')?.start,
+    ];
+    for (const text of explanations) {
+      expect(text, 'В EndpointSlice должен быть виден признак неготового адреса').toContain('ready: false');
+    }
+  });
+
   it('неготовый и завершающийся endpoints остаются в том же объекте', () => {
     const source = one(k8s.ENDPOINT_CONDITIONS_CODE);
     expect(source.apiVersion).toBe('discovery.k8s.io/v1');

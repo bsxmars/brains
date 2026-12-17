@@ -169,7 +169,7 @@ export const GLOSSARY: GlossaryTerm[] = [
 ];
 
 export const INTRO_NOTE =
-  'Как Vue узнаёт, что смена имени должна обновить подпись, а смена возраста на неё не влияет?';
+  'Функцию, которую Vue может снова запустить при изменении прочитанных ею данных, называют эффектом.';
 
 export const NAME_CODE = `const user = reactive({ name: 'Аня', age: 20 })
 

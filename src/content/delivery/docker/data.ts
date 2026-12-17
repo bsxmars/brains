@@ -278,7 +278,7 @@ export const BUILD_VARIANTS: BuildVariant[] = [
         total: 0.4,
         steps: [
           { instruction: 'FROM node:22-alpine', what: 'Базовый образ уже на диске', state: 'cached', seconds: 0, bytes: 0 },
-          { instruction: 'WORKDIR /app', what: 'Слой конфига: 0 Б, но звено цепочки', state: 'cached', seconds: 0, bytes: 0 },
+          { instruction: 'WORKDIR /app', what: 'Рабочий каталог. В этом замере 0 Б', state: 'cached', seconds: 0, bytes: 0 },
           { instruction: 'COPY package.json package-lock.json ./', what: 'Списки зависимостей', state: 'cached', seconds: 0, bytes: 30_200 },
           { instruction: 'RUN npm ci --omit=dev', what: '`node_modules` — самый тяжёлый слой', state: 'cached', seconds: 0, bytes: 6_860_000 },
           { instruction: 'COPY . .', what: 'Исходники проекта', state: 'cached', seconds: 0, bytes: 30_500 },
@@ -290,7 +290,7 @@ export const BUILD_VARIANTS: BuildVariant[] = [
         total: 1.1,
         steps: [
           { instruction: 'FROM node:22-alpine', what: 'Базовый образ уже на диске', state: 'cached', seconds: 0, bytes: 0 },
-          { instruction: 'WORKDIR /app', what: 'Слой конфига: 0 Б, но звено цепочки', state: 'cached', seconds: 0, bytes: 0 },
+          { instruction: 'WORKDIR /app', what: 'Рабочий каталог. В этом замере 0 Б', state: 'cached', seconds: 0, bytes: 0 },
           { instruction: 'COPY package.json package-lock.json ./', what: 'Списки зависимостей не менялись — слой из кеша', state: 'cached', seconds: 0, bytes: 30_200 },
           { instruction: 'RUN npm ci --omit=dev', what: '**Установка пережила правку кода** — вот ради чего всё', state: 'cached', seconds: 0, bytes: 6_860_000 },
           { instruction: 'COPY . .', what: 'Изменился один файл — слой пересобран', state: 'rebuilt', seconds: 0.1, bytes: 30_500 },
@@ -302,7 +302,7 @@ export const BUILD_VARIANTS: BuildVariant[] = [
         total: 3.9,
         steps: [
           { instruction: 'FROM node:22-alpine', what: 'Базовый образ уже на диске', state: 'cached', seconds: 0, bytes: 0 },
-          { instruction: 'WORKDIR /app', what: 'Слой конфига: 0 Б, но звено цепочки', state: 'cached', seconds: 0, bytes: 0 },
+          { instruction: 'WORKDIR /app', what: 'Рабочий каталог. В этом замере 0 Б', state: 'cached', seconds: 0, bytes: 0 },
           { instruction: 'COPY package.json package-lock.json ./', what: 'Список зависимостей изменился — слой пересобран', state: 'rebuilt', seconds: 0.2, bytes: 30_200 },
           { instruction: 'RUN npm ci --omit=dev', what: 'Переустановка целиком — и это правильно', state: 'rebuilt', seconds: 2.4, bytes: 6_860_000 },
           { instruction: 'COPY . .', what: 'Пересобран вслед за шагом выше', state: 'rebuilt', seconds: 0, bytes: 30_500 },
@@ -321,7 +321,7 @@ export const BUILD_VARIANTS: BuildVariant[] = [
         total: 0.2,
         steps: [
           { instruction: 'FROM node:22-alpine', what: 'Базовый образ уже на диске', state: 'cached', seconds: 0, bytes: 0 },
-          { instruction: 'WORKDIR /app', what: 'Слой конфига: 0 Б, но звено цепочки', state: 'cached', seconds: 0, bytes: 0 },
+          { instruction: 'WORKDIR /app', what: 'Рабочий каталог. В этом замере 0 Б', state: 'cached', seconds: 0, bytes: 0 },
           { instruction: 'COPY . .', what: 'Ничего не менялось — кеш цел', state: 'cached', seconds: 0, bytes: 30_500 },
           { instruction: 'RUN npm ci --omit=dev', what: '`node_modules`', state: 'cached', seconds: 0, bytes: 6_860_000 },
           { instruction: 'RUN npm run build', what: 'Результат сборки', state: 'cached', seconds: 0, bytes: 3_590 },
@@ -332,7 +332,7 @@ export const BUILD_VARIANTS: BuildVariant[] = [
         total: 3.0,
         steps: [
           { instruction: 'FROM node:22-alpine', what: 'Базовый образ уже на диске', state: 'cached', seconds: 0, bytes: 0 },
-          { instruction: 'WORKDIR /app', what: 'Слой конфига: 0 Б, но звено цепочки', state: 'cached', seconds: 0, bytes: 0 },
+          { instruction: 'WORKDIR /app', what: 'Рабочий каталог. В этом замере 0 Б', state: 'cached', seconds: 0, bytes: 0 },
           { instruction: 'COPY . .', what: 'Изменилась одна строка кода — слой пересобран', state: 'rebuilt', seconds: 0, bytes: 30_500 },
           { instruction: 'RUN npm ci --omit=dev', what: '**Зависимости переустановлены зря** — их никто не менял', state: 'rebuilt', seconds: 2.0, bytes: 6_860_000 },
           { instruction: 'RUN npm run build', what: 'Пересобран вслед за шагом выше', state: 'rebuilt', seconds: 0.5, bytes: 3_590 },
@@ -343,7 +343,7 @@ export const BUILD_VARIANTS: BuildVariant[] = [
         total: 1.9,
         steps: [
           { instruction: 'FROM node:22-alpine', what: 'Базовый образ уже на диске', state: 'cached', seconds: 0, bytes: 0 },
-          { instruction: 'WORKDIR /app', what: 'Слой конфига: 0 Б, но звено цепочки', state: 'cached', seconds: 0, bytes: 0 },
+          { instruction: 'WORKDIR /app', what: 'Рабочий каталог. В этом замере 0 Б', state: 'cached', seconds: 0, bytes: 0 },
           { instruction: 'COPY . .', what: 'Пересобран, как и при правке кода', state: 'rebuilt', seconds: 0, bytes: 30_500 },
           { instruction: 'RUN npm ci --omit=dev', what: 'Переустановка — здесь она хотя бы по делу', state: 'rebuilt', seconds: 1.2, bytes: 6_860_000 },
           { instruction: 'RUN npm run build', what: 'Пересобран вслед за шагом выше', state: 'rebuilt', seconds: 0.2, bytes: 3_590 },
@@ -884,7 +884,7 @@ export const PLAIN_STAGE =
 
 /** Подпись к демо порядка инструкций: что нажимать и куда смотреть. */
 export const ORDER_DEMO_NOTE =
-  'При COPY package*.json до npm ci правка исходников не затрагивает установку зависимостей. При COPY . . до npm ci та же правка меняет вход установки. На двух сохранённых прогонах видно, где впервые расходится кеш.';
+  'После правки исходника найдите первый шаг, который пришлось повторить. Если это `COPY . .` после `npm ci`, переустановка не нужна. Измените список зависимостей, и оба варианта Dockerfile повторят установку.';
 
 /* ──────────────────── Раздел 0 · перед началом ──────────────────── */
 
@@ -932,7 +932,7 @@ export const CACHE_STEPS: { k: string; key: string; verdict: string }[] = [
   {
     k: 'WORKDIR /app',
     key: 'значение — строка `/app`',
-    verdict: 'Не менялась. **Из кеша**, и слой весит 0 Б — меняется только конфиг образа.',
+    verdict: 'Результат взят из кеша. В истории записано 0 Б. Если каталога ещё нет, `WORKDIR` может создать его в файловой системе.',
   },
   {
     k: 'COPY package.json package-lock.json ./',

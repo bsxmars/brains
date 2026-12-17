@@ -222,6 +222,34 @@ describe('мини-планировщик против настоящего sche
     }
   });
 
+  it('срок отсчитывается от постановки задачи после освобождения потока', () => {
+    for (const create of [realScheduler, miniCreate as typeof realScheduler]) {
+      const tasks: { startTime: number; expirationTime: number }[] = [];
+      const run = loadRunner(t.HOST_CODE, t.JOB_CODE, t.SCENARIO_CODE, (host: Host) => {
+        const scheduler = create(host);
+        const schedule = scheduler.scheduleCallback;
+        scheduler.scheduleCallback = (priority, callback, delay) => {
+          const task = schedule(priority, callback, delay);
+          tasks.push(task);
+          return task;
+        };
+        return scheduler;
+      });
+      for (const priority of [2, 3] as const) {
+        tasks.length = 0;
+        run(withPriority(scenario('slice').jobs, 'C', priority));
+        const click = tasks[1];
+        expect(click.startTime).toBe(6);
+        const timeout = t.PRIORITY_ROWS.find((r) => r.n === priority)!.timeout;
+        expect(t.SLICE_NOTE).toContain(`${click.startTime} + ${timeout} = ${click.expirationTime}`);
+      }
+      tasks.length = 0;
+      run(scenario('starve').jobs);
+      expect(tasks[1]).toMatchObject({ startTime: 5, expirationTime: 5005 });
+      expect(t.STARVE_NOTE).toContain(`срок ${tasks[1].expirationTime} мс`);
+    }
+  });
+
   it('ORDER_LOG, SLICE_LOGS — как в тексте', () => {
     expect(fmt(runReal(scenario('order').jobs))).toEqual(t.ORDER_LOG);
     const slice = scenario('slice').jobs;

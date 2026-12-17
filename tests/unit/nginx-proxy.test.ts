@@ -127,6 +127,13 @@ describe('разбор конфига', () => {
 });
 
 describe('модель выбора location против журнала nginx 1.30', () => {
+  it('путь заказа с завершающим слешем в proxy_pass и без него', () => {
+    const uri = '/api/orders';
+    const withoutSlash = loc.parseLocations(t.LOC_CONF.replace('proxy_pass http://backend/;', 'proxy_pass http://backend;'));
+    expect(loc.proxyPath(loc.findLocation(locs, uri), uri)).toBe('/orders');
+    expect(loc.proxyPath(loc.findLocation(withoutSlash, uri), uri)).toBe('/api/orders');
+  });
+
   for (const [name, journal] of [['LOC_JOURNAL', t.LOC_JOURNAL], ['NORM_JOURNAL', t.NORM_JOURNAL]] as const) {
     it(`${name}: location, путь у бэкенда и редирект — как у nginx (${journal.length} адресов)`, () => {
       for (const p of journal) {

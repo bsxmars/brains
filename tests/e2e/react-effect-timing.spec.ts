@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { EFFECTS_TIMING } from '../../src/content/frameworks/react-rerender/data';
-import { TIMING_ROWS } from '../../src/content/frameworks/react-vs-vue/data';
 
 /**
  * Когда выполняется `useEffect` — «Ре-рендеринг в React» (`EFFECTS_TIMING`) и «React против Vue»
@@ -23,7 +21,7 @@ import { TIMING_ROWS } from '../../src/content/frameworks/react-vs-vue/data';
  *
  * React берётся из `node_modules` проекта — CJS-файлы обеих сборок, отданные странице перехватом
  * запроса и связанные крошечным загрузчиком `require` (UMD-сборок у React 19 нет). Сборка сайта
- * и `global-setup` не нужны. Клик — настоящий, через `page.click`: синтетический `dispatchEvent`
+ * нужна только для сверки с текстом уроков. Клик — настоящий, через `page.click`: синтетический `dispatchEvent`
  * React приоритизирует не так, как событие от пользователя.
  */
 
@@ -161,16 +159,20 @@ for (const build of ['production', 'development'] as const) {
 
 /**
  * Связь с текстом. Обе темы обязаны говорить то, что проверено выше: после клика — в той же
- * задаче, до отрисовки. Подстроки — формулировки правки («было: после отрисовки»); вернётся
- * старое — покраснеет здесь.
+ * задаче, до отрисовки. Читаем сами уроки: их data.ts импортируют исходники демо
+ * через ?raw, который обрабатывает Vite при сборке, а не загрузчик Playwright.
  */
-test('темы говорят: после клика useEffect — в той же задаче, до отрисовки', () => {
-  expect(EFFECTS_TIMING, '«Ре-рендеринг в React» перестал говорить про ту же задачу после клика').toContain(
-    'После клика или нажатия клавиши React выполняет его **в той же задаче**',
+test('темы говорят: после клика useEffect — в той же задаче, до отрисовки', async ({ page }) => {
+  await page.goto('/frameworks/react-rerender/');
+  const timing = page.locator('#s1 details').filter({ hasText: 'У useEffect время запуска' });
+  await expect(timing).toContainText(
+    'После клика или нажатия клавиши React выполняет его в той же задаче, что и коммит',
   );
-  const row = TIMING_ROWS.rows.find(([, react]) => react === '`useEffect`');
-  expect(row, 'в TIMING_ROWS пропала строка useEffect').toBeTruthy();
-  expect(row![2], '«React против Vue» разошлась с замером про клик').toContain(
-    'после клика или клавиши — в той же задаче, **до** отрисовки',
+  await page.goto('/frameworks/react-vs-vue/');
+  const row = page.locator('#s4 tbody tr').filter({
+    has: page.getByRole('cell', { name: 'useEffect', exact: true }),
+  });
+  await expect(row.locator('td').nth(2)).toContainText(
+    'после клика или клавиши — в той же задаче, до отрисовки',
   );
 });

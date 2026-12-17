@@ -15,6 +15,7 @@ import {
   LEAK_CODE,
   LEAK_OUT,
   MINI_WATCH_CODE,
+  RACE_NOTE,
   ONCE_CODE,
   ONCE_OUT,
   PAUSE_CODE,
@@ -330,6 +331,8 @@ describe('демо «гонка»: кадры одинаковы на мини-�
 
   it('с очисткой — верный ответ, а старый выброшен', async () => {
     const frames = await runRace(loadMiniWatch(MINI_WATCH_CODE), RACE_CODE, RACE_STEPS);
+    // Обе операции по-прежнему ждут ответа даже после очистки первой.
+    expect(RACE_NOTE).toContain('сам запрос не отменяет');
     expect(frames.map((f) => f.shown)).toEqual(['—', '—', '—', 'результаты по «кот»', 'результаты по «кот»']);
     expect(frames.at(-1)?.log).toEqual(['очистка: запрос «ко» больше не нужен', 'ответ «ко» пришёл — выброшен']);
     expect(frames[2].requests).toEqual([

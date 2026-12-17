@@ -1,4 +1,23 @@
 import { expect, test } from '@playwright/test';
+import {
+  LAYER_SCENE_CODE, LAYER_SCENE_HTML, LAYER_SCENE_STEPS, LIBRARY_UPDATE,
+} from '../../src/content/render/css-cascade/data';
+
+test('цвет кнопки до и после обновления библиотеки зависит от первого объявления слоёв', async ({ page }) => {
+  const color = async (css: string) => {
+    await page.setContent(`<!doctype html><style>${css}</style>${LAYER_SCENE_HTML}`);
+    return page.locator('#panel .btn').evaluate((el) => getComputedStyle(el).color);
+  };
+  const updated = LAYER_SCENE_CODE + '\n' + LIBRARY_UPDATE;
+  const gray = 'rgb(128, 128, 128)';
+  expect(await color(LAYER_SCENE_CODE)).toBe('rgb(255, 0, 0)');
+  expect(await color(updated)).toBe(gray);
+  for (const step of LAYER_SCENE_STEPS) {
+    const css = step.prepend ? step.code + '\n' + updated : updated + '\n' + step.code;
+    expect(await color(css), step.k).toBe(step.result === 'синяя' ? 'rgb(0, 0, 255)' : gray);
+    if (step.prepend) expect(await color(updated + '\n' + step.code), step.k).toBe(gray);
+  }
+});
 
 test('демо наследования показывает значения для образца и его родителя', async ({ page }) => {
   await page.goto('/render/css-cascade/#s3');

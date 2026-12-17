@@ -235,11 +235,16 @@ describe('словарь не спорит с WebGL 2', () => {
 });
 
 describe('гонка без атомиков: подпись не спорит с прогонами', () => {
-  it('«в сотни раз меньше» — только про видеокарту: программный адаптер насчитал 47 283 из 65 536', () => {
+  it('различает два замера Chromium и не обещает воспроизводимый результат гонки', () => {
     const mdx = readFileSync('src/content/render/webgpu/index.mdx', 'utf8').replace(/\s+/g, ' ');
-    expect(mdx).toContain('сумма по корзинам у вас будет меньше верной — на видеокарте в сотни раз.');
-    expect(65_536 / 47_283).toBeLessThan(2);
-    expect(65_536 / 364).toBeGreaterThan(100);
+    // У программного адаптера потери меньше чем вдвое. У Metal — в сотни раз.
+    const sample = mdx.match(/вместо ([\d ]+) получилось ([\d ]+) на Metal и ([\d ]+) на SwiftShader/);
+    expect(sample, 'нужны эталон и оба замера без atomicAdd').toBeTruthy();
+    const values = sample!.slice(1).map((value) => Number(value.replaceAll(' ', '')));
+    expect(values).toEqual([65_536, 364, 47_283]);
+    expect(values[0] / values[2]).toBeLessThan(2);
+    expect(values[0] / values[1]).toBeGreaterThan(100);
+    expect(mdx).toContain('результат может меняться');
   });
 });
 

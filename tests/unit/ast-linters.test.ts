@@ -437,6 +437,23 @@ describe('своё правило: учебный verify против ESLint', (
     ]);
   });
 
+  it('typeof ограничивает правую часть && строками, а правило проверяет сравнение отдельно', () => {
+    const compileDiscount = (source: string) =>
+      new Function(source.replace('export ', '') + '\nreturn discount;')() as (price: number, code: unknown) => number;
+    const discount = compileDiscount(t.DISCOUNT_CODE);
+    expect(discount(100, 'SALE')).toBe(90);
+    // Без проверки typeof объект привёлся бы к строке и тоже дал скидку.
+    const coupon = { toString: () => 'SALE' };
+    expect(discount(100, coupon)).toBe(100);
+    const unguarded = t.DISCOUNT_CODE.replace("'string' == typeof code && ", '');
+    expect(compileDiscount(unguarded)(100, coupon)).toBe(90);
+    for (const code of [t.DISCOUNT_CODE, unguarded]) {
+      const reports = linter.verify(code, demoConfig).filter((m) => m.ruleId === 'demo/no-loose-eq');
+      expect(reports.at(-1)?.fix).toBeUndefined();
+      expect(reports.at(-1)?.column).toBe(code.split('\n')[2].lastIndexOf('==') + 1);
+    }
+  });
+
   it('fix без meta.fixable — исключение с текстом из RULE_PARTS', () => {
     const bad: EslintRule.RuleModule = {
       create: (ctx) => ({ Identifier: (n) => ctx.report({ node: n, message: 'x', fix: (f) => f.replaceText(n, 'y') }) }),

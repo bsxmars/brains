@@ -414,9 +414,14 @@ describe('Zustand в React: useStore из темы против create из zust
       const { el, root } = mount(h('div', null, h(Counter), h(Name), h(Whole), h(Summary)));
       expect(el.textContent, name).toBe('0Аня00/1');
       const got: number[][] = [];
-      for (const [, a] of SEQUENCE) {
+      for (const [action, a] of SEQUENCE) {
         renders.fill(0);
         flushSync(() => useApp.setState(a));
+        if (action === 'sameCount') {
+          // На схеме Counter читает число, Whole получает весь объект.
+          expect(renders, name).toEqual([0, 0, 1, 0]);
+          expect(el.querySelector('p')?.textContent).toBe('1');
+        }
         got.push([...renders]);
       }
       expect(got, name).toEqual(t.REACT_RENDERS.map((r) => r.renders));

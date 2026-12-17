@@ -471,10 +471,16 @@ describe('два независимых ремонта одного выраже
     expect(t.MECHANISM_DIAGRAM.nodes.find((node) => node.id === 'api')?.detail).toContain('es.array.at');
   });
 
-  it('пустая ветка скрывает отсутствие API', () => {
+  it('null пропускает вызов at, а пустой массив требует метод', () => {
     const code = t.TWO_REPAIRS_CODE.replace('[10, 20]', 'null');
-    const context = vm.createContext({ console: { log: (value: unknown) => expect(value).toBeUndefined() } });
-    vm.runInContext('delete Array.prototype.at;', context);
-    expect(() => vm.runInContext(env(code, 'safari 13').code, context)).not.toThrow();
+    const log: unknown[] = [];
+    function runWithoutAt(source: string) {
+      const context = vm.createContext({ console: { log: (value: unknown) => log.push(value) } });
+      vm.runInContext('delete Array.prototype.at;', context);
+      vm.runInContext(env(source, 'safari 13').code, context);
+    }
+    runWithoutAt(code);
+    expect(log).toEqual([undefined]);
+    expect(() => runWithoutAt(t.TWO_REPAIRS_CODE.replace('[10, 20]', '[]'))).toThrow(/at is not a function/);
   });
 });

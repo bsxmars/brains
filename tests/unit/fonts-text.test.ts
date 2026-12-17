@@ -95,6 +95,17 @@ describe('подгонка запасного шрифта', () => {
     expect(t.CLS_ROWS.find((r) => r.k === 'только ширина')!.css).toContain(ov['size-adjust']);
   });
 
+  it('при замене Georgia на Newsreader исчезает одна строка и кнопка поднимается на её высоту', () => {
+    const row = t.CLS_ROWS.find((r) => r.css === '`line-height: 1.5`')!;
+    const line = w18.size * 1.5;
+    expect(row.pH).toBe(`${7 * line} → ${6 * line}`);
+    const [before, after] = row.cta.split(' → ').map(Number);
+    expect(before - after).toBe(line);
+    // В подписи раньше был перепутан порядок запасного и загруженного шрифтов.
+    expect(t.CLS_NOTE).toMatch(/Georgia.*семь строк.*Newsreader.*шесть/);
+    expect(t.CLS_NOTE).toContain(`с ${before} до ${after} px`);
+  });
+
   it('высота строки запасного после подгонки равна высоте строки Newsreader', () => {
     const m = t.NEWSREADER_METRICS;
     const size = parseFloat(ov['size-adjust']) / 100;

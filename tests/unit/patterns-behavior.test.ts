@@ -92,7 +92,9 @@ describe('раздел 3 · команда', () => {
 
   it('«как было», запомненное при создании, откатывает через шаг', async () => {
     checkPage(t.COMMAND_CAPTURE_CODE);
-    expect(await execute(t.COMMAND_CAPTURE_CODE)).toEqual(t.COMMAND_CAPTURE_OUT);
+    const names = await execute(t.COMMAND_CAPTURE_CODE);
+    expect(names).toEqual(t.COMMAND_CAPTURE_OUT);
+    expect(t.UNDO_ROWS.map(row => row.slice(1))).toEqual(names.map(name => [name, name]));
   });
 
   it('замыкание не сериализуется, экземпляр теряет методы, объект-данные проходит', async () => {
@@ -230,5 +232,24 @@ describe('практический контракт', () => {
   it('переход игнорирует устаревший ответ и подтверждает свою попытку', async () => {
     checkPage(t.PRACTICE_CODE);
     expect(await execute(t.PRACTICE_CODE)).toEqual(t.PRACTICE_OUT);
+  });
+
+  it('поздний отказ и повторное завершение не сбрасывают состояние редактора', async () => {
+    const code = t.PRACTICE_CODE + `
+console.log(transition(pending, { type: 'rejected', requestId: 1 }) === pending);
+console.log(transition(state, { type: 'rejected', requestId: 2 }) === state);
+console.log(transition(state, { type: 'resolved', requestId: 2 }) === state);`;
+    checkPage(code);
+    expect((await execute(code)).slice(-3)).toEqual([true, true, true]);
+  });
+
+  it('у переданного метода в EventTarget получателем становится цель события', () => {
+    const target = new EventTarget();
+    const receivers: unknown[] = [];
+    const cmd = { execute() { receivers.push(this); } };
+    target.addEventListener('save', cmd.execute);
+    target.dispatchEvent(new Event('save'));
+    expect(receivers).toHaveLength(1);
+    expect(receivers[0]).toBe(target);
   });
 });
