@@ -43,7 +43,6 @@ import {
   UV_RUN_SHAPE,
   UV_RUN_NOTE,
   PHASE_ROWS,
-  PLAIN_TWO_QUEUES,
   LOOP_PRELUDE,
   LOOP_CODE,
   LOOP_SCENARIOS,
@@ -56,7 +55,6 @@ import {
   TIMER_ROWS,
   TIMER_NOTE,
   RACE_FACTS,
-  PLAIN_POLL,
   POLL_RULES,
   POLL_NOTE,
   IDLE_CODE,
@@ -93,23 +91,23 @@ import {
 
   <Plain text={PLAIN_LOOP} />
 
-  <Disclosure title="Фазы, задачи и очереди Node">
-    <Glossary items={GLOSSARY} />
-  </Disclosure>
+  <Glossary items={GLOSSARY} title="Фазы, задачи и очереди Node" />
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="Оборот цикла — это функция uv_run"
-  lead="Node запускает `uv_run` и ждёт, пока она вернётся. Внутри — цикл `while`, в котором фазы вызываются одна за другой. Порядок фаз — это просто порядок строк в этой функции."
+  title="Почему после `fs.stat` вызов `setImmediate` опережает таймер"
+  lead="Функция `uv_run` из libuv может выполнить много оборотов цикла. На каждом обороте после обработки ввода-вывода (poll) наступает очередь `setImmediate` (check). Лишь затем libuv проверяет таймеры."
 >
-  Поставим все четыре вида работы внутри одного колбэка `fs.stat` в CommonJS.
+  У обработчика `fs.stat` есть ещё два способа отложить работу. Где в выводе появятся `nextTick` и микрозадачи?
 
   <CodeBlock code={FIRST_IO_CODE} />
   <CodeBlock lang="text" tone="ok" code={FIRST_IO_OUT.join('\n')} />
 
-  Сначала Node выполняет `tick`. Затем идут микрозадачи `micro1` и `micro2`. Первая ставит `late-tick`, но он ждёт, пока закончится текущий обход микрозадач. Только после этого Node возвращается к фазам цикла. После poll наступает check с `immediate`, а затем срабатывает таймер.
+  1. **Обработчик файла** печатает `io`, ставит остальную работу в очереди и возвращает управление Node.
+  2. **Перед возвратом в libuv** Node выполняет `tick`, затем V8 запускает `micro1` и `micro2`. Вызов `nextTick` из `micro1` не прерывает микрозадачи, поэтому `late-tick` идёт после `micro2`.
+  3. **В фазе check** печатается `immediate`. Если таймер уже готов, `timeout` появится в конце этого же оборота. Иначе он дождётся следующей проверки.
 
   <Disclosure title="Сокращённый исходник uv_run и справочник фаз">
   <Card title="Скелет uv_run" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
@@ -130,16 +128,14 @@ import {
   />
 
   </Disclosure>
-
-  <Plain text={PLAIN_TWO_QUEUES} />
 </Section>
 
 <Section
   id="s2"
   eyebrow="Раздел 2 · демо"
   eyebrowTone="demo"
-  title="Модель оборота против настоящего Node"
-  lead="В модели можно проследить, на каком шаге запустится таймер, обработчик `fs.stat` или `setImmediate`. Для них заданы виртуальные часы и момент готовности ввода-вывода. В настоящем Node готовность зависит ещё и от операционной системы."
+  title="Как момент запуска меняет порядок вывода"
+  lead="Сравните два варианта с одинаковой работой в 5 мс. Если занять поток после `setTimeout`, к первой проверке таймер уже готов. Если выполнить ту же работу до `setTimeout`, отсчёт ещё не начался и первым может оказаться `setImmediate`."
 >
   <Disclosure title="Полные исходники модели и общая шапка сценариев">
   <Card title="Общая шапка сценариев" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
@@ -155,8 +151,6 @@ import {
   </Card>
 
   </Disclosure>
-
-  ### Сценарии по кругам
 
   <LoopLab client:visible code={LOOP_CODE} scenarios={LOOP_SCENARIOS} caption={LOOP_DEMO_NOTE} />
 </Section>
@@ -185,13 +179,13 @@ import {
 
   </Disclosure>
 
+  ### Что меняется, если `nextTick` поставил ещё один `nextTick`
+
   <CodeBlock code={NEXTTICK_CODE} />
 
   <Md text={NEXTTICK_NOTE} />
 
   ### Голодание цикла: nextTick против setImmediate
-
-  Если каждый `nextTick` добавляет следующий, цикл не может перейти к готовым таймерам и сетевым событиям. Это называют голоданием. Перенос следующего шага в `setImmediate` даёт циклу возможность продолжить работу.
 
   <Card tone="warn" pad={18} radius={5} gap={11} size={15.5} lh={1.6} text={STARVE_NOTE} />
 </Section>
@@ -228,11 +222,9 @@ import {
 <Section
   id="s5"
   eyebrow="Раздел 5"
-  title="Poll: сколько цикл спит"
-  lead="Перед poll libuv считает таймаут — сколько можно ждать ОС, ничего не упустив. Таймаут ноль значит «заглянуть и дальше», минус один — «спать, пока не разбудят»."
+  title="Как долго poll может ждать данные"
+  lead="Если ближайший таймер должен сработать через 10 мс, libuv может ждать данные до 10 мс. Если данные придут раньше, ожидание закончится сразу. А если уже запланирован `setImmediate`, poll только проверит готовые события и передаст управление дальше."
 >
-  <Plain text={PLAIN_POLL} />
-
   <Table
     head={['что есть у цикла', 'таймаут poll']}
     rows={POLL_RULES.map((r) => [r.k, r.v])}
@@ -264,7 +256,7 @@ import {
   id="s6"
   eyebrow="Раздел 6 · демо"
   eyebrowTone="demo"
-  title="Пул потоков: кто в нём ждёт"
+  title="Почему таймер сработал, а чтение файла ждёт"
   lead="В пуле libuv по умолчанию четыре потока; его используют разные подсистемы и worker_threads одного процесса. Занятый пул может задерживать файловую операцию при свободном цикле событий. В эксперименте конкуренция видна по порядку завершения задач."
 >
   <Plain text={PLAIN_POOL} />
@@ -272,7 +264,8 @@ import {
   <Card title="Пул из одного потока, занятый хешем" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={POOL_PROBE_CODE} size={11.5} lh={1.65} pad="14px 16px" />
 
-    <CodeBlock lang="text" code={'$ UV_THREADPOOL_SIZE=1 node probe.cjs\n' + POOL_PROBE_OUT.join('\n')} size={11.5} lh={1.65} pad="14px 16px" />
+    <CodeBlock lang="shellsession" code={'$ UV_THREADPOOL_SIZE=1 node probe.cjs'} />
+    <CodeBlock lang="text" tone="ok" code={POOL_PROBE_OUT.join('\n')} size={11.5} lh={1.65} pad="14px 16px" />
 
     <CardNote tone="prose">
       <Md text={POOL_PROBE_NOTE} />

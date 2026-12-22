@@ -4,12 +4,13 @@ import { inlineMd } from '@/shared/lib/format';
 interface Props {
   title: string;
   id?: string;
+  class?: string;
 }
 
-const { title, id } = Astro.props;
+const { title, id, class: className } = Astro.props;
 ---
 
-<details class="disclosure">
+<details class:list={['disclosure', className]}>
   <summary set:html={inlineMd(title)} />
   <!-- Якорь внутри details раскрывает пример при переходе по прямой ссылке. -->
   <div id={id} class="disclosure__content"><slot /></div>

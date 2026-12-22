@@ -58,9 +58,6 @@ import {
   ORDER_NOTE,
   PITFALLS,
   PLAIN_HYDRATION,
-  PLAIN_LAZY,
-  PLAIN_MISMATCH,
-  PLAIN_SSR,
   PLAIN_STREAM,
   REACT_ORDER_CODE,
   RELATED,
@@ -83,11 +80,11 @@ import {
   STREAM_VUE_CODE,
   STREAM_VUE_NOTE,
   VUE_ORDER_CODE,
-  TIME_SCENE_CODE, TIME_SCENE_NOTE, TIME_STEPS, EXT_SCENE_CODE, EXT_STEPS, PLAIN_EXT,
+  TIME_SCENE_CODE, TIME_STEPS, EXT_SCENE_CODE, EXT_STEPS,
 } from './data';
 
 <Section variant="intro" eyebrow="До первого клика" lead={INTRO_NOTE}>
-  <Glossary items={GLOSSARY} />
+  <Glossary items={GLOSSARY} title="Термины серверного рендеринга" />
 </Section>
 
 <Section
@@ -96,9 +93,7 @@ import {
   title="Что отдаёт сервер"
   lead="Вызов `renderToString` возвращает строку HTML. В ней есть заголовок заказа и начальное число на кнопке. Обработчик нажатия и его локальные переменные в строку не попадают."
 >
-  <Plain text={PLAIN_SSR} />
-
-  ### Сквозной пример
+  ### Карточка заказа в React и Vue
 
   <CardGrid min={300} gap={16} align="start">
     <Card title="React" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
@@ -118,15 +113,15 @@ import {
 
   <CardGrid min={300} gap={16} align="start">
     <Card label="React · renderToString" labelSize={12.5} pad={16} radius={4} gap={9}>
-      <CodeBlock code={SERVER_HTML.react} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
+      <CodeBlock lang="html" code={SERVER_HTML.react} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
     </Card>
 
     <Card label="React · с boundary: true" labelSize={12.5} pad={16} radius={4} gap={9}>
-      <CodeBlock code={SERVER_HTML.reactBoundary} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
+      <CodeBlock lang="html" code={SERVER_HTML.reactBoundary} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
     </Card>
 
     <Card label="Vue · renderToString" labelSize={12.5} pad={16} radius={4} gap={9}>
-      <CodeBlock code={SERVER_HTML.vue} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
+      <CodeBlock lang="html" code={SERVER_HTML.vue} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
     </Card>
   </CardGrid>
 
@@ -149,7 +144,7 @@ import {
   id="s2"
   eyebrow="Раздел 2 · демо"
   eyebrowTone="demo"
-  title="Гидратация: фреймворк забирает готовые узлы"
+  title="Как готовая кнопка начинает считать нажатия"
   lead="При первом рендере в браузере React или Vue сверяет ожидаемую разметку с существующими узлами DOM. Если они совпали, приложение использует те же узлы. Так можно подключить обработчик к кнопке, сохранив сам элемент."
 >
   <Plain text={PLAIN_HYDRATION} />
@@ -158,17 +153,15 @@ import {
 
   <Disclosure title="Журнал вызовов во время гидратации">
 
-  ### В каком порядке всё вызывается
-
   <CardGrid min={300} gap={16} align="start">
     <Card title="React" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
       <CodeBlock code={HYDRATE_ORDER_REACT} size={11.5} lh={1.7} pad="14px 16px" />
-      <CodeBlock code={HYDRATE_ORDER_LOG.react.join('\n')} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
+      <CodeBlock lang="text" code={HYDRATE_ORDER_LOG.react.join('\n')} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
     </Card>
 
     <Card title="Vue" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
       <CodeBlock code={HYDRATE_ORDER_VUE} size={11.5} lh={1.7} pad="14px 16px" />
-      <CodeBlock code={HYDRATE_ORDER_LOG.vue.join('\n')} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
+      <CodeBlock lang="text" code={HYDRATE_ORDER_LOG.vue.join('\n')} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
     </Card>
   </CardGrid>
 
@@ -178,7 +171,7 @@ import {
 
   </Disclosure>
 
-  ### Демо: сервер отдал — гидратация
+  ### Что меняет первый клик
 
   <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={DEMO_NOTE} />
 
@@ -193,49 +186,35 @@ import {
   title="Что сохранится, если HTML и первый рендер разошлись"
   lead="Сервер показал в заказе `12:00:00`. Через три секунды тот же код в браузере вернул `12:00:03`. Чтобы понять последствия, проверьте отдельно, какой текст остался на экране и сохранился ли сам элемент `time`. Расхождение в атрибуте `class` может дать другой результат."
 >
-  <Plain text={PLAIN_MISMATCH} />
+  ### Время разошлось: три исхода
+
+  <CodeBlock lang="text" code={TIME_SCENE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
+
+  <CardGrid min={290} gap={14} align="start">
+    {TIME_STEPS.map((b) => (
+      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
+        <Md text={b.what} />
+      </Card>
+
+    ))}
+
+  </CardGrid>
 
   <Callout size={17} lh={1.55} pad="20px 22px">
     <Md text={MISMATCH_NOTE} />
   </Callout>
 
-  ### Время разошлось: три исхода
+  ### Почему вставка одного элемента привела к замене кнопки во Vue
 
-  <CodeBlock lang="jsx" code={TIME_SCENE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
-
-  <Md text={TIME_SCENE_NOTE} />
-
-  <CardGrid min={290} gap={14} align="start">
-    {TIME_STEPS.map((b) => (
-      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Когда:** ${b.when}.`} />
-        <Md text={b.what} />
-        <Md text={`**Затраты и ограничения:** ${b.cost}`} />
-      </Card>
-
-    ))}
-
-  </CardGrid>
-
-  ### Лишний узел: почему Vue заменяет всё, что стоит после него
+  Расширение браузера добавило кнопку перевода в виде `span` сразу после заголовка. Vue сверяет элементы по порядку.
 
   <CodeBlock lang="text" code={EXT_SCENE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
 
-  <CardGrid min={290} gap={14} align="start">
-    {EXT_STEPS.map((b) => (
-      <Card title={b.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6}>
-        <Md text={`**Когда:** ${b.when}.`} />
-        <Md text={b.what} />
-        <Md text={`**Затраты и ограничения:** ${b.cost}`} />
-      </Card>
+  <NumberedList items={EXT_STEPS} />
 
-    ))}
+  ### Что изменится, если разошёлся только класс
 
-  </CardGrid>
-
-  <Plain text={PLAIN_EXT} />
-
-  ### Что показало демо на трёх расхождениях
+  У того же заказа сервер указал `class="day"`, а приложение ожидает `night`. Обе библиотеки оставили в документе `day`. Кнопка при этом уже считает нажатия. Работающий обработчик ещё не означает, что весь DOM совпадает с первым рендером.
 
   <Table
     head={MISMATCH_TABLE.head}
@@ -292,7 +271,7 @@ import {
   id="s4"
   eyebrow="Раздел 4"
   title="Стриминг: каркас сейчас, остальное потом"
-  lead="Карточка заказа готова, отзывы ещё загружаются. В примере React отправляет каркас с заглушкой, затем досылает отзывы и скрипт для их вставки. В потоке Vue разметка идёт по порядку, поэтому ожидание отзывов задерживает и следующий за ними фрагмент."
+  lead="На странице товара отзывы ещё загружаются, а заголовок и подвал готовы. Когда читатель увидит подвал? В этом примере React отправляет его сразу вместе с заглушкой для отзывов. Vue передаёт разметку по порядку, поэтому подвал придёт только после отзывов."
 >
   <Plain text={PLAIN_STREAM} />
 
@@ -303,7 +282,7 @@ import {
   <Disclosure title="Маркеры и вставка досланного HTML React">
 
   <Card label="первый кусок ответа — дословно" labelSize={12.5} pad={16} radius={4} gap={9}>
-    <CodeBlock code={STREAM_REACT_SHELL} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
+    <CodeBlock lang="html" code={STREAM_REACT_SHELL} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
   </Card>
 
   <Card title="Что происходит дальше" titleSize={17} pad={20} gap={13}>
@@ -319,7 +298,7 @@ import {
   <CodeBlock code={STREAM_VUE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
 
   <Card label="что получил res, по кускам" labelSize={12.5} pad={16} radius={4} gap={9}>
-    <CodeBlock code={STREAM_VUE_CHUNKS.join('\n')} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
+    <CodeBlock lang="text" code={STREAM_VUE_CHUNKS.join('\n')} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
   </Card>
 
   <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={STREAM_VUE_NOTE} />
@@ -343,17 +322,15 @@ import {
   id="s5"
   eyebrow="Раздел 5"
   title="Ленивая гидратация и острова"
-  lead="Не всё на странице нужно оживлять сразу. Vue 3.5 умеет откладывать гидратацию отдельного компонента до наступления условия, а острова откладывают ещё и загрузку его кода."
+  lead="Загрузка модуля и запуск компонента могут происходить в разное время. В примере Vue 3.5 начинает загружать код отзывов при монтировании родителя, а гидратацию откладывает до клика."
 >
-  <Plain text={PLAIN_LAZY} />
-
   <CardGrid min={300} gap={16} align="start">
     <Card title="Vue 3.5 · hydrateOnInteraction" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
       <CodeBlock code={LAZY_VUE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
     </Card>
 
     <Card label="журнал: монтирование, пауза, клик по кнопке отзывов" labelSize={12.5} pad={16} radius={4} gap={9}>
-      <CodeBlock code={LAZY_VUE_LOG.join('\n')} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
+      <CodeBlock lang="text" code={LAZY_VUE_LOG.join('\n')} tone="ok" size={11.5} lh={1.7} pad="12px 14px" />
     </Card>
   </CardGrid>
 

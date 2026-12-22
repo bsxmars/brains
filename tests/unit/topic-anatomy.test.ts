@@ -106,8 +106,9 @@ describe('анатомия темы: обязательные блоки у ка
     });
 
     it('есть словарь, и он выведен в теме', () => {
-      const declared = /\bGLOSSARY(_CARDS)?\b/.test(topic.data);
-      const rendered = /\bGLOSSARY(_CARDS)?\b/.test(topic.mdx);
+      const declared = /\bGLOSSARY\b/.test(topic.data);
+      const intro = topic.mdx.split('variant="intro"')[1]?.split('</Section>')[0] ?? '';
+      const rendered = /<Glossary\b[^>]*\bitems=\{GLOSSARY\b/.test(intro);
 
       expect(
         declared,
@@ -116,8 +117,7 @@ describe('анатомия темы: обязательные блоки у ка
       ).toBe(true);
       expect(
         rendered,
-        `${topic.id}: GLOSSARY объявлен, но в index.mdx не выведен — данные есть, ` +
-          'а читатель их не видит.',
+        `${topic.id}: во вводном разделе нужен <Glossary items={GLOSSARY} />.`,
       ).toBe(true);
     });
 

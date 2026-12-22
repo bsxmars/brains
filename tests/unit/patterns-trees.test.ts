@@ -108,6 +108,17 @@ describe('раздел 3 · итератор', () => {
     expect(await execute(t.NATIVE_ITER_CODE)).toEqual(t.NATIVE_ITER_OUT);
   });
 
+  it('только обход живого массива увидит новую задачу после создания итераторов', async () => {
+    const probe = t.NATIVE_ITER_CODE + `
+const live = list[Symbol.iterator]();
+const snapshot = list.byPriority();
+list.add(new Task(2));
+console.log(show(live));
+console.log(show(snapshot));`;
+    checkPage(probe);
+    expect(await execute(probe)).toEqual([...t.NATIVE_ITER_OUT, '8,1,3,2', '1,3,8']);
+  });
+
   it('помощники итераторов есть в Node без флагов', () => {
     expect(typeof Iterator.prototype.filter).toBe('function');
     expect(typeof Iterator.prototype.find).toBe('function');

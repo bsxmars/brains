@@ -18,6 +18,7 @@ import {
   FORCE_GC_NOTE,
   FORCE_GC_OUT,
   GC_TOKENS,
+  GCLINE_DEMO_NOTE,
   IDLE_PROBE_OUT,
   MODEL_CARDS,
   OUTSIDE,
@@ -25,6 +26,7 @@ import {
   SEMI_SPACE_NOTE,
   SPACE_NAMES,
   SPACE_NOTE,
+  THREAD_PROBE,
   THREAD_PROBE_OUT,
   TRIAGE_STAMPS,
   ALLOCATOR_PROBE,
@@ -482,13 +484,20 @@ describe('тонкое место «по потоку» · memoryUsage счит�
     expect(inWorker.external / MB).toBeGreaterThan(drift * 2);
   });
 
-  it('вывод, показанный в теме, утверждает ровно эти три отношения', () => {
-    /**
-     * Литерал `THREAD_PROBE_OUT` — картинка замера, и разойтись с движком она может молча.
-     * Поэтому из неё вынимаются те же три отношения и проверяются как утверждения:
-     * rss совпадает, heapUsed и arrayBuffers — нет.
-     */
-    const rows = THREAD_PROBE_OUT.trim()
+  function runMemoryProbe() {
+    const dir = mkdtempSync(join(tmpdir(), 'lesson-memory-'));
+    try {
+      const file = join(dir, 'memory.mjs');
+      writeFileSync(file, THREAD_PROBE);
+      return execFileSync(process.execPath, [file], { encoding: 'utf8', timeout: 15_000 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it.each(['замер в теме', 'запуск memory.mjs'])('%s · общий rss и локальные куча и буфер', (mode) => {
+    const output = mode === 'замер в теме' ? THREAD_PROBE_OUT : runMemoryProbe();
+    const rows = output.trim()
       .split('\n')
       .map((line) => {
         const m = line.match(/rss\s+([\d.]+)\s+heapUsed\s+([\d.]+)\s+arrayBuffers\s+([\d.]+)/);
@@ -502,6 +511,7 @@ describe('тонкое место «по потоку» · memoryUsage счит�
     expect(Math.abs(shownWorker.rss - shownMain.rss) / shownWorker.rss).toBeLessThan(0.05);
     expect(shownWorker.heapUsed).toBeGreaterThan(shownMain.heapUsed * 5);
     expect(shownWorker.arrayBuffers).toBeGreaterThan(shownMain.arrayBuffers + 50);
+    expect(shownWorker.arrayBuffers - shownMain.arrayBuffers).toBeCloseTo(64, 0);
   });
 
   it('поле scope в схеме расставлено согласно замеру', () => {
@@ -830,6 +840,13 @@ describe('--trace-gc · строка разобрана по тем кускам
     const starred = GC_TOKENS.filter((t) => t.star);
     expect(starred).toHaveLength(1);
     expect(starred[0].t).toContain('MB');
+    // Подпись объясняет разницу между объёмом объектов до и после одной сборки.
+    const before = parseFloat(GC_TOKENS[GC_TOKENS.indexOf(starred[0]) - 2].t);
+    const after = parseFloat(starred[0].t);
+    for (const mib of [before, after, before - after]) {
+      expect(GCLINE_DEMO_NOTE).toContain(mib.toFixed(1).replace('.', ',') + ' МБ');
+    }
+    expect(starred[0].use).toContain('после прогрева');
   });
 
   it('у каждого кликабельного куска есть и объяснение, и польза', () => {

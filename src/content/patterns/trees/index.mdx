@@ -38,9 +38,9 @@ import {
   PATTERN_ROWS,
   PLAIN_COMPOSITE,
   COMPOSITE_CODE,
-  COMPOSITE_NOTES,
+  COMPOSITE_NOTE,
   UNION_CODE,
-  UNION_NOTES,
+  UNION_NOTE,
   DOM_CODE,
   DOM_NOTE,
   PLAIN_ITERATOR,
@@ -50,7 +50,6 @@ import {
   NATIVE_ITER_NOTES,
   CURSOR_NOTE,
   WALK_CODE,
-  WALK_NOTES,
   FLAT_CODE,
   SEARCH_ROWS,
   PLAIN_CALL_STACK,
@@ -58,6 +57,7 @@ import {
   COST_CODE,
   DEEP_NOTES,
   MENU_CODE,
+  MENU_DEPTH_NOTE,
   GEN_TYPE_CODE,
   TYPES_NOTES,
   PITFALLS,
@@ -68,7 +68,7 @@ import {
 <Section variant="intro" eyebrow="Деревья в JS" gap={24}>
   <Plain text={PLAIN_TREE} />
 
-  <Glossary items={GLOSSARY} />
+  <Glossary items={GLOSSARY} title="Термины для обхода деревьев" />
 </Section>
 
 <Section
@@ -94,25 +94,22 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="Компоновщик"
-  lead="Товар возвращает цену. Коробка складывает цены содержимого, а магазин добавляет доставку. Любому из этих узлов можно задать один вопрос — сколько он стоит целиком?"
+  lead="Дадим товару, коробке и магазину общую операцию `price`. Товар сразу возвращает цену. Коробка вызывает `price` для каждого вложенного предмета, а магазин ещё и прибавляет доставку."
 >
   <Plain text={PLAIN_COMPOSITE} />
 
-  <Disclosure title="Классы товара и коробки с общим методом">
-    <CodeBlock lang="ts" code={COMPOSITE_CODE} size={11} lh={1.7} pad="16px 18px" />
+  <CodeBlock lang="ts" code={UNION_CODE} />
+
+  **Откуда взялись недостающие 30?** Функция `price` доходит до второй коробки и вызывает `sum` для её содержимого. Там пакет, поэтому `sum` снова вызывает `price`. У плёнки уже есть цена. Число 30 возвращается через пакет и коробку к магазину.
+
+  В первой коробке мышь и наушники стоят 500. Вместе с ноутбуком, плёнкой и доставкой получается `1000 + 500 + 30 + 100 = 1630`.
+
+  <Md text={UNION_NOTE} />
+
+  <Disclosure title="Что меняется, если каждый узел сам вычисляет цену методом `getPrice`">
+    <CodeBlock lang="ts" code={COMPOSITE_CODE} />
+    <Md text={COMPOSITE_NOTE} />
   </Disclosure>
-
-  <Card title="Что можно делать с листом и контейнером" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={COMPOSITE_NOTES} size={14.5} />
-  </Card>
-
-  ### Дерево из обычных объектов
-
-  <CodeBlock lang="ts" code={UNION_CODE} size={11} lh={1.7} pad="16px 18px" />
-
-  <Card title="Как добавить операцию или вид узла" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={UNION_NOTES} size={14.5} />
-  </Card>
 
   ### DOM — готовый компоновщик
 
@@ -129,21 +126,16 @@ import {
 >
   <Plain text={PLAIN_ITERATOR} />
 
-  <Disclosure title="Как устроены current(), next() и сортировка задач">
-    <CodeBlock lang="tsx" code={COURSE_ITER_CODE} size={11} lh={1.7} pad="16px 18px" />
-  </Disclosure>
+  <CodeBlock lang="ts" code={NATIVE_ITER_CODE} />
 
-  <Card tone="err" title="Какие ошибки возникают при смене позиции" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  **Почему в конце получилось «3 и 1»?** У `a` и `b` свои позиции. Первый вызов `a.next()` уже забрал задачу с приоритетом 1. Второй дошёл до 3. Итератор `b` только начал обход и вернул 1.
+
+  <NumberedList items={NATIVE_ITER_NOTES} size={14.5} />
+
+  <Disclosure title="Как самописный итератор меняет список и пропускает первую задачу">
+    <CodeBlock lang="ts" code={COURSE_ITER_CODE} />
     <NumberedList items={COURSE_ITER_NOTES} size={14.5} />
-  </Card>
-
-  ### Независимые обходы через Symbol.iterator
-
-  <CodeBlock lang="tsx" code={NATIVE_ITER_CODE} size={11} lh={1.7} pad="16px 18px" />
-
-  <Card title="Что дал протокол" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={NATIVE_ITER_NOTES} size={14.5} />
-  </Card>
+  </Disclosure>
 
   <Card tone="dim" color="tone" pad="16px 18px" radius={4} size={15.5} lh={1.6} text={CURSOR_NOTE} />
 </Section>
@@ -156,13 +148,11 @@ import {
 >
   ### Рекурсивный генератор
 
-  Для заказа из раздела [«Компоновщик»](#s2) цены товаров дают 1530. Доставка в 100 хранится у магазина, поэтому в сумму по товарам она не попадает.
+  Возьмём заказ из раздела [«Компоновщик»](#s2). `yield item` выдаёт текущий узел и приостанавливает генератор. Когда понадобится следующий узел, `yield* walk(child)` передаст обход первому ребёнку и его потомкам.
 
   <CodeBlock lang="ts" code={WALK_CODE} size={11} lh={1.7} pad="16px 18px" />
 
-  <Card title="Обход отдельно, задачи отдельно" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={WALK_NOTES} size={14.5} />
-  </Card>
+  Для суммы нужны все товары. Они стоят 1530, потому что доставка в 100 записана у магазина. Для поиска достаточно четырёх узлов. `find` останавливается на мыши и даже не открывает вторую коробку.
 
   ### Явный стек и очередь
 
@@ -174,6 +164,8 @@ import {
     kinds={['prose', 'prose', 'mono']}
     cols="minmax(150px,1fr) minmax(260px,2fr) minmax(120px,.8fr)"
   />
+
+  Если положить детей в стек с начала, сверху окажется последняя коробка. Поэтому раньше мыши найдётся плёнка. Очередь сначала выдаст обе коробки и только потом дойдёт до их содержимого.
 
   <Disclosure title="Как порядок добавления в стек меняет обход">
     <CodeBlock lang="ts" code={FLAT_CODE} size={11} lh={1.7} pad="16px 18px" />
@@ -200,15 +192,20 @@ import {
   id="s5"
   eyebrow="Раздел 5"
   title="Типы для дерева"
-  lead="Тип узла меню может ссылаться на самого себя. Чтобы проверить, существует ли конкретный пункт, TypeScript должен ещё собрать все допустимые идентификаторы. Глубина такого вычисления ограничена."
+  lead="В меню есть пункт `sessions`. Как заметить опечатку в `open('sesions')` ещё до запуска, если пункт спрятан на третьем уровне?"
 >
   <CodeBlock lang="tsx" code={MENU_CODE} size={11} lh={1.7} pad="16px 18px" />
 
-  <CodeBlock lang="tsx" code={GEN_TYPE_CODE} size={11} lh={1.7} pad="14px 16px" />
+  `as const` сохраняет точные имена пунктов. `satisfies` проверяет форму меню. Тип `Ids` берёт `id` каждого пункта и повторяет тот же шаг для `children`. В результате `open` принимает только пять имён из этого меню.
 
-  <Card title="Где типы помогают, а где упираются" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  <Disclosure title="Как глубина меню влияет на проверку типов">
+    <Md text={MENU_DEPTH_NOTE} />
+  </Disclosure>
+
+  <Disclosure title="Зачем рекурсивному генератору аннотация `Generator` и где взять типы для `filter`">
+    <CodeBlock lang="ts" code={GEN_TYPE_CODE} />
     <NumberedList items={TYPES_NOTES} size={14.5} />
-  </Card>
+  </Disclosure>
 </Section>
 
 <Section id="s6" eyebrow="Раздел 6" title="Тонкие места">

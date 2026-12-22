@@ -44,12 +44,11 @@ import {
   SERVER_ALS_LOG,
   RACE_STEPS,
   RACE_NOTE,
-  PLAIN_ALS,
+  RUN_CODE, RUN_OUT,
   ALS_API,
   ENTER_WITH_CODE,
   ENTER_WITH_ROWS,
   ENTER_WITH_NOTE,
-  PLAIN_SNAPSHOT,
   CAPTURE_CODE,
   CAPTURE_SEEN,
   CAPTURE_DIAGRAM,
@@ -98,9 +97,7 @@ import {
 
   <Plain text={PLAIN_CONTEXT} />
 
-  <Disclosure title="Термины асинхронного контекста">
-    <Glossary items={GLOSSARY} />
-  </Disclosure>
+  <Glossary items={GLOSSARY} title="Термины асинхронного контекста" />
 </Section>
 
 <Section
@@ -123,8 +120,6 @@ import {
     <CodeBlock lang="text" tone="ok" code={SERVER_GLOBAL_LOG} size={11.5} lh={1.65} pad="14px 16px" />
   </Card>
 
-  В последней строке ответ базы относится к корзине `r-1`, но стоит ID профиля `r-2`. Запросы перепутались только в журнале.
-
   <CardGrid min={260} gap={14} align="start">
     {RACE_STEPS.map((step) => (
       <Card title={step.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={step.d} />
@@ -137,7 +132,7 @@ import {
 
   ### Тот же сервер на AsyncLocalStorage
 
-  <Plain text={PLAIN_ALS} />
+  Можно передавать ID в каждый вызов `log` явно. Если журнал ведут многие функции, удобно задать ID один раз при входе в обработчик и читать его через `als.getStore()`.
 
   <CardGrid min={300} gap={16} align="start">
     <Card title="Сервер: id в AsyncLocalStorage" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
@@ -149,7 +144,7 @@ import {
     </Card>
   </CardGrid>
 
-  Обработчик запускается внутри `als.run(id, …)`, а `log` берёт ID из `als.getStore()`. Через промежуточную функцию `db` ничего передавать не пришлось.
+  Порядок ответов сохранился. Изменилась только последняя строка журнала. Теперь у `/cart` снова стоит `r-1`.
 
 </Section>
 
@@ -157,8 +152,13 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="Хранилище контекста в Node"
-  lead="У `AsyncLocalStorage` четыре главных метода. `getStore` читает значение, `run` и `exit` задают его только на время функции и возвращают прежнее, когда функция закончилась. Четвёртый, `enterWith`, так не делает — и поэтому опасен."
+  lead="`getStore` читает значение, `run` и `exit` задают его только на время функции. Что это значит, если функция сделала паузу на `await`?"
 >
+  <CodeBlock code={RUN_CODE} />
+  <CodeBlock code={RUN_OUT} lang="text" tone="ok" />
+
+  Как только функция доходит до `await`, она возвращает промис. Вызов `run` отдаёт этот промис наружу и восстанавливает прежний контекст. Поэтому «снаружи» печатается `undefined`. Продолжение функции уже связано с `r-1` и увидит его, когда возобновится.
+
   <CardGrid min={260} gap={14} align="start">
     {ALS_API.map((item) => (
       <Card title={item.k} titleSize={16} pad={18} radius={5} gap={9} size={15.5} lh={1.6} text={item.d} />
@@ -168,8 +168,6 @@ import {
   </CardGrid>
 
   <Disclosure title="Почему enterWith меняет контекст соседнего кода">
-  ### Почему enterWith протекает
-
   <CardGrid min={300} gap={16} align="start">
     <Card title="enterWith в слушателе и в async-функции" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
       <CodeBlock code={ENTER_WITH_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -197,10 +195,10 @@ import {
 <Section
   id="s3"
   eyebrow="Раздел 3"
-  title="Когда берётся снимок"
+  title="Какой контекст увидит колбэк"
   lead="Промис создали в `A`, подписались через `.then` в `B`, а `resolve` вызвали в `C`. Для обработчика важен момент подписки, поэтому он увидит `B`. У обычного `EventEmitter` важен момент вызова `emit`."
 >
-  <Plain text={PLAIN_SNAPSHOT} />
+  Снимок контекста сохраняет текущие значения для последующего вызова. Если значением служит объект, в снимке останется ссылка на него. Изменения его полей будут видны и позже.
 
   <Disclosure title="Где создаётся промис и где регистрируется обработчик">
     <CodeBlock code={CAPTURE_CODE} size={11.5} lh={1.65} pad="14px 16px" />
@@ -208,8 +206,11 @@ import {
 
   <ConceptDiagram data={CAPTURE_DIAGRAM} />
 
+  <Md text={CAPTURE_NOTE} />
+
+  <Disclosure title="Когда сохраняется контекст у таймеров, промисов и слушателей">
   <Table
-    head={['колбэк', 'увидел', 'снимок взят при', 'почему']}
+    head={['колбэк', 'увидел', 'что определяет контекст', 'почему']}
     rows={CAPTURE_ROWS.map((r) => [`\`${r.key}\``, `\`${CAPTURE_SEEN[r.key]}\``, r.when, r.d])}
     tones={CAPTURE_ROWS.map((r) => (r.key === 'on' ? 'warn' : undefined))}
     kinds={['prose', 'prose', 'prose', 'prose']}
@@ -217,7 +218,7 @@ import {
     minWidth={700}
   />
 
-  <Md text={CAPTURE_NOTE} />
+  </Disclosure>
 
   <Card tone="warn" color="tone" pad="15px 17px" radius={4} size={16} lh={1.6} text={EMITTER_NOTE} />
 </Section>
@@ -225,8 +226,8 @@ import {
 <Section
   id="s4"
   eyebrow="Раздел 4"
-  title="Внутри Node: кадр против хуков"
-  lead="До Node 24 `AsyncLocalStorage` стоял на `async_hooks`: Node звал JavaScript-хук на рождение каждого промиса и таймера, и хук копировал в него значение. С Node 24 значения лежат в одном неизменяемом объекте — кадре, а ссылку на кадр через промисы переносит сам V8."
+  title="Как Node сохраняет контекст"
+  lead="В старой реализации `AsyncLocalStorage` при создании промиса или таймера Node вызывал функцию на JavaScript, которая переносила значение контекста. Начиная с Node 24 по умолчанию используется кадр контекста. Это объект со значениями хранилищ. При работе с промисами ссылку на него сохраняет сам V8."
 >
   <Plain text={PLAIN_FRAME} />
 

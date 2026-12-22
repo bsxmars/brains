@@ -53,12 +53,38 @@ function runNode(files: Record<string, string>, entry: string): string[] {
 }
 
 describe('раздел 1 · зачем', () => {
-  it('исходный код с размазанным `new` компилируется', () => {
-    checkPage(t.PROBLEM_CODE);
+  it('до фабрики неизвестный код даёт полис АБ', async () => {
+    const code = t.POLICY_TYPES + '\n' + t.PROBLEM_CODE;
+    checkPage(code);
+    const before = await execute(code);
+    expect(before).toEqual(['tf-1', 'ab-1', 'ab-1']);
+    expect(t.IMPORT_RESULTS.map((row) => row[1])).toEqual(before);
+    expect(await execute(code + '\n' + t.IMPORT_FILE_CODE)).toEqual([...before, ...before]);
   });
 });
 
 describe('раздел 2 · фабрика', () => {
+  it('форма и импорт принимают обоих партнёров и отклоняют незнакомые ключи', async () => {
+    const code = t.POLICY_TYPES + '\n' + t.FACTORY_CODE;
+    checkPage(code);
+    const file = code + '\n' + t.IMPORT_FILE_CODE;
+    checkPage(file);
+    const after = await execute(file);
+    expect(after).toEqual(['tf-1', 'Неизвестный партнёр: xx', 'ab-1']);
+    expect(t.IMPORT_RESULTS.map((row) => row[2])).toEqual(after);
+    expect(await execute(code + `
+      for (const key of ['tf', 'ab']) {
+        console.log(onImport(key));
+        console.log(await onFormSubmit(key));
+      }
+    `)).toEqual(['tf-1', true, 'ab-1', true]);
+    for (const call of ['onImport', 'onFormSubmit']) {
+      for (const key of ['xx', 'constructor']) {
+        await expect(execute(`${code}\n${call}('${key}');`)).rejects.toThrow(`Неизвестный партнёр: ${key}`);
+      }
+    }
+  });
+
   it('фабричный метод: наследник сужает тип возврата, абстрактную фабрику не создать', async () => {
     checkPage(t.FACTORY_CLASSIC_CODE);
     expect(await execute(t.FACTORY_CLASSIC_CODE, COMPILE_ONLY)).toEqual(t.FACTORY_CLASSIC_OUT);
@@ -115,8 +141,14 @@ describe('раздел 3 · строитель', () => {
 
 describe('раздел 4 · прототип', () => {
   it('четыре способа скопировать экземпляр с #-полем', async () => {
-    checkPage(t.CLONE_CODE);
-    expect(await execute(t.CLONE_CODE)).toEqual(t.CLONE_OUT);
+    const code = t.CLONE_CODE + '\n' + t.CLONE_COMPARE_CODE;
+    checkPage(code);
+    expect(await execute(code)).toEqual(t.CLONE_OUT);
+  });
+
+  it('при общем массиве меток правка копии попадёт в оригинал', async () => {
+    const shared = t.CLONE_CODE.replace('[...this.tags]', 'this.tags');
+    expect(await execute(shared)).toEqual(['new,vip', 'new,vip']);
   });
 
   it('строка про JSON в таблице: Date стал строкой, Map — {}, undefined пропал', () => {
@@ -160,7 +192,7 @@ describe('раздел 5 · одиночка', () => {
     expect(runInContext(`globalThis[${key}].get('owner')`, a)).toBe('A');
     expect(runInContext(`globalThis[${key}].get('owner')`, b)).toBe('B');
     // Общий ключ в реестре символов не превращает разные глобальные объекты в один.
-    expect(t.SINGLETON_NOTES.find((note) => note.includes('Symbol.for'))).toContain('одного globalThis');
+    expect(t.DUPLICATE_NOTE).toContain('одного globalThis');
   });
 
   it('private constructor — ts(2673), а в .js второй экземпляр создаётся', async () => {
@@ -173,8 +205,8 @@ describe('раздел 5 · одиночка', () => {
     expect(runNode(files, 'main.mjs')).toEqual(t.MODULE_OUT);
     // Новый экземпляр исполняет код снова, но HMR может перенести состояние между экземплярами.
     // Настоящий механизм dispose/hot.data отдельно исполняют существующие hmr.test.ts.
-    expect(t.SINGLETON_NOTES[1]).toContain('dispose и import.meta.hot.data');
-    expect(t.SINGLETON_NOTES[1]).not.toContain('всё состояние модуля начинается с нуля');
+    expect(t.MODULE_NOTE).toContain('dispose и import.meta.hot.data');
+    expect(t.MODULE_NOTE).not.toContain('всё состояние модуля начинается с нуля');
   });
 
   it('две копии пакета — две карты и два класса, Symbol.for сводит в одну', () => {

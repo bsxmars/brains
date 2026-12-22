@@ -61,8 +61,8 @@ describe('первая законченная задача и выбор мех�
   it.each([
     ['брошенная ошибка', "throw new Error('задача упала')"],
     ['ненулевой выход без error', 'process.exit(3)'],
-    ['выход 0 без ответа', '// ответа нет'],
-  ])('исходный главный файл возвращает ошибку задачи: %s', (_, body) => {
+    ['выход 0 без ответа', FIRST_WORKER_CODE.replace('parentPort.postMessage(sum);', '')],
+  ])('исходный главный файл возвращает ошибку задачи: %s', (scenario, body) => {
     write('sum.mjs', body);
     const result = spawnSync(process.execPath, [write('first-failure.mjs', FIRST_MAIN_CODE)], {
       cwd: dir, encoding: 'utf8', timeout: 20_000,
@@ -70,6 +70,7 @@ describe('первая законченная задача и выбор мех�
     expect(result.status).toBe(1);
     expect(result.stdout).not.toContain('сумма:');
     expect(result.stdout).toContain('воркер вышел с кодом');
+    if (scenario === 'выход 0 без ответа') expect(result.stdout).toContain('воркер вышел с кодом 0');
   });
 
   it('таблица: у воркера pid тот же, у процессов — свой', () => {

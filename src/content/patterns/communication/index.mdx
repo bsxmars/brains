@@ -38,13 +38,15 @@ import {
   PLAIN_OBSERVER,
   OBSERVER_CLASSIC_CODE,
   SELF_DETACH_CODE,
-  OBSERVER_CLASSIC_NOTES,
+  DISPATCH_CODE,
+  SNAPSHOT_CODE,
   DISPATCH_HEAD,
   DISPATCH_ROWS,
   DISPATCH_NOTES,
   TYPED_CODE,
   TYPED_NOTES,
   ASYNC_CODE,
+  ASYNC_OUT,
   ASYNC_NOTE,
   REJECTION_NOTE,
   REJECTION_PROBE_CODE,
@@ -53,12 +55,14 @@ import {
   MEDIATOR_CODE,
   MEDIATOR_NOTES,
   BUS_CODE,
+  BUS_OUT,
   BUS_NOTES,
   PLAIN_CHAIN,
   CHAIN_CODE,
   CHAIN_HEAD_CODE,
   CHAIN_NOTES,
-  COMPOSE_CODE,
+  COMPOSE_SETUP,
+  HANDLERS_CODE,
   COMPOSE_OUT,
   CONFIRM_CODE,
   CONFIRM_OUT,
@@ -73,7 +77,7 @@ import {
 <Section variant="intro" eyebrow="Паттерны и язык" gap={24}>
   <Plain text={PLAIN_COUPLING} />
 
-  <Glossary items={GLOSSARY} />
+  <Glossary items={GLOSSARY} title="Термины для взаимодействия объектов" />
 </Section>
 
 <Section
@@ -99,19 +103,24 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="Наблюдатель"
-  lead="Издатель `NewLead` сообщает о новой заявке всем подписчикам. Сервис СМС и CRM реагируют независимо. Что произойдёт, если сервис СМС отпишется прямо во время рассылки?"
+  lead="На новую заявку подписались два сервиса. Первый отправляет приветственное СМС и сразу отписывается. Второй должен записать заявку в CRM. Почему он может пропустить первую заявку?"
 >
   <Plain text={PLAIN_OBSERVER} />
 
-  <Disclosure title="Как NewLead вызывает подписчиков">
-    <CodeBlock lang="ts" code={OBSERVER_CLASSIC_CODE} size={11} lh={1.7} pad="16px 18px" />
+  <CodeBlock lang="ts" code={DISPATCH_CODE} />
+
+  При первом вызове `sms` стоит под индексом 0. После `splice` на место `sms` сдвигается `crm`. Цикл переходит к индексу 1, но массив уже закончился. В журнале только «приветствие».
+
+  Если заявку должны получить все, кто был подписан в начале рассылки, заменим последнюю строку циклом по копии.
+
+  <CodeBlock lang="ts" code={SNAPSHOT_CODE} />
+
+  Теперь `sms` удаляет себя из исходного массива. В копии `crm` остаётся на месте и получает первую заявку. При следующей рассылке в новую копию попадёт только `crm`.
+
+  <Disclosure title="Та же ошибка в классе `NewLead` с методами подписки и отписки">
+    <CodeBlock lang="ts" code={OBSERVER_CLASSIC_CODE} />
+    <CodeBlock lang="ts" code={SELF_DETACH_CODE} />
   </Disclosure>
-
-  <CodeBlock code={SELF_DETACH_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card title="Почему CRM пропустила заявку" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={OBSERVER_CLASSIC_NOTES} size={14.5} />
-  </Card>
 
   ### Список меняется во время рассылки
 
@@ -129,17 +138,15 @@ import {
     <NumberedList items={DISPATCH_NOTES} size={14.5} />
   </Card>
 
-  ### Типы событий
-
-  <CodeBlock lang="tsx" code={TYPED_CODE} size={11} lh={1.7} pad="16px 18px" />
-
-  <Card title="Что даёт карта событий" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  <Disclosure title="Как связать имя события с типом данных для слушателя">
+    <CodeBlock lang="ts" code={TYPED_CODE} />
     <NumberedList items={TYPED_NOTES} size={14.5} />
-  </Card>
+  </Disclosure>
 
   ### Когда вернётся dispatchEvent
 
-  <CodeBlock code={ASYNC_CODE} size={11} lh={1.7} pad="14px 16px" />
+  <CodeBlock code={ASYNC_CODE} />
+  <CodeBlock lang="text" code={ASYNC_OUT.join('\n')} tone="ok" />
 
   <Card tone="warn" color="tone" pad="16px 18px" radius={4} size={15.5} lh={1.6} text={ASYNC_NOTE} />
 
@@ -162,25 +169,33 @@ import {
   id="s3"
   eyebrow="Раздел 3"
   title="Посредник"
-  lead="Посредник хранит порядок действий. Обработчик сообщает о событии, а посредник вызывает сервис уведомлений, пишет в журнал и сбрасывает кеш. Каждый участник знает только свою часть работы."
+  lead="Для письма с номером заявки нужен результат работы CRM. Порядок подписки определяет, кого вызовут первым. А кто дождётся номера и передаст его почтовому сервису?"
 >
   <Plain text={PLAIN_MEDIATOR} />
 
-  <Disclosure title="Как посредник связывает уведомления, журнал и кеш">
-    <CodeBlock lang="ts" code={MEDIATOR_CODE} size={11} lh={1.7} pad="16px 18px" />
-  </Disclosure>
+  Посредником может быть функция. `confirmLead` знает, какой результат нужен второму шагу. Функции `save` и `send` ничего не знают друг о друге.
 
-  <Card title="Что произойдёт без посредника" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  <CodeBlock lang="ts" code={CONFIRM_CODE} />
+  <CodeBlock lang="text" code={CONFIRM_OUT.join('\n')} tone="ok" />
+
+  При первой попытке CRM вернула 42, при второй — ошибку. В списке отправленных сообщений осталось одно письмо. Ошибка в выводе стоит первой, потому что список напечатан в самом конце.
+
+  Если CRM сохранила заявку, а письмо не отправилось, заявка уже существует. Как повторить доставку после сбоя, разобрано в теме [«Очереди и идемпотентность»](/data/queues/).
+
+  <Disclosure title="Как посредник связывает уведомления, журнал и кеш">
+    <CodeBlock lang="ts" code={MEDIATOR_CODE} />
     <NumberedList items={MEDIATOR_NOTES} size={14.5} />
-  </Card>
+  </Disclosure>
 
   ### Шина и стор
 
   Если шапка страницы появилась после входа пользователя, откуда ей взять имя? Шина в этом примере уже разослала событие. У стора можно запросить текущее значение.
 
-  <Disclosure title="Код рассылки события и координации обработчиков">
+  <Disclosure title="Как шапка читает имя до подписки на обновления">
     <CodeBlock lang="tsx" code={BUS_CODE} size={11} lh={1.7} pad="16px 18px" />
   </Disclosure>
+
+  <CodeBlock lang="text" code={BUS_OUT.join('\n')} tone="ok" />
 
   <Card title="Чем шина отличается от стора" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
     <NumberedList items={BUS_NOTES} size={14.5} />
@@ -195,33 +210,32 @@ import {
 >
   <Plain text={PLAIN_CHAIN} />
 
-  <Disclosure title="Как передать запрос от проверки к контроллеру">
-    <CodeBlock lang="ts" code={CHAIN_CODE} size={11} lh={1.7} pad="16px 18px" />
-  </Disclosure>
+  `compose` вызывает первый обработчик и передаёт ему функцию `next`. Она запускает следующий шаг. Код после `await next()` продолжит работу, когда следующие обработчики успешно завершатся.
 
-  <CodeBlock code={CHAIN_HEAD_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card title="Что показывает цепочка из объектов" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={CHAIN_NOTES} size={14.5} />
-  </Card>
-
-  ### Middleware: массив функций и `next`
-
-  <Disclosure title="Как compose передаёт управление через next">
-    <CodeBlock lang="ts" code={COMPOSE_CODE} size={11} lh={1.7} pad="16px 18px" />
-  </Disclosure>
+  <CodeBlock lang="ts" code={HANDLERS_CODE} />
 
   <CodeBlock lang="text" code={COMPOSE_OUT.join('\n')} tone="ok" />
 
   В первом запросе `auth` вызвал `next()`, поэтому в журнале есть `controller`. Во втором он сразу вернул отказ. В обоих случаях `timing` дождался завершения проверки и добавил последнюю запись.
 
-  ### Что будет, если вызвать `next()` дважды или не дождаться результата
+  <Disclosure title="Как `compose` передаёт управление и блокирует повторный вызов `next`">
+    <CodeBlock lang="ts" code={COMPOSE_SETUP} />
+  </Disclosure>
 
-  <CodeBlock lang="ts" code={NEXT_BUGS_CODE} size={11} lh={1.7} pad="14px 16px" />
+  ### Две ошибки с `next`
 
-  <Card title="Как устроена цепочка из функций и где она ломается" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  Если вызвать `next()` повторно, одно и то же действие может выполниться дважды. Если пропустить `await`, ответ можно прочитать раньше, чем контроллер успеет его записать.
+
+  <Disclosure title="Почему списание проходит один раз, а в ответ попадает `undefined`">
+    <CodeBlock lang="ts" code={NEXT_BUGS_CODE} />
     <NumberedList items={COMPOSE_NOTES} size={14.5} />
-  </Card>
+  </Disclosure>
+
+  <Disclosure title="Как при сборке цепочки из объектов потерять первый обработчик">
+    <CodeBlock lang="ts" code={CHAIN_CODE} />
+    <CodeBlock lang="ts" code={CHAIN_HEAD_CODE} />
+    <NumberedList items={CHAIN_NOTES} size={14.5} />
+  </Disclosure>
 
   <Card tone="dim" color="tone" pad="16px 18px" radius={4} size={15.5} lh={1.6} text={INTERCEPTOR_NOTE} />
 </Section>
@@ -243,14 +257,7 @@ import {
 
   Если слушатель никогда не завершится, `notifyAll` тоже будет ждать. А если он завершится с ошибкой, `notifyAll` вернёт массив результатов. Решение о повторе принимает вызывающий код.
 
-  ### Что меняется, если в письме нужен номер заявки
-
-  Теперь номер приходит из CRM. Посредник сначала ждёт сохранения. Если оно завершится с отказом, до вызова `send` дело не дойдёт.
-
-  <CodeBlock lang="ts" code={CONFIRM_CODE} />
-  <CodeBlock lang="text" code={CONFIRM_OUT.join('\n')} tone="ok" />
-
-  Если CRM сохранила заявку, а письмо не отправилось, заявка уже существует. Как повторить доставку после сбоя, разобрано в теме [«Очереди и идемпотентность»](/data/queues/).
+  Если письмо должно содержать номер заявки, отправка зависит от результата CRM. Такую зависимость учитывает `confirmLead` из раздела [«Посредник»](#s3).
 </Section>
 
 <Section

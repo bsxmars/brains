@@ -19,7 +19,6 @@ nav:
 import ConceptDiagram from '@/shared/ui/ConceptDiagram.astro';
 import Disclosure from '@/shared/ui/Disclosure.astro';
 import Card from '@/shared/ui/Card.astro';
-import CardGrid from '@/shared/ui/CardGrid.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
 import Md from '@/shared/ui/Md.astro';
 import NumberedList from '@/shared/ui/NumberedList.astro';
@@ -40,33 +39,37 @@ import {
   PLAIN_STRATEGY,
   STRATEGY_CLASSIC_CODE,
   STRATEGY_FN_CODE,
-  STRATEGY_FN_NOTES,
+  STRATEGY_TYPE_NOTE,
   SORT_CODE,
   SORT_NOTES,
   THIS_STRATEGY_CODE,
   THIS_STRATEGY_NOTE,
   PLAIN_COMMAND,
   COMMAND_CLASSIC_CODE,
-  COMMAND_CAPTURE_CODE,
+  RENAME_CODE,
+  EARLY_CODE,
   UNDO_ROWS,
-  COMMAND_NOTES,
   COMMAND_DATA_CODE,
   COMMAND_DATA_NOTE,
   PLAIN_TEMPLATE,
   TM_CLASSIC_CODE,
   TM_ASYNC_CODE,
   TM_OVERRIDE_CODE,
-  TM_NOTES,
+  TM_OVERRIDE_NOTE,
+  TM_FIXED_CODE,
   TM_HOOKS_CODE,
   TM_HOOKS_NOTE,
   PLAIN_STATE,
   STATE_CLASS_CODE,
   SHARED_STATE_CODE,
-  STATE_CLASS_NOTES,
+  STATE_CONTEXT_NOTE,
+  SHARED_STATE_NOTE,
   STATE_UNION_CODE,
-  STATE_UNION_OUT,
+  STATE_ERRORS_CODE,
+  STATE_TABLE_OUT,
   STATE_TABLE_CODE,
-  STATE_UNION_NOTES,
+  STATE_UNION_NOTE,
+  STATE_TABLE_NOTE,
   PITFALLS,
   SOURCES,
   RELATED,
@@ -75,7 +78,7 @@ import {
 <Section variant="intro" eyebrow="Поведение и язык" gap={24}>
   <Plain text={PLAIN_BEHAVIOR} />
 
-  <Glossary items={GLOSSARY} />
+  <Glossary items={GLOSSARY} title="Термины поведенческих паттернов" />
 </Section>
 
 <Section
@@ -101,21 +104,19 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="Стратегия"
-  lead="Код вызывает функцию с данными пользователя и получает ответ. Какую проверку выполнить, решает тот, кто передал функцию. Так можно добавить способ входа, не меняя `authUser`."
+  lead="Стратегия — это способ выполнить операцию. Передадим проверку вторым аргументом в `authUser`. Теперь для подключения нового способа входа достаточно написать ещё одну функцию."
 >
   <Plain text={PLAIN_STRATEGY} />
 
-  <Disclosure title="Как переключить проверку у одного экземпляра Auth">
-    <CodeBlock lang="ts" code={STRATEGY_CLASSIC_CODE} size={11} lh={1.7} pad="16px 18px" />
+  <CodeBlock lang="ts" code={STRATEGY_FN_CODE} />
+
+  В первом вызове `authUser` передаёт данные Ани функции `STRATEGIES.github`. Во втором проверку задают прямо при вызове. Обе функции принимают пользователя и возвращают `boolean`.
+
+  <Md text={STRATEGY_TYPE_NOTE} />
+
+  <Disclosure title="Как переключать стратегию у одного экземпляра `Auth`">
+    <CodeBlock lang="ts" code={STRATEGY_CLASSIC_CODE} />
   </Disclosure>
-
-  ### Проверка в виде функции
-
-  <CodeBlock lang="ts" code={STRATEGY_FN_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card title="Как проверить набор стратегий" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={STRATEGY_FN_NOTES} size={14.5} />
-  </Card>
 
   ### Компаратор: стратегия, встроенная в язык
 
@@ -125,30 +126,23 @@ import {
     <NumberedList items={SORT_NOTES} size={14.5} />
   </Card>
 
-  ### Метод класса как стратегия
-
-  <CodeBlock lang="ts" code={THIS_STRATEGY_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card tone="err" title="Когда TypeScript заметит потерю `this`" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
+  <Disclosure title="Почему при передаче метода класса можно потерять `this`">
+    <CodeBlock lang="ts" code={THIS_STRATEGY_CODE} />
     <Md text={THIS_STRATEGY_NOTE} />
-  </Card>
+  </Disclosure>
 </Section>
 
 <Section
   id="s3"
   eyebrow="Раздел 3"
   title="Команда"
-  lead="Команда хранит действие и данные для него. Можно подготовить две правки имени, выполнить их по очереди, а затем отменить последнюю. Результат зависит от того, когда команда запомнила прежнее имя."
+  lead="Команда хранит действие до момента выполнения. Поставим в очередь две замены имени — `Аня → Анна → Анна Иванова`. После отмены второй замены должна остаться «Анна»."
 >
   <Plain text={PLAIN_COMMAND} />
 
-  <Disclosure title="Как отменить добавление пользователя">
-    <CodeBlock lang="ts" code={COMMAND_CLASSIC_CODE} size={11} lh={1.7} pad="16px 18px" />
-  </Disclosure>
+  <CodeBlock lang="ts" code={RENAME_CODE} />
 
-  ### Какое имя вернёт отмена
-
-  Ставим в очередь две замены — `Аня → Анна → Анна Иванова`. После отмены второй замены должна остаться «Анна».
+  Обе команды создаются, пока имя ещё «Аня». Поэтому `rename` читает прежнее имя внутри `execute`, прямо перед записью. Когда доходит очередь второй команды, первая уже записала «Анна». Метод `undo` достаёт это имя из переменной `prev` второй команды.
 
   <Table
     head={['Когда запомнили имя', 'Что запомнила вторая команда', 'После undo()']}
@@ -156,15 +150,17 @@ import {
     kinds={['prose', 'prose', 'prose']}
   />
 
-  <Disclosure title="Две реализации переименования и отмены">
-    <CodeBlock lang="ts" code={COMMAND_CAPTURE_CODE} size={11} lh={1.7} pad="14px 16px" />
+  <Disclosure title="Как отмена стирает обе правки, если запомнить имя заранее">
+    <CodeBlock lang="ts" code={EARLY_CODE} />
   </Disclosure>
 
-  <Card title="Что важно в команде с откатом" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={COMMAND_NOTES} size={14.5} />
-  </Card>
+  <Disclosure title="Как хранить историю команд при добавлении пользователей">
+    <CodeBlock lang="ts" code={COMMAND_CLASSIC_CODE} />
+  </Disclosure>
 
-  ### Команда, которая уходит из процесса
+  Здесь у каждой команды одно выполнение и одна отмена. Как хранить несколько правок для Ctrl+Z и Ctrl+Y, разобрано в теме [«Отмена и повтор»](/algorithms/undo-redo/#s3).
+
+  ### Как передать команду в другой процесс
 
   <CodeBlock lang="ts" code={COMMAND_DATA_CODE} size={11} lh={1.7} pad="14px 16px" />
 
@@ -179,70 +175,67 @@ import {
 >
   <Plain text={PLAIN_TEMPLATE} />
 
-  ### Общий порядок отправки
+  <CodeBlock lang="ts" code={TM_CLASSIC_CODE} />
 
-  <CodeBlock lang="tsx" code={TM_CLASSIC_CODE} size={11} lh={1.7} pad="16px 18px" />
+  ### Когда можно написать «сохранено»
 
-  ### Где шаблон ломается
+  Если `send` отправляет запрос на сервер, вызов метода только начинает работу. Что попадёт в журнал, если сервер позже вернёт ошибку?
 
-  <CardGrid min={320} gap={16} align="start">
-    <Card tone="err" title="Асинхронный шаг под `void`" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="tsx" code={TM_ASYNC_CODE} size={10.5} lh={1.65} pad="14px 16px" />
-    </Card>
+  <CodeBlock lang="ts" code={TM_ASYNC_CODE} />
 
-    <Card tone="warn" title="Переименованный шаг" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-      <CodeBlock lang="ts" code={TM_OVERRIDE_CODE} size={10.5} lh={1.65} pad="14px 16px" />
-    </Card>
-  </CardGrid>
+  `save` печатает «сохранено» сразу. К моменту отказа `try` уже закончился. TypeScript пропустил `async send`, потому что тип `void` позволяет вызывающему коду игнорировать результат.
 
-  <Card title="Что компилятор пропускает в наследниках" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={TM_NOTES} size={14.5} />
-  </Card>
+  Вернём промис из `save` и дождёмся отправки. Теперь отказ попадёт в `catch`, а строка «сохранено» выполнится только после успеха.
 
-  ### Шаги объектом вместо наследников
+  <CodeBlock lang="ts" code={TM_FIXED_CODE} />
 
-  <CodeBlock lang="tsx" code={TM_HOOKS_CODE} size={11} lh={1.7} pad="14px 16px" />
+  <Disclosure title="Как `override` помогает заметить переименование шага">
+    <CodeBlock lang="ts" code={TM_OVERRIDE_CODE} />
+    <Md text={TM_OVERRIDE_NOTE} />
+  </Disclosure>
 
-  <Card tone="dim" color="tone" pad="16px 18px" radius={4} size={15.5} lh={1.6} text={TM_HOOKS_NOTE} />
+  <Disclosure title="Как передать шаги объектом и сохранить порядок вызовов">
+    <CodeBlock lang="ts" code={TM_HOOKS_CODE} />
+    <Md text={TM_HOOKS_NOTE} />
+  </Disclosure>
 </Section>
 
 <Section
   id="s5"
   eyebrow="Раздел 5"
   title="Состояние"
-  lead="Что должна сделать кнопка «Опубликовать»? Для черновика она запускает публикацию, а для уже опубликованной статьи повторный вызов ничего не меняет. Одно действие даёт разные результаты в зависимости от состояния статьи."
+  lead="Что произойдёт, если редактор одобрит статью до того, как автор отправит её на проверку? Пусть `publish` отправляет черновик на модерацию, а `approve` разрешает публикацию. Проверим, как изменится результат `approve` после `publish`."
 >
   <Plain text={PLAIN_STATE} />
 
-  <Disclosure title="Как представить каждое состояние статьи отдельным классом">
-    <CodeBlock lang="ts" code={STATE_CLASS_CODE} size={11} lh={1.7} pad="16px 18px" />
+  <CodeBlock lang="ts" code={STATE_TABLE_CODE} />
+  <CodeBlock lang="text" code={STATE_TABLE_OUT.join('\n')} tone="ok" />
+
+  Сначала `next` выбирает строку текущего статуса, затем ищет в ней действие. В строке `draft` нет `approve`, поэтому статья остаётся черновиком. После `publish` выбираем строку `moderation`. Теперь то же действие `approve` переводит статью в `published`.
+
+  <Disclosure title="Какие ошибки в таблице замечает TypeScript">
+    <CodeBlock lang="ts" code={STATE_ERRORS_CODE} />
+    <Md text={STATE_TABLE_NOTE} />
   </Disclosure>
 
-  ### Одно состояние на всех
+  ### Какие данные нужны в каждом состоянии
 
-  <CodeBlock lang="ts" code={SHARED_STATE_CODE} size={11} lh={1.7} pad="14px 16px" />
+  На модерации важно знать время отправки, у опубликованного текста должен быть адрес. Если объединить статус и нужные поля в одном типе, TypeScript заметит попытку опубликовать статью без `url`.
 
-  <Card title="Обратная ссылка и её цена" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={STATE_CLASS_NOTES} size={14.5} />
-  </Card>
-
-  ### Размеченное объединение
-
-  Добавим модерацию. Теперь `publish` отправляет черновик на проверку. Событие `approve` до отправки ничего не меняет, а после неё публикует статью.
-
-  <Disclosure title="Как связать статус статьи с её полями и проверить все варианты">
-    <CodeBlock lang="ts" code={STATE_UNION_CODE} size={11} lh={1.7} pad="16px 18px" />
+  <Disclosure title="Как проверить поля статьи и обработать все статусы в `switch`">
+    <CodeBlock lang="ts" code={STATE_UNION_CODE} />
+    <Md text={STATE_UNION_NOTE} />
   </Disclosure>
 
-  <CodeBlock lang="text" code={STATE_UNION_OUT.join('\n')} tone="ok" />
+  <Disclosure title="Как представить черновик и опубликованную статью отдельными классами">
+    <CodeBlock lang="ts" code={STATE_CLASS_CODE} />
+    <Md text={STATE_CONTEXT_NOTE} />
+  </Disclosure>
 
-  ### Таблица переходов
-
-  <CodeBlock lang="ts" code={STATE_TABLE_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card title="Что даёт состояние в типе" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={STATE_UNION_NOTES} size={14.5} />
-  </Card>
+  <Disclosure title="Почему при общем экземпляре `Draft` Аня публикует статью Бориса">
+    <CodeBlock lang="ts" code={SHARED_STATE_CODE} />
+    <Md text={SHARED_STATE_NOTE} />
+  </Disclosure>
 </Section>
 
 <Section id="s6" eyebrow="Раздел 6" title="Тонкие места">

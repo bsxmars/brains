@@ -177,6 +177,10 @@ describe('сервер на node:http — SERVER_*_LOG', () => {
 
 describe('момент снимка и enterWith — в обоих режимах Node 24', () => {
   for (const mode of MODES) {
+    it(`run возвращает прежний контекст до продолжения после await (${mode.id})`, () => {
+      expect(nodeModule(t.RUN_CODE, mode.flags).trim()).toBe(t.RUN_OUT);
+    });
+
     it(`CAPTURE_SEEN (${mode.id})`, () => {
       const script = `
         import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
@@ -199,6 +203,12 @@ describe('момент снимка и enterWith — в обоих режима�
   it('в процессе vitest (Node 24, новая реализация) — то же', async () => {
     const run = new AsyncFunction('AsyncLocalStorage', 'AsyncResource', 'EventEmitter', t.CAPTURE_CODE);
     expect(await run(AsyncLocalStorage, AsyncResource, EventEmitter)).toEqual(t.CAPTURE_SEEN);
+  });
+
+  it('перенос emit в C меняет только обычного слушателя', async () => {
+    const moved = t.CAPTURE_CODE.replace("als.run('B', () => emitter.emit", "als.run('C', () => emitter.emit");
+    const run = new AsyncFunction('AsyncLocalStorage', 'AsyncResource', 'EventEmitter', moved);
+    expect(await run(AsyncLocalStorage, AsyncResource, EventEmitter)).toEqual({ ...t.CAPTURE_SEEN, on: 'C' });
   });
 
   it('у каждой строки таблицы есть ответ', () => {

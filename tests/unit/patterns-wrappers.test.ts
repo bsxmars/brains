@@ -75,8 +75,9 @@ run({ save: (k: string, v: string) => {} });`;
 
 describe('раздел 3 · фасад', () => {
   it('фасад из курса: успех и неудача возвращают undefined', async () => {
-    checkPage(t.FACADE_CODE);
-    expect(await execute(t.FACADE_CODE)).toEqual(t.FACADE_OUT);
+    const code = t.FACADE_SERVICES + '\n' + t.FACADE_CODE;
+    checkPage(code);
+    expect(await execute(code)).toEqual(t.FACADE_OUT);
   });
 
   it('fetch на 500 выполняется с ok: false; фасад превращает это в ошибку', async () => {

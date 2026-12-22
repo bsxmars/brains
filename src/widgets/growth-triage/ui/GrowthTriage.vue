@@ -12,6 +12,7 @@
  */
 import { computed, ref } from 'vue';
 import DemoFrame from '@/shared/ui/DemoFrame.vue';
+import Md from '@/shared/ui/Md.vue';
 import { SegmentedControl } from '@/shared/ui';
 import type { TriageCase } from '../model/types';
 
@@ -83,7 +84,7 @@ const height = (v: number) => `${6 + (v / 100) * 20}px`;
     </div>
 
     <template #footer>
-      <div class="note">{{ current.note }}</div>
+      <Md class="note" :text="current.note" />
     </template>
   </DemoFrame>
 </template>

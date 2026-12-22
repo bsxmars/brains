@@ -80,9 +80,7 @@ import Glossary from '@/widgets/topic-blocks/ui/Glossary.astro';
 
   Страница оставляет себе один порт, а второй передаёт воркеру. Сообщения канала приходят на порт, поэтому их можно обрабатывать отдельно от остальных сообщений воркера.
 
-  <Disclosure title="Термины обмена сообщениями">
-    <Glossary items={GLOSSARY} />
-  </Disclosure>
+  <Glossary items={GLOSSARY} title="Термины обмена сообщениями" />
 </Section>
 
 <Section

@@ -171,7 +171,7 @@ export const PATTERN_ROWS: { k: string; task: string; js: string; book: string }
 /* ──────────────────── Раздел 2 · стратегия ──────────────────── */
 
 export const PLAIN_STRATEGY =
-  'Стратегия — как способ оплаты на кассе. Кассир пробивает чек одинаково, а дальше спрашивает «картой или наличными?» — и подставляет нужный способ. Добавить оплату по QR — значит научить кассу ещё одному способу, а не переучивать кассира.';
+  'Кассир набирает товары и получает сумму. Покупатель выбирает оплату картой или наличными. Меняется только способ принять платёж.';
 
 /**
  * Стратегия из видеокурса: интерфейс `AuthStrategy`, по классу на провайдера, подмена на лету.
@@ -225,11 +225,8 @@ STRATEGIES.google;                                       // ts(2339): такой
 
 export const STRATEGY_FN_OUT = [true, true];
 
-export const STRATEGY_FN_NOTES: string[] = [
-  '**Интерфейс с одним методом — это тип функции.** `AuthStrategy` в книжном виде требует от стратегии ровно одного: принять пользователя и вернуть `boolean`. В JS для этого не нужен класс — подойдёт любая функция с такой сигнатурой, в том числе написанная прямо в месте вызова. `Auth` с полем и `setStrategy` сворачивается в функцию, которая принимает стратегию аргументом.',
-  '**`satisfies` проверяет набор и не стирает ключи.** С аннотацией `Record<string, AuthStrategy>` у объекта пропали бы имена: `STRATEGIES.google` стал бы законным и вернул `undefined`. `satisfies` сверяет каждое значение с `AuthStrategy` — и заодно подсказывает тип параметра `user`, — но оставляет объекту его настоящие ключи, поэтому опечатка — ошибка компиляции.',
-  '**Класс остаётся, когда у стратегии есть своё.** Секрет для подписи, клиент API, три связанных метода (`auth`, `refresh`, `logout`) — это уже объект, и собирать его в класс честно. Так устроен Passport.js: каждая стратегия — экземпляр со своими настройками, который регистрируют через `passport.use`.',
-];
+export const STRATEGY_TYPE_NOTE =
+  '`satisfies` проверяет тип каждой функции и сохраняет точные имена ключей. Поэтому `STRATEGIES.google` даёт ошибку при компиляции. С аннотацией `Record<string, AuthStrategy>` компилятор разрешил бы прочитать любой ключ.';
 
 /**
  * Компаратор как стратегия сортировки: верный, составной и булев.
@@ -364,45 +361,41 @@ export const COMMAND_CLASSIC_OUT = ['сохранены: 1, в истории 1'
  *
  * Закреплено тестом: вывод `COMMAND_CAPTURE_OUT`.
  */
-export const COMMAND_CAPTURE_CODE = `interface Command { execute(): void; undo(): void }
-const user = { name: 'Аня' };
+export const RENAME_CODE = `interface Command { execute(): void; undo(): void }
 
-// «как было» запомнено при создании команды
-function renameEarly(target: { name: string }, name: string): Command {
-  const prev = target.name;
-  return { execute: () => { target.name = name; }, undo: () => { target.name = prev; } };
-}
-// «как было» запомнено в момент выполнения
 function rename(target: { name: string }, name: string): Command {
   let prev = '';
   return {
-    execute: () => { prev = target.name; target.name = name; },
-    undo: () => { target.name = prev; },
+    execute() {
+      prev = target.name;
+      target.name = name;
+    },
+    undo() { target.name = prev; },
   };
 }
 
-const queue = [renameEarly(user, 'Анна'), renameEarly(user, 'Анна Иванова')];  // обе ждут в очереди
-queue.forEach((c) => c.execute());
-queue[1].undo();
-console.log(user.name);                        // Аня — откат перепрыгнул через шаг
-
-user.name = 'Аня';
+const user = { name: 'Аня' };
 const fixed = [rename(user, 'Анна'), rename(user, 'Анна Иванова')];
 fixed.forEach((c) => c.execute());
 fixed[1].undo();
-console.log(user.name);                        // Анна`;
+console.log(user.name);  // Анна`;
 
-export const COMMAND_CAPTURE_OUT = ['Аня', 'Анна'];
+export const EARLY_CODE = `function renameEarly(target: { name: string }, name: string): Command {
+  const prev = target.name;
+  return { execute: () => { target.name = name; }, undo: () => { target.name = prev; } };
+}
+
+user.name = 'Аня';
+const queue = [renameEarly(user, 'Анна'), renameEarly(user, 'Анна Иванова')];  // обе ждут в очереди
+queue.forEach((c) => c.execute());
+queue[1].undo();
+console.log(user.name);                        // Аня — отменились обе правки`;
+
+export const COMMAND_CAPTURE_OUT = ['Анна', 'Аня'];
 
 export const UNDO_ROWS = [
-  ['При создании команды', 'Аня', COMMAND_CAPTURE_OUT[0]],
-  ['Внутри execute()', 'Анна', COMMAND_CAPTURE_OUT[1]],
-];
-
-export const COMMAND_NOTES: string[] = [
-  '**Почему пропала первая правка?** Обе команды `renameEarly` созданы до начала работы очереди. В этот момент имя ещё «Аня». В варианте `rename` каждая команда читает прежнее имя перед собственной записью.',
-  '**Что хранит замыкание?** Методы `execute` и `undo` разделяют переменную `prev`. У каждой команды своя переменная. Здесь на одно выполнение приходится одна отмена.',
-  '**Как хранить историю?** При Ctrl+Z последняя правка переходит из стека отмены в стек повтора. Новая правка очищает стек повтора. Подробности в теме [«Отмена и повтор»](/algorithms/undo-redo/#s3).',
+  ['Внутри execute()', 'Анна', COMMAND_CAPTURE_OUT[0]],
+  ['При создании команды', 'Аня', COMMAND_CAPTURE_OUT[1]],
 ];
 
 /**
@@ -490,27 +483,43 @@ export const TM_CLASSIC_OUT = ['лог: "Аня"', 'отправляю Аня', 
  * `tsc` 6.0.3: ошибок нет. Тест запускает код отдельным процессом `node` и сверяет вывод
  * `TM_ASYNC_OUT`, код выхода 1 и текст ошибки в stderr: отказ промиса никто не ждал.
  */
-export const TM_ASYNC_CODE = `abstract class SaveForm<T> {
+const SYNC_FORM = `abstract class SaveForm<T> {
   save(name: string) {
     this.send(this.fill(name));
     console.log('сохранено');
   }
   protected abstract fill(name: string): T;
   protected abstract send(data: T): void;
-}
+}`;
 
-class SlowAPI extends SaveForm<string> {
+export const SLOW_API = `class SlowAPI extends SaveForm<string> {
   protected fill(name: string) { return name; }
   protected async send(data: string) {           // в базе void, здесь промис — ошибки нет
     await new Promise((r) => setTimeout(r, 10));
     throw new Error('сервер ответил 500 на ' + data);
   }
-}
+}`;
 
-try {
+export const TM_ASYNC_CODE = [SYNC_FORM, SLOW_API, `try {
   new SlowAPI().save('Аня');
 } catch {
   console.log('поймано');                        // не напечатается
+}`].join('\n\n');
+
+export const TM_FIXED_CODE = `abstract class SaveForm<T> {
+  async save(name: string) {
+    await this.send(this.fill(name));
+    console.log('сохранено');
+  }
+  protected abstract fill(name: string): T;
+  protected abstract send(data: T): Promise<void>;
+}
+
+// SlowAPI остаётся тем же
+try {
+  await new SlowAPI().save('Аня');
+} catch {
+  console.log('не сохранено');
 }`;
 
 export const TM_ASYNC_OUT = ['сохранено'];
@@ -539,11 +548,8 @@ new AuditAPI().save('Аня');                       // аудита нет`;
 
 export const TM_OVERRIDE_OUT = ['сохранено Аня'];
 
-export const TM_NOTES: string[] = [
-  '**`void` в базе принимает `async`-наследника.** Тип возврата `void` значит для компилятора «результат никто не читает», и функция, которая возвращает промис, в него подходит. `SlowAPI.send` компилируется без единого слова, `save` не ждёт отправку и печатает «сохранено» сразу. Ошибка сервера случается уже после `try` — ловить её некому, и Node по умолчанию завершает процесс с кодом 1. Если шаг может быть асинхронным, его объявляют `Promise<void>`, а шаблон — `async` с `await`.',
-  '**Необязательный шаг теряется молча при переименовании.** Абстрактный шаг переименовать безопасно: наследник без нового метода не скомпилируется. Шаг с пустой реализацией по умолчанию — нет: `AuditAPI.beforeSend` превратился в обычный метод, который никто не вызывает. Слово `override` говорит компилятору «это переопределение», и тот проверяет, что такой метод в базе есть, — `ts(4113)`. Флаг `noImplicitOverride` требует писать `override` у каждого переопределения, и тогда переименование в базе не пропустит ни одного наследника.',
-  '**`abstract` и `protected` не доживают до `.js`.** Это проверки компилятора. Из JS-кода `save` можно вызвать у объекта, собранного без `fill`, а `send` — снаружи. Порядок шагов шаблон держит, только пока его не обходят.',
-];
+export const TM_OVERRIDE_NOTE =
+  'Теперь `save` зовёт `prepare`. В `AuditAPI` остался старый метод `beforeSend`, поэтому аудит пропадёт. С пометкой `override` компилятор проверит, есть ли метод в базовом классе, и укажет на устаревшее имя.';
 
 /**
  * Шаблонный метод без наследования: функция, которая принимает шаги объектом.
@@ -577,7 +583,7 @@ makeSaver({ fill: (name) => name });            // ts(2345): шага send не�
 export const TM_HOOKS_OUT = ['лог: "Аня"', 'отправляю АНЯ', 'сохранено', 'лог: {"fio":"Борис"}', 'отправляю Борис', 'сохранено'];
 
 export const TM_HOOKS_NOTE =
-  'Шаблон остался шаблоном: порядок «заполнить → залогировать → отправить» по-прежнему в одной функции. Ушли наследование и `this`. Тип `T` компилятор выводит из `fill` и подставляет в `send`, поэтому `data.toUpperCase()` в первом API и `data.fio` во втором проверены без единой аннотации. Шаги можно собрать из готовых функций и подменить в тесте, а пропущенный шаг — ошибка компиляции. Наследование выигрывает, когда шагов много и у большинства есть умолчание: переопределить два из десяти короче, чем передавать десять.';
+  '`makeSaver` задаёт порядок шагов. TypeScript выводит тип `T` из результата `fill`. Поэтому `send` у первой формы получает строку, у второй — объект с полем `fio`.';
 
 /* ──────────────────── Раздел 5 · состояние ──────────────────── */
 
@@ -668,11 +674,11 @@ console.log('Борис: ' + (borisPost.state === PUBLISHED ? 'опублико�
 
 export const SHARED_STATE_OUT = ['Аня: черновик', 'Борис: опубликован'];
 
-export const STATE_CLASS_NOTES: string[] = [
-  '**Обратная ссылка — второй шаг, который легко забыть.** Состояние должно знать свой документ, чтобы переключить его, и книжная версия передаёт его отдельным вызовом `setContext`. Без этой строки первый же `publish` бросает `TypeError`: `this.item` — `undefined`. Компилятор молчит, потому что `item!` — обещание «поле заполнят», которое он не проверяет. Забыть этот вызов легко, а компилятор о нём не напомнит.',
-  '**Общее состояние с обратной ссылкой путает документы.** У `Draft` и `Published` нет своих данных, и создавать их на каждый переход кажется расточительным — их заводят по одному. Но `setContext` записывает документ **в общий объект**: конструктор `borisPost` перезаписал ссылку, и `annaPost.publish()` опубликовал пост Бориса. Ни ошибки, ни предупреждения. Если состояния общие, документ передают аргументом — `publish(item: Doc)` — и поле `item` не заводят вовсе.',
-  '**Плюс классов — логика состояния лежит в одном месте.** Всё, что черновик делает на «опубликовать», — в `DraftState`, а не в ветке `switch` внутри каждого метода документа. Окупается это, когда методов и логики много: CRM-заявка с десятком положений и проверками в каждом.',
-];
+export const STATE_CONTEXT_NOTE =
+  '`setContext` сохраняет ссылку на документ. Если пропустить этот вызов, `publish` получит `undefined` вместо документа. Запись `item!` лишь обещает компилятору, что поле будет заполнено.';
+
+export const SHARED_STATE_NOTE =
+  'Объект `Draft` один на две статьи. Вызов `setContext` для статьи Бориса перезаписывает ссылку, которую сохранила статья Ани. Чтобы безопасно использовать общее состояние, можно передавать документ в `publish(item)` при каждом вызове.';
 
 /**
  * Состояние как размеченное объединение: у каждого состояния свои поля, `switch` с проверкой полноты.
@@ -728,26 +734,35 @@ type Machine = { [S in Status]: Partial<Record<Action, Status>> };
 const TRANSITIONS: Machine = {
   draft: { publish: 'moderation' },
   moderation: { approve: 'published', reject: 'draft' },
-  published: { unpublish: 'draft', reject: 'publised' },   // ts(2820): опечатка
-};
-const FORGOTTEN: Machine = {                                 // ts(2741): нет published
-  draft: { publish: 'moderation' },
-  moderation: { approve: 'published', reject: 'draft' },
+  published: { unpublish: 'draft' },
 };
 
 function next(status: Status, action: Action): Status {
-  return TRANSITIONS[status][action] ?? status;               // перехода нет — стоим на месте
+  return TRANSITIONS[status][action] ?? status;
 }
-console.log(next('draft', 'approve'));
-console.log(next('draft', 'publish'));`;
 
-export const STATE_TABLE_OUT = ['draft', 'moderation'];
+let status: Status = 'draft';
+for (const action of ['approve', 'publish', 'approve', 'unpublish'] as const) {
+  status = next(status, action);
+  console.log(action + ' → ' + status);
+}`;
 
-export const STATE_UNION_NOTES: string[] = [
-  '**Поля зависят от статуса.** Для `published` обязателен `url`, а для `moderation` — `sentAt`. Попытка создать опубликованную статью без адреса даст ошибку.',
-  '**Полнота разбора.** Если добавить статус архива и забыть его в `switch`, компилятор укажет на `assertNever(doc)`. Как работает сужение типа, разобрано в теме [«TypeScript на уровне типов»](/tooling/typescript/#s2).',
-  '**Строки и ячейки таблицы.** `Machine` требует строку на каждый статус. Ячейки необязательны из-за `Partial`. Для пропущенного действия `next` возвращает прежний статус. Ошибку в названии следующего статуса компилятор заметит, а пропущенный переход придётся проверять отдельно.',
-];
+export const STATE_TABLE_OUT = STATE_UNION_OUT; // обе реализации проходят одну последовательность событий
+
+export const STATE_ERRORS_CODE = `const TYPO: Machine = {
+  ...TRANSITIONS,
+  moderation: { approve: 'publised' },  // ts(2820): опечатка
+};
+const FORGOTTEN: Machine = {            // ts(2741): нет published
+  draft: { publish: 'moderation' },
+  moderation: { approve: 'published', reject: 'draft' },
+};`;
+
+export const STATE_UNION_NOTE =
+  '**Полнота разбора.** Если добавить статус архива и забыть его в `switch`, компилятор укажет на `assertNever(doc)`. Как работает сужение типа, разобрано в теме [«TypeScript на уровне типов»](/tooling/typescript/#s2).';
+
+export const STATE_TABLE_NOTE =
+  '**Строки и ячейки таблицы.** `Machine` требует строку на каждый статус. Ячейки необязательны из-за `Partial`. Для пропущенного действия `next` возвращает прежний статус. Ошибку в названии следующего статуса компилятор заметит, а пропущенный переход придётся проверять отдельно.';
 
 /* ──────────────────── Раздел 6 · тонкие места ──────────────────── */
 

@@ -26,6 +26,7 @@ import Disclosure from '@/shared/ui/Disclosure.astro';
 import Section from '@/shared/ui/Section.astro';
 import Table from '@/shared/ui/Table.astro';
 import Plain from '@/shared/ui/Plain.astro';
+import Glossary from '@/widgets/topic-blocks/ui/Glossary.astro';
 import ComparisonTable from '@/widgets/comparison-table/ui/ComparisonTable.vue';
 import HeapGraph from '@/widgets/heap-graph/ui/HeapGraph.vue';
 import MemoryMonitor from '@/widgets/memory-monitor/ui/MemoryMonitor.vue';
@@ -66,7 +67,7 @@ import {
   NODE_FLAGS,
   QUERY_OBJECTS_CODE,
   SOURCES,
-  GLOSSARY_CARDS,
+  GLOSSARY,
   HEAP_GRAPH_DEMO_NOTE,
   RETAIN_GRAPH_DEMO_NOTE,
   PROCEDURE_DEMO_NOTE,
@@ -101,13 +102,7 @@ import {
 
   </CardGrid>
 
-  <CardGrid min={250} gap={12}>
-    {GLOSSARY_CARDS.map((term) => (
-      <Card label={term.k} labelSize={12.5} pad={16} radius={4} gap={8} size={15} text={term.d} />
-
-    ))}
-
-  </CardGrid>
+  <Glossary items={GLOSSARY} title="Термины профилирования памяти" />
 
   <Plain text={PLAIN_RETAINED} />
 

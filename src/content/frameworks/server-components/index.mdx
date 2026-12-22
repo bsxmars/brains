@@ -22,9 +22,6 @@ import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
 import CardNote from '@/shared/ui/CardNote.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
-import DarkPanel from '@/shared/ui/DarkPanel.astro';
-import DarkText from '@/shared/ui/DarkText.astro';
-import FlowChips from '@/shared/ui/FlowChips.astro';
 import Md from '@/shared/ui/Md.astro';
 import Section from '@/shared/ui/Section.astro';
 import Table from '@/shared/ui/Table.astro';
@@ -59,10 +56,8 @@ import {
   ORDER_FACTS,
   PAGE_CODE,
   PITFALLS,
-  PLAIN_ACTION,
+  LIKE_CODE,
   PLAIN_BOUNDARY,
-  PLAIN_CACHE,
-  PLAIN_FLIGHT,
   PLAIN_RSC,
   PREFIXES,
   PROP_TABLE,
@@ -79,9 +74,7 @@ import {
 } from './data';
 
 <Section variant="intro" eyebrow="Компоненты, которые остаются на сервере" lead={INTRO_NOTE}>
-  <Disclosure title="Термины серверных компонентов">
-    <Glossary items={GLOSSARY} />
-  </Disclosure>
+  <Glossary items={GLOSSARY} title="Термины серверных компонентов" />
 </Section>
 
 <Section
@@ -94,6 +87,7 @@ import {
 
   <ConceptDiagram data={MECHANISM_DIAGRAM} />
 
+  <Disclosure title="Сравнение этапов и доступных хуков React">
   <Table
     head={SSR_VS_RSC.head}
     rows={SSR_VS_RSC.rows}
@@ -106,22 +100,16 @@ import {
     <Md text={SERVER_REACT_NOTE} />
   </Card>
 
-  ### SSR поверх Flight
+  </Disclosure>
+
+  ### Как число 7 попадает в HTML
 
   <Card pad={22} radius={5} gap={16}>
-    <div class="t-eyebrow t-eyebrow--panel">Путь одного запроса, когда включено и то и другое</div>
-
-    <FlowChips
-      minWidth={640}
-      chips={[
-        { label: 'серверные компоненты' },
-        { label: 'поток Flight', tone: 'info' },
-        { label: 'HTML из потока (SSR)', tone: 'warn' },
-        { label: 'гидратация клиентских', tone: 'ok' },
-      ]}
-    />
-
     <Md text={SSR_FROM_FLIGHT_NOTE} />
+
+    <CodeBlock code={LIKE_CODE} />
+
+    На сервере `createFromNodeStream` читает поток. Таблица `manifest` связывает ссылку с модулем кнопки. Когда всё дерево готово, `renderToString` превращает его в HTML.
 
     <CodeBlock code={SSR_FROM_FLIGHT_CODE} size={11.5} lh={1.7} pad="14px 16px" />
 
@@ -129,10 +117,7 @@ import {
 
     <CardNote tone="prose">
 
-      Комментарии-маркеры вокруг `ul` и `aside` — те же границы Suspense, что в обычном SSR, а сам HTML ничем не
-      выдаёт, какие компоненты были серверными. Разница видна только в том, что уедет
-      в браузер вслед за ним: код одного `Like`, а не всей страницы. Как этот HTML потом
-      оживает, разобрано в [«SSR и гидратация: React и Vue»](/frameworks/ssr-hydration/#s2).
+      В HTML уже есть «♥ 7». Обработчик `onClick` остаётся в модуле кнопки. После [гидратации](/frameworks/ssr-hydration/#s2) первый клик меняет число на 8. Оно хранится в состоянии кнопки. Чтобы сохранить лайк на сервере, нужен отдельный запрос.
 
     </CardNote>
   </Card>
@@ -144,8 +129,6 @@ import {
   title="Формат потока: строки, номера и $-ссылки"
   lead="В показанном примере каждый текстовый фрагмент Flight имеет идентификатор. По нему одна часть дерева может сослаться на другую, даже если та придёт позже. Строки с префиксом `$` помогают закодировать ссылки и значения, для которых в JSON нет отдельного типа."
 >
-  <Plain text={PLAIN_FLIGHT} />
-
   <Card title="Сквозной пример: страница поста" titleSize={18} pad={22} gap={14}>
     <Disclosure title="Компоненты страницы поста целиком">
       <CodeBlock code={PAGE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
@@ -243,9 +226,7 @@ import {
 
     <CardNote tone="prose">
 
-      Одно правило клиента легко проглядеть: если в пропсах элемента лежит ссылка на E-строку
-      (ошибку), падает **весь элемент** — ошибка не подставляется в проп. Настоящий клиент
-      делает так же: тест сравнивает деревья обоих клиентов после каждого куска.
+      Если свойство элемента ссылается на строку ошибки `E`, клиент не сможет собрать этот элемент. Компонент не получит объект ошибки в качестве значения свойства.
 
     </CardNote>
   </Card>
@@ -268,7 +249,7 @@ import {
     caption={DEMO_CAPTION}
   />
 
-  ### Чем учебный отличается от настоящего
+  <Disclosure title="Какие случаи упрощены в учебном сериализаторе">
 
   <Table
     head={MINI_VS_REAL.head}
@@ -278,12 +259,7 @@ import {
     minWidth={MINI_VS_REAL.minWidth}
   />
 
-  <Card tone="dim" color="tone" pad="15px 17px" radius={4} size={15.5} lh={1.6}>
-
-    В дереве демо ни одного из этих случаев не встречается — поэтому там учебный и настоящий
-    потоки совпадают.
-
-  </Card>
+  </Disclosure>
 </Section>
 
 <Section
@@ -311,7 +287,7 @@ import {
 
   </Card>
 
-  ### Тексты ошибок
+  <Disclosure title="Сообщения React при передаче неподдерживаемых значений">
 
   <Table
     head={BOUNDARY_ERRORS.head}
@@ -320,6 +296,7 @@ import {
     kinds={BOUNDARY_ERRORS.kinds}
     minWidth={BOUNDARY_ERRORS.minWidth}
   />
+  </Disclosure>
 
   <CardGrid min={290} gap={14} align="start">
     {BOUNDARY_FACTS.map((fact) => (
@@ -338,10 +315,8 @@ import {
   title="Серверные функции: ссылка вместо кода"
   lead="Вместо тела серверной функции в поток попадает ссылка с идентификатором. Когда пользователь нажимает кнопку, клиент может передать серверу этот идентификатор и аргументы. Код функции выполняется на сервере."
 >
-  <Plain text={PLAIN_ACTION} />
-
   <Card title="Путь вызова" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
-    <CodeBlock code={ACTION_CODE} size={11.5} lh={1.7} pad="14px 16px" />
+    <CodeBlock lang="text" code={ACTION_CODE} size={11.5} lh={1.7} pad="14px 16px" />
   </Card>
 
   <CardGrid min={290} gap={14} align="start">
@@ -375,18 +350,7 @@ import {
 
   </CardGrid>
 
-  <DarkPanel eyebrow="Главная мысль раздела">
-    <DarkText size={18} lh={1.55} tone="prose">
-
-      **Сервер ждёт промисы, клиент ждёт на границах.** Порядок кусков решают `await`
-      в серверных компонентах; что читатель увидит, пока куска нет, решает Suspense.
-
-    </DarkText>
-  </DarkPanel>
-
-  ### cache(): один запрос на рендер
-
-  <Plain text={PLAIN_CACHE} />
+  ### Как `cache()` объединяет повторные запросы
 
   <Card title="Три компонента, два запроса" titleSize={17} pad={20} gap={12} size={15.5} lh={1.6}>
     <CodeBlock code={CACHE_CODE} size={11.5} lh={1.7} pad="14px 16px" />
@@ -413,7 +377,6 @@ import {
   id="s8"
   eyebrow="Раздел 8"
   title="Источники"
-  lead="Документация — чтобы проверить формулировку, исходники пакета — потому что у формата нет другой спецификации."
 >
   <SourceList items={SOURCES} />
 

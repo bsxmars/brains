@@ -2,7 +2,7 @@ import type { ConceptDiagramData } from '@/shared/ui/concept-diagram';
 import type { CmpRow, SortKey } from '@/widgets/comparison-table/model/types';
 import type { HeapNode, HeapVariant } from '@/widgets/heap-graph/model/types';
 import type { Metric, MonitorCombo } from '@/widgets/memory-monitor/model/types';
-import type { Pitfall, Prereq, Source } from '@/entities/lesson';
+import type { GlossaryTerm, Pitfall, Prereq, Source } from '@/entities/lesson';
 import type { RetainerChain } from '@/widgets/retainer-chain/model/types';
 
 /**
@@ -913,7 +913,7 @@ export const PREREQ: Prereq[] = [
  * (определён подразделом «Доминатор решает, кому достаются байты» сразу под словарём —
  * карточка повторяла его почти дословно).
  */
-export const GLOSSARY_CARDS = [
+export const GLOSSARY: GlossaryTerm[] = [
   {
     k: 'shallow size',
     d: 'Сколько байт занимает **сам объект**: заголовок, ссылка на форму, ячейки собственных полей. То, на что он ссылается, не считается. Обычно это десятки байт.',

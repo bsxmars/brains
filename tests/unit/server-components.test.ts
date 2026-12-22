@@ -393,16 +393,16 @@ function describe(v) {
   // SSR поверх Flight: листинг темы как напечатан
   {
     const AsyncFunction = (async () => {}).constructor;
-    const run = new AsyncFunction('h', 'useState', 'createFromNodeStream', 'renderToString', 'flight', 'manifest',
-      'globalThis.__webpack_require__ = () => ({ Like });\n' + job.ssrCode + '\nreturn html;');
-    out.ssr = await run(React.createElement, React.useState, CN.createFromNodeStream, renderToString, Readable.from(job.sample), manifest);
+    const Like = new Function('h', 'useState', job.likeCode + '\nreturn Like;')(React.createElement, React.useState);
+    globalThis.__webpack_require__ = () => ({ Like });
+    const run = new AsyncFunction('createFromNodeStream', 'renderToString', 'flight', 'manifest',
+      job.ssrCode + '\nreturn html;');
+    out.ssr = await run(CN.createFromNodeStream, renderToString, Readable.from(job.sample), manifest);
   }
 
   // Каркас SSR на первом куске: с Suspense и без
   out.shell = {};
   for (const [name, first] of Object.entries(job.firstChunks)) {
-    modules = { like: { Like: function Like() { return React.createElement('button', null, '♥'); } } };
-    globalThis.__webpack_require__ = (id) => modules[id];
     const pt = new PassThrough();
     const tree = CN.createFromNodeStream(pt, manifest);
     pt.write(first);
@@ -463,6 +463,7 @@ const client = clientRun({
   propKeys: t.PROP_CASES.map((c) => c.key ?? 'v'),
   digestFlight: prod.digest.chunks.join(''),
   actionFlight: prod.format.action.real.chunks.join(''),
+  likeCode: t.LIKE_CODE,
   ssrCode: t.SSR_FROM_FLIGHT_CODE,
   sample: t.FLIGHT_SAMPLE,
   firstChunks: {
@@ -836,7 +837,11 @@ describe('async, Suspense и cache', () => {
   it('SSR поверх Flight: листинг темы даёт SSR_FROM_FLIGHT_HTML', () => {
     expect(client.ssr).toBe(t.SSR_FROM_FLIGHT_HTML);
     // В Flight есть ссылка на Like, но при SSR тот же клиентский компонент даёт HTML.
-    expect(client.ssr).toContain('<button>♥');
+    expect(t.FLIGHT_SAMPLE[0]).toContain('["$","$L1",null,{"value":7}]');
+    for (const html of [client.ssr, client.shell.suspense.html]) {
+      expect(html).toContain('<button>♥ <!-- -->7</button>');
+      expect(html).not.toContain('onClick');
+    }
     expect(t.SSR_VS_RSC.rows[1][1]).toContain('может выполняться и клиентский компонент');
     expect(t.SSR_VS_RSC.rows[1][2]).toContain('для клиентских записываются ссылки');
   });

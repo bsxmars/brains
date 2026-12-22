@@ -28,6 +28,7 @@ import {
   STREAM_VUE_CODE,
   VUE_ORDER_CODE,
 } from '@/content/frameworks/ssr-hydration/data';
+import { LIKE_CODE, SSR_FROM_FLIGHT_HTML } from '@/content/frameworks/server-components/data';
 import { SERVER_STAMP, SERVER_THEME, VARIANTS } from '@/widgets/ssr-hydration/model/lab';
 import type { HydrationRun, Variant } from '@/widgets/ssr-hydration/model/types';
 
@@ -303,6 +304,39 @@ async function labRun(page: Page, fw: Fw, variant: Variant): Promise<LabResult> 
 const fates = (run: HydrationRun) => Object.fromEntries(run.nodes.map((n) => [n.label, n.fate]));
 
 describe('браузер: демо гидратации — тот же модуль, продакшен-сборка', () => {
+  it('кнопка Like из Flight сохраняет DOM-узел и меняет 7 на 8 при первом клике', async () => {
+    const page = await fresh('production');
+    try {
+      const result = await page.evaluate(async ({ code, html }) => {
+        const { React, client } = (window as unknown as { T: {
+          React: typeof import('react'); client: typeof import('react-dom/client');
+        } }).T;
+        const box = document.createElement('div');
+        document.body.append(box);
+        box.innerHTML = html;
+        const button = box.querySelector('button')!;
+        // Гидратируем только кнопку из серверного HTML.
+        box.replaceChildren(button);
+        button.click();
+        const before = button.textContent;
+        const Like = new Function('h', 'useState', code + '\nreturn Like;')(React.createElement, React.useState);
+        const errors: string[] = [];
+        const root = client.hydrateRoot(box, React.createElement(Like, { value: 7 }), {
+          onRecoverableError: (error) => { errors.push(String(error)); },
+        });
+        button.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const after = button.textContent;
+        const kept = box.firstElementChild === button;
+        root.unmount();
+        return { before, after, kept, errors };
+      }, { code: LIKE_CODE, html: SSR_FROM_FLIGHT_HTML });
+      expect(result).toEqual({ before: '♥ 7', after: '♥ 8', kept: true, errors: [] });
+    } finally {
+      await page.close();
+    }
+  });
+
   it('class может остаться серверным, хотя value того же input обновится', async () => {
     const page = await fresh('production');
     try {
@@ -414,6 +448,7 @@ describe('браузер: демо гидратации — тот же моду
       expect(run.matchesClient, fw).toBe(false);
       expect(run.html, fw).toContain('class="day"');
       expect(run.clientHtml, fw).toContain('class="night"');
+      expect(results[`${fw}:attr`].liveClick, fw).toBe('Нажато: 1');
     }
   });
 
@@ -724,6 +759,44 @@ describe('браузер: порядок вызовов, флаги, выбор�
     expect(result.same).toBe(true);
     expect(result.text).toBe('Нажато: 1');
     expect(result.visibleLog).toEqual(['loader', 'mount вернул', 'прокрутка', 'setup']);
+  });
+
+  it('Vue · клик до загрузки модуля и первый клик после загрузки', async () => {
+    const page = await fresh('production');
+    try {
+      const result = await page.evaluate(async (code) => {
+        const { Vue } = (window as unknown as { T: { Vue: typeof import('vue') } }).T;
+        const box = document.createElement('div');
+        document.body.append(box);
+        box.innerHTML = '<button>Нажато: 0</button>';
+        const button = box.querySelector('button')!;
+        let finish!: (component: typeof Impl) => void;
+        const Impl = {
+          setup() {
+            const clicks = Vue.ref(0);
+            return () => Vue.h('button', { onClick: () => clicks.value++ }, 'Нажато: ' + clicks.value);
+          },
+        };
+        const loading = new Promise<typeof Impl>((resolve) => { finish = resolve; });
+        const Reviews = new Function('defineAsyncComponent', 'hydrateOnInteraction', 'loadReviews', code + '\nreturn Reviews;')(
+          Vue.defineAsyncComponent, Vue.hydrateOnInteraction, () => loading,
+        );
+        const app = Vue.createSSRApp({ render: () => Vue.h(Reviews) });
+        app.mount(box);
+        button.click();
+        finish(Impl);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const afterLoading = button.textContent;
+        button.click();
+        await Vue.nextTick();
+        const afterClick = button.textContent;
+        app.unmount();
+        return [afterLoading, afterClick];
+      }, LAZY_VUE_CODE);
+      expect(result).toEqual(['Нажато: 0', 'Нажато: 1']);
+    } finally {
+      await page.close();
+    }
   });
 
   it('тонкое место 03: лишний узел перед корнем — Vue удваивает, React пропускает', async () => {

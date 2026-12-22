@@ -91,8 +91,9 @@ describe('раздел 3 · команда', () => {
   });
 
   it('«как было», запомненное при создании, откатывает через шаг', async () => {
-    checkPage(t.COMMAND_CAPTURE_CODE);
-    const names = await execute(t.COMMAND_CAPTURE_CODE);
+    const code = t.RENAME_CODE + '\n' + t.EARLY_CODE;
+    checkPage(code);
+    const names = await execute(code);
     expect(names).toEqual(t.COMMAND_CAPTURE_OUT);
     expect(t.UNDO_ROWS.map(row => row.slice(1))).toEqual(names.map(name => [name, name]));
   });
@@ -137,6 +138,14 @@ describe('раздел 4 · шаблонный метод', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('ожидание отправки передаёт ошибку в catch и исключает преждевременный успех', async () => {
+    const code = t.TM_FIXED_CODE.replace('// SlowAPI остаётся тем же', t.SLOW_API);
+    checkPage(code);
+    expect(await execute(code)).toEqual(['не сохранено']);
+    const success = code.replace("throw new Error('сервер ответил 500 на ' + data);", "console.log('отправлено');");
+    expect(await execute(success)).toEqual(['отправлено', 'сохранено']);
   });
 
   it('override ловит переименованный шаг — ts(4113); без него метод мёртв', async () => {
@@ -203,6 +212,7 @@ describe('раздел 5 · состояние', () => {
 
   it('таблица переходов: опечатка — ts(2820), пропущенное состояние — ts(2741)', async () => {
     checkPage(t.STATE_TABLE_CODE);
+    checkPage(t.STATE_TABLE_CODE + '\n' + t.STATE_ERRORS_CODE);
     expect(await execute(t.STATE_TABLE_CODE)).toEqual(t.STATE_TABLE_OUT);
   });
 });

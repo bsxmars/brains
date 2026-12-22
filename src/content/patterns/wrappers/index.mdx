@@ -40,12 +40,13 @@ import {
   PLAIN_ADAPTER,
   ADAPTER_CODE,
   ADAPTER_IFACE_CODE,
-  ADAPTER_NOTES,
+  ADAPTER_NOTE,
+  ADAPTER_IFACE_OUT,
   PROMISIFY_CODE,
   PROMISIFY_NOTE,
   PLAIN_FACADE,
   FACADE_CODE,
-  FACADE_NOTES,
+  FACADE_SERVICES,
   FETCH_CODE,
   FETCH_NOTES,
   PLAIN_PROXY,
@@ -53,7 +54,8 @@ import {
   PROXY_NOTES,
   CACHE_CODE,
   CACHE_FIX_CODE,
-  CACHE_NOTES,
+  CACHE_OUT,
+  CACHE_FIX_OUT,
   PLAIN_DECORATOR_PATTERN,
   DECORATOR_COURSE_CODE,
   DECORATOR_WRAP_CODE,
@@ -64,7 +66,7 @@ import {
   PLAIN_BRIDGE,
   BRIDGE_CODE,
   BRIDGE_ROWS,
-  BRIDGE_NOTES,
+  BRIDGE_TYPE_NOTE,
   BRIDGE_RENDERER_NOTE,
   PITFALLS,
   SOURCES,
@@ -74,14 +76,14 @@ import {
 <Section variant="intro" eyebrow="Паттерны и язык" gap={24}>
   <Plain text={PLAIN_WRAPPER} />
 
-  <Glossary items={GLOSSARY} />
+  <Glossary items={GLOSSARY} title="Термины для работы с обёртками" />
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
   title="Как выбрать обёртку"
-  lead="По записи `outer(inner)` трудно узнать назначение обёртки. Начните с того, что нужно клиенту. Например, сохранить привычный вызов при замене библиотеки или получить один метод для целого сценария."
+  lead="Смотрите, что меняется для вызывающего кода. Адаптер сохраняет привычный вызов при замене библиотеки. Фасад даёт один метод для целого сценария. А кеш и журнал могут обернуть один и тот же метод, сохранив его имя и параметры."
 >
   <Table
     head={['паттерн', 'интерфейс снаружи', 'ради чего', 'пример']}
@@ -98,21 +100,19 @@ import {
   id="s2"
   eyebrow="Раздел 2"
   title="Адаптер"
-  lead="Приложение вызывает `save(key, value)`. Новое хранилище принимает один объект через `savePersistent(data)`. Адаптер упаковывает два аргумента в объект и передаёт его хранилищу."
+  lead="Приложение вызывает `save(key, value)`. Новое хранилище принимает один объект через `savePersistent(data)`. Как подключить его, сохранив вызовы `save`?"
 >
   <Plain text={PLAIN_ADAPTER} />
 
-  <Disclosure title="Почему адаптеру требуется наследование от KVDatabase">
-    <CodeBlock lang="ts" code={ADAPTER_CODE} size={11} lh={1.7} pad="16px 18px" />
+  <CodeBlock lang="ts" code={ADAPTER_IFACE_CODE} />
+  <CodeBlock lang="text" code={ADAPTER_IFACE_OUT.join('\n')} tone="ok" />
+
+  `run` видит только метод `save`. Адаптер принимает два аргумента, собирает из них объект и вызывает `savePersistent`. Если хранилище снова поменяется, достаточно заменить эту одну строку.
+
+  <Disclosure title="Что изменится, если `run` принимает класс с закрытым полем">
+    <CodeBlock lang="ts" code={ADAPTER_CODE} />
+    <Md text={ADAPTER_NOTE} />
   </Disclosure>
-
-  ### Адаптер под интерфейс
-
-  <CodeBlock lang="ts" code={ADAPTER_IFACE_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card title="Откуда требование наследования" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={ADAPTER_NOTES} size={14.5} />
-  </Card>
 
   ### Адаптер, который даёт платформа
 
@@ -129,13 +129,13 @@ import {
 >
   <Plain text={PLAIN_FACADE} />
 
-  <Disclosure title="Как send выбирает шаблон и вызывает три сервиса">
-    <CodeBlock lang="tsx" code={FACADE_CODE} size={11} lh={1.7} pad="16px 18px" />
-  </Disclosure>
+  <CodeBlock lang="ts" code={FACADE_CODE} />
 
-  <Card title="Что фасад решает за вызывающего" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={FACADE_NOTES} size={14.5} />
-  </Card>
+  Для `other` письмо отправлено, для `welcome` не нашлось шаблона. **Оба вызова вернули `undefined`.** Разницу видит только тот, кто читает журнал. Если интерфейс должен показать результат отправки, `send` может вернуть `true` при успехе и `false` при отсутствии шаблона.
+
+  <Disclosure title="Как устроены три сервиса внутри фасада">
+    <CodeBlock lang="ts" code={FACADE_SERVICES} />
+  </Disclosure>
 
   ### Фасад над `fetch`
 
@@ -162,13 +162,18 @@ import {
 
   ### Кеширующий заместитель
 
-  <CodeBlock lang="tsx" code={CACHE_CODE} size={11} lh={1.7} pad="16px 18px" />
+  Два клиента одновременно запрашивают данные об одном платеже. Сервис делает один запрос и возвращает обоим один промис. Запрос завершается ошибкой. Попробуем получить платёж ещё раз.
 
-  <CodeBlock code={CACHE_FIX_CODE} size={11} lh={1.7} pad="12px 16px" />
+  <CodeBlock lang="ts" code={CACHE_CODE} size={11} lh={1.7} pad="16px 18px" />
 
-  <Card title="Что хранится в кеше промисов" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={CACHE_NOTES} size={14.5} />
-  </Card>
+  <CodeBlock lang="text" code={CACHE_OUT.join('\n')} tone="ok" />
+
+  Первое число в строке — сколько раз вызывали API. Оно осталось равным 1. Третий вызов нашёл в кеше уже отклонённый промис и сразу получил ту же ошибку. Удалим запись при отказе.
+
+  <CodeBlock lang="ts" code={CACHE_FIX_CODE} />
+  <CodeBlock lang="text" code={CACHE_FIX_OUT.join('\n')} tone="ok" />
+
+  Теперь третий вызов отправил второй запрос и получил сумму 10000. Успешные ответы остаются в `Map`. Если ключей много, размер кеша стоит ограничить. Подробнее в теме [«Кеши с вытеснением»](/algorithms/eviction/#s2).
 </Section>
 
 <Section
@@ -179,13 +184,7 @@ import {
 >
   <Plain text={PLAIN_DECORATOR_PATTERN} />
 
-  <Disclosure title="Как nullUser меняет исходный сервис">
-    <CodeBlock lang="ts" code={DECORATOR_COURSE_CODE} size={11} lh={1.7} pad="14px 16px" />
-  </Disclosure>
-
-  ### Сколько обращений увидит журнал
-
-  Дважды вызовем `getUsersInDatabase()` для каждой обёртки. Оба раза получим одно и то же число — 1000. Меняется только число записей в журнале.
+  Дважды запросим число пользователей. При первом вызове кеш пуст, поэтому в обоих вариантах запрос доходит до сервиса и попадает в журнал. При втором вызове кеш сразу возвращает 1000. Если журнал стоит перед кешем, он запишет и второй вызов. Если за кешем, то увидит только первый.
 
   <Table
     head={['Порядок обёрток', 'Что видит журнал', 'Записей']}
@@ -198,17 +197,15 @@ import {
     <CodeBlock lang="ts" code={DECORATOR_WRAP_CODE} size={11} lh={1.7} pad="16px 18px" />
   </Disclosure>
 
-  <Card title="Что происходит с исходным сервисом" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  <Disclosure title="Почему изменение сервиса и копирование через спред дают другой результат">
+    <CodeBlock lang="ts" code={DECORATOR_COURSE_CODE} />
     <NumberedList items={DECORATOR_NOTES} size={14.5} />
-  </Card>
+  </Disclosure>
 
-  ### Синтаксис `@`
-
-  <CodeBlock lang="ts" code={DECORATOR_SYNTAX_CODE} size={11} lh={1.7} pad="16px 18px" />
-
-  <Card title="Паттерн и синтаксис" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
+  <Disclosure title="Как срабатывают декораторы методов с синтаксисом `@`">
+    <CodeBlock lang="ts" code={DECORATOR_SYNTAX_CODE} />
     <NumberedList items={DECORATOR_SYNTAX_NOTES} size={14.5} />
-  </Card>
+  </Disclosure>
 </Section>
 
 <Section
@@ -218,6 +215,8 @@ import {
   lead="У уведомления два независимых свойства. Когда отправить — сразу или позже? Через какой сервис — Telegram или WhatsApp? Мост позволяет менять способ доставки отдельно от расписания."
 >
   <Plain text={PLAIN_BRIDGE} />
+
+  Если для каждой пары «расписание и сервис» писать отдельный класс, для SMS понадобятся сразу два класса. С мостом достаточно одного `SmsProvider`. Его можно передать как в `NotificationSender`, так и в `DelayedNotificationSender`.
 
   <Disclosure title="Как передать провайдера в уведомление">
     <CodeBlock lang="ts" code={BRIDGE_CODE} size={11} lh={1.7} pad="16px 18px" />
@@ -231,9 +230,9 @@ import {
     minWidth={480}
   />
 
-  <Card title="Две иерархии вместо одной" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={BRIDGE_NOTES} size={14.5} />
-  </Card>
+  <Disclosure title="Как TypeScript проверяет параметры метода `connect`">
+    <Md text={BRIDGE_TYPE_NOTE} />
+  </Disclosure>
 
   Если меняется только сервис доставки, обычно хватает одной функции `send`. Мост полезен, когда и у расписания появляются варианты, например повторяющиеся уведомления.
 

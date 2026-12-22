@@ -4,21 +4,25 @@
  */
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
+import Disclosure from '@/shared/ui/Disclosure.astro';
 import type { GlossaryTerm } from '@/entities/lesson';
 
 interface Props {
   items: GlossaryTerm[];
+  title?: string;
   /** Минимальная ширина колонки сетки. */
   min?: number;
   gap?: number;
   pad?: number;
 }
 
-const { items, min = 250, gap = 12, pad = 16 } = Astro.props;
+const { items, title = 'Словарь терминов', min = 250, gap = 12, pad = 16 } = Astro.props;
 ---
 
-<CardGrid min={min} gap={gap}>
-  {items.map((term) => (
-    <Card label={term.k} labelSize={12.5} pad={pad} radius={4} gap={8} size={15} text={term.d} />
-  ))}
-</CardGrid>
+<Disclosure title={title} class="glossary">
+  <CardGrid min={min} gap={gap}>
+    {items.map((term) => (
+      <Card label={term.k} labelSize={12.5} pad={pad} radius={4} gap={8} size={15} text={term.d} />
+    ))}
+  </CardGrid>
+</Disclosure>

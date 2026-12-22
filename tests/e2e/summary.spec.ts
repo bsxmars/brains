@@ -6,8 +6,17 @@ const TOPICS = PAGES.filter((path) => path !== '/kit/labs/'
 if (TOPICS.length < 164) throw new Error('Обход саммари потерял темы курса');
 
 for (const path of TOPICS) {
-  test(`саммари открыто и содержит список тезисов: ${path}`, async ({ page }) => {
+  test(`саммари открыто, словарь по умолчанию свёрнут: ${path}`, async ({ page }) => {
     await page.goto(path);
+    const glossary = page.locator('.section--intro details.glossary');
+    const toggle = glossary.locator(':scope > summary');
+    await expect(toggle).toBeVisible();
+    await expect(glossary).toHaveJSProperty('open', false);
+    await toggle.click();
+    await expect(glossary.locator('.grid > :first-child')).toBeVisible();
+    await toggle.click();
+    await expect(glossary).toHaveJSProperty('open', false);
+
     const summary = page.getByRole('region', { name: 'Саммари', exact: true });
     const core = summary.locator('[data-summary-core]');
     await expect(summary.getByRole('heading')).toHaveText(['Саммари']);

@@ -20,8 +20,6 @@ import Disclosure from '@/shared/ui/Disclosure.astro';
 import Card from '@/shared/ui/Card.astro';
 import CardGrid from '@/shared/ui/CardGrid.astro';
 import CodeBlock from '@/shared/ui/CodeBlock.astro';
-import DarkPanel from '@/shared/ui/DarkPanel.astro';
-import DarkText from '@/shared/ui/DarkText.astro';
 import Md from '@/shared/ui/Md.astro';
 import Section from '@/shared/ui/Section.astro';
 import Table from '@/shared/ui/Table.astro';
@@ -67,7 +65,6 @@ import {
   CLUSTER_RR_NOTE,
   CLUSTER_ROWS,
   CLUSTER_NOTE,
-  CLOSING,
   PITFALLS,
   SOURCES,
   RELATED,
@@ -86,18 +83,16 @@ import {
 
   <Plain text={PLAIN_PROCESS} />
 
-  <Disclosure title="Процессы и потоки в терминах Node">
-    <Glossary items={GLOSSARY} />
-  </Disclosure>
+  <Glossary items={GLOSSARY} title="Процессы и потоки в терминах Node" />
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
-  title="Первая задача: отправить диапазон, получить сумму, проверить выход"
-  lead="Главный поток отдаёт диапазон чисел воркеру `sum.mjs` и продолжает работу. В этом примере задача считается выполненной, когда воркер прислал сумму и успешно завершился."
+  title="Как получить сумму из воркера"
+  lead="Главный поток передаёт границы диапазона через `workerData`. Воркер складывает числа от 1 до 10 миллионов и отправляет сумму через `parentPort.postMessage`. Пока идёт расчёт, главный поток может принимать запросы."
 >
-  Файлы `main.mjs` и `sum.mjs` лежат рядом. Запуск: `node main.mjs`.
+  Положите файлы рядом и запустите `node main.mjs`. Обратите внимание, какая строка печатается первой.
 
   <CodeBlock code={FIRST_MAIN_CODE} />
 
@@ -109,7 +104,7 @@ import {
     <Md text={FIRST_NOTE} />
   </Card>
 
-  ### Четыре способа убрать работу из главного потока
+  ### Можно ли передать цикл в пул libuv
 
   <Plain text={PLAIN_FOUR} />
 
@@ -193,7 +188,7 @@ import {
   title="child_process: программа рядом"
   lead="Дочерний процесс — отдельная программа со своей памятью и своим `pid`. Node умеет запустить её четырьмя функциями, и они различаются тремя вещами: идёт ли команда через оболочку, как приходит вывод и есть ли канал для сообщений."
 >
-  ### Поток вывода и два события конца
+  ### Когда можно прочитать весь вывод
 
   <CodeBlock code={SPAWN_CODE} />
 
@@ -226,8 +221,7 @@ import {
 
   ### `fork`: канал между процессами по умолчанию — JSON
 
-  `echo` отправляет одно сообщение, ждёт ответ, закрывает IPC и проверяет завершение.
-  Путь к дочернему файлу привязан к `import.meta.url`, поэтому не зависит от текущего каталога.
+  Родитель отправляет дочернему процессу объект с датой и коллекцией `Map`. Дочерний процесс возвращает его без изменений. Получив ответ, родитель закрывает канал связи. После выхода дочернего процесса он проверяет тип даты и выясняет, сохранилась ли коллекция `Map`.
 
   <Disclosure title="Полный исходник родителя: ответ и завершение дочернего процесса">
     <CodeBlock code={FORK_CODE} />
@@ -273,11 +267,6 @@ import {
 
   <Md text={CLUSTER_NOTE} />
 
-  <DarkPanel eyebrow="Что из этого следует">
-    <DarkText size={18} lh={1.55} tone="prose">
-      <Md text={CLOSING} />
-    </DarkText>
-  </DarkPanel>
 </Section>
 
 <Section id="s5" eyebrow="Раздел 5" title="Тонкие места">

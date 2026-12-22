@@ -2,7 +2,7 @@
 title: "Создание объектов: фабрика, строитель, прототип, одиночка"
 order: 1
 kicker: паттерны
-lead: "Форма и импорт создают одинаковые полисы. Если оба выбирают класс по коду партнёра, при подключении третьего партнёра легко обновить только форму. Фабрика собирает выбор в одном месте."
+lead: "Страховой агент оформляет полисы по одному через форму или сразу из файла. В обоих случаях по коду страховой компании нужно выбрать класс полиса. Фабрика позволяет задать это правило один раз."
 summary: "Как выбрать способ создания объекта и определить, какие данные у двух экземпляров будут общими."
 verifiedOn: "TypeScript 6.0.3 (`tsc --strict`), Node 26.8.2, октябрь 2026. Каждый пример исполнен, ошибки компилятора сверены по строкам, примеры с модулями запущены настоящим `node` — `tests/unit/patterns-creational.test.ts`"
 nav:
@@ -34,7 +34,11 @@ import {
   PRACTICE_DIAGRAM,
   GLOSSARY,
   PLAIN_PATTERN,
+  POLICY_TYPES,
   PROBLEM_CODE,
+  IMPORT_RESULTS,
+  IMPORT_FILE_CODE,
+  FACTORY_CODE,
   PATTERN_ROWS,
   FACTORY_CLASSIC_CODE,
   FACTORY_REGISTRY_CODE,
@@ -47,10 +51,11 @@ import {
   BUILDER_CODE,
   FROZEN_BUILDER_CODE,
   STRICT_BUILDER_CODE,
-  BUILDER_NOTES,
+  BUILDER_TYPE_NOTE,
   BUILDER_OPTIONS_NOTE,
   PLAIN_PROTOTYPE,
   CLONE_CODE,
+  CLONE_COMPARE_CODE,
   CLONE_ROWS,
   CLONE_NOTES,
   SHARED_DATE_CODE,
@@ -58,9 +63,14 @@ import {
   PLAIN_SINGLETON,
   SINGLETON_CLASS_CODE,
   MODULE_CODE,
+  MODULE_OUT,
+  SSR_LEAK_OUT,
   DUPLICATE_CODE,
   SSR_LEAK_CODE,
-  SINGLETON_NOTES,
+  SINGLETON_CLASS_NOTE,
+  MODULE_NOTE,
+  DUPLICATE_NOTE,
+  SSR_LEAK_NOTE,
   SINGLETON_DI_NOTE,
   PITFALLS,
   SOURCES,
@@ -70,65 +80,88 @@ import {
 <Section variant="intro" eyebrow="Паттерны и язык" gap={24}>
   <Plain text={PLAIN_PATTERN} />
 
-  <Glossary items={GLOSSARY} />
+  <Glossary items={GLOSSARY} title="Термины создания объектов" />
 </Section>
 
 <Section
   id="s1"
   eyebrow="Раздел 1"
   title="Кто выбирает тип полиса"
-  lead="У «ТФ» и «АБ» разные анкеты, но у обоих полисов есть `id` и метод `submit()`. Что произойдёт, если в импорт придёт незнакомый код партнёра?"
+  lead="Агент работает с двумя страховыми компаниями. У «ТФ» код `tf`, у «АБ» — `ab`. В форме агент выбирает компанию из списка. При импорте код берётся из столбца `partner` в файле. Что произойдёт, если в одной строке вместо `ab` написано `xx`?"
 >
-  <CodeBlock lang="ts" code={PROBLEM_CODE} size={11} lh={1.7} pad="16px 18px" />
+  У каждой компании своя анкета и свой способ отправки. Их описывают два класса полисов — `TfInsurance` и `AbInsurance`. Форма вызывает у полиса `submit()`, а импорт только читает `id` для отчёта. Чтобы выбор класса был виден в отчёте, зададим полисам условные номера `tf-1` и `ab-1`.
 
-  Любой код, кроме `tf`, попадёт в «АБ». Если проверить код партнёра при создании полиса, форма и импорт смогут одинаково отклонять неизвестные значения.
+  <Disclosure title="Как устроены классы полисов и общий интерфейс `Insurance`">
+    <CodeBlock lang="ts" code={POLICY_TYPES} />
 
-  <Table
-    head={['паттерн', 'что решает', 'что уже есть в JS', 'когда этого мало']}
-    rows={PATTERN_ROWS.map((r) => [r.k, r.task, r.js, r.book])}
-    kinds={['prose', 'prose', 'prose', 'prose']}
-    cols="minmax(110px,.5fr) minmax(170px,.9fr) minmax(220px,1.2fr) minmax(220px,1.2fr)"
-    minWidth={760}
-  />
+    Метод `submit()` имитирует успешную отправку без обращения к серверу.
+
+  </Disclosure>
+
+  <CodeBlock lang="ts" code={PROBLEM_CODE} />
+
+  **Почему `xx` даёт такой же результат, как `ab`?** Условие `partner === 'tf'` ложно в обоих случаях. Тогда выполняется `new AbInsurance()`. Импорт возвращает `ab-1`, и по отчёту агенту уже не отличить опечатку от корректной строки «АБ».
+
+  Можно добавить в `onImport` явную проверку `ab` и отклонять остальные коды. Но выбор класса останется и в `onFormSubmit`. Когда появится третий партнёр, придётся вспомнить про оба места. Как сделать так, чтобы форма и импорт всегда принимали одни и те же коды?
 </Section>
 
 <Section
   id="s2"
   eyebrow="Раздел 2"
   title="Фабрика"
-  lead="Реестр связывает код партнёра с конструктором. Форма вызывает `create(partner).submit()`, а импорт читает `create(partner).id`. Оба используют одно правило выбора."
+  lead="Перенесём выбор класса в функцию `create`. В `Map` положим пары «код компании → конструктор». Форма и импорт передают фабрике код и получают готовый полис."
 >
-  ### Фабричный метод
+  <CodeBlock lang="ts" code={FACTORY_CODE} />
 
-  <Disclosure title="Как две фабрики ведут историю полисов">
-    <CodeBlock lang="ts" code={FACTORY_CLASSIC_CODE} size={11} lh={1.7} pad="16px 18px" />
+  Для `ab` вызов `partners.get` вернёт класс `AbInsurance`, а `new Policy()` создаст его экземпляр. Для `xx` поиск вернёт `undefined`. Фабрика выбросит ошибку до создания полиса, поэтому импорт не получит чужой `id`, а форма не вызовет `submit()`.
+
+  <Table
+    head={['Код из файла', 'До исправления', 'С фабрикой']}
+    cols="minmax(120px,.7fr) minmax(160px,1fr) minmax(230px,1.5fr)"
+    rows={IMPORT_RESULTS}
+    kinds={['mono', 'mono', 'prose']}
+  />
+
+  **Почему обработалась третья строка, если на второй возникла ошибка?** Импортёр перехватывает ошибку внутри цикла. В отчёт для второй строки попадает причина отказа, а для третьей — номер полиса «АБ».
+
+  <CodeBlock lang="ts" code={IMPORT_FILE_CODE} />
+
+  Фабрика отвечает за выбор класса. Что делать с ошибкой, решает вызывающий код. Импортёр продолжает читать файл, а форма может попросить агента выбрать другую компанию. Когда появится третий партнёр, его класс достаточно зарегистрировать в `partners` один раз.
+
+  <Disclosure title="Какую задачу решает каждый из четырёх порождающих паттернов">
+    <Table
+      head={['паттерн', 'что решает', 'что уже есть в JS', 'когда этого мало']}
+      rows={PATTERN_ROWS.map((r) => [r.k, r.task, r.js, r.book])}
+      kinds={['prose', 'prose', 'prose', 'prose']}
+      cols="minmax(110px,.5fr) minmax(170px,.9fr) minmax(220px,1.2fr) minmax(220px,1.2fr)"
+      minWidth={760}
+    />
   </Disclosure>
 
-  Базовый класс ведёт историю полисов через `saveHistory`. Каждый наследник реализует свой `createInsurance`. Если общей работы у фабрик нет, конструкторы можно хранить прямо в реестре.
-
-  ### Как получить точный тип по ключу
-
-  <CodeBlock lang="tsx" code={FACTORY_REGISTRY_CODE} size={11} lh={1.7} pad="16px 18px" />
-
-  <Card title="Почему сошёлся только третий вариант" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={FACTORY_REGISTRY_NOTES} size={14.5} />
-  </Card>
-
-  ### Фабричная функция
-
-  <CodeBlock lang="ts" code={FACTORY_FN_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card title="Замыкание: изоляция состояния и расход памяти" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={FACTORY_FN_NOTES} size={14.5} />
-  </Card>
-
-  ### Ключ из адреса
-
-  <CodeBlock lang="ts" code={REGISTRY_KEY_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card tone="err" title="Реестр на объекте наследует лишние ключи" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5} lh={1.6}>
+  <Disclosure title="Почему при хранении конструкторов в объекте нужна проверка `Object.hasOwn`">
+    <CodeBlock lang="ts" code={REGISTRY_KEY_CODE} />
     <Md text={REGISTRY_KEY_NOTE} />
-  </Card>
+  </Disclosure>
+
+  <Disclosure title="Как получить тип `TfInsurance` для `create('tf')`">
+
+    Форме и импорту достаточно общего интерфейса `Insurance`. Теперь добавим в `TfInsurance` метод `tfDiscount` для расчёта скидки «ТФ». Если код партнёра известен при компиляции, TypeScript может связать его с конкретным классом.
+
+    <CodeBlock lang="ts" code={FACTORY_REGISTRY_CODE} />
+    <NumberedList items={FACTORY_REGISTRY_NOTES} size={14.5} />
+  </Disclosure>
+
+  <Disclosure title="Фабричный метод для полисов с общей историей">
+
+    Базовый класс ведёт историю полисов через `saveHistory`. Каждый наследник определяет, какой полис создать в `createInsurance`.
+
+    <CodeBlock lang="ts" code={FACTORY_CLASSIC_CODE} />
+  </Disclosure>
+
+  <Disclosure title="Как фабричная функция хранит состояние в замыкании">
+    <CodeBlock lang="ts" code={FACTORY_FN_CODE} />
+    <NumberedList items={FACTORY_FN_NOTES} size={14.5} />
+  </Disclosure>
 </Section>
 
 <Section
@@ -141,17 +174,18 @@ import {
 
   <CodeBlock lang="ts" code={BUILDER_CODE} size={11} lh={1.7} pad="16px 18px" />
 
-  <Disclosure title="Как сохранить заготовку при добавлении размера">
+  `build()` перебирает все сочетания форматов и размеров. В `base` остаётся размер превью 100 × 50. Когда добавляем 1200 × 600, получаем **два формата × два размера = четыре файла**.
+
+  Для независимых заказов можно каждый раз создавать новый строитель. Если хочется один раз выбрать форматы, пусть `addSize` возвращает новый строитель со своей копией размеров. Тогда у `base` список размеров останется пустым, и каждый заказ даст по два файла.
+
+  <Disclosure title="Как вернуть новый строитель из `addSize`">
     <CodeBlock lang="ts" code={FROZEN_BUILDER_CODE} />
   </Disclosure>
 
-  <Disclosure title="Как разрешить build() только после выбора формата и размера">
+  <Disclosure title="Как разрешить `build()` только после выбора формата и размера">
     <CodeBlock lang="ts" code={STRICT_BUILDER_CODE} />
+    <Md text={BUILDER_TYPE_NOTE} />
   </Disclosure>
-
-  <Card title="Как разделить заказы и проверить обязательные шаги" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={BUILDER_NOTES} size={14.5} />
-  </Card>
 
   <Card tone="dim" color="tone" pad="16px 18px" radius={4} size={15.5} lh={1.6} text={BUILDER_OPTIONS_NOTE} />
 </Section>
@@ -160,12 +194,17 @@ import {
   id="s4"
   eyebrow="Раздел 4"
   title="Прототип"
-  lead="У черновика заявки меняют адрес почты. Должны ли правки в списке меток копии попасть в оригинал? При копировании образца это нужно решить для каждого изменяемого поля."
+  lead="Новую заявку создаём по образцу готового черновика. Что нужно скопировать, чтобы метка `vip` появилась только у новой заявки?"
 >
   <Plain text={PLAIN_PROTOTYPE} />
 
-  <Disclosure title="Как создать независимую копию черновика">
-    <CodeBlock lang="ts" code={CLONE_CODE} size={11} lh={1.7} pad="16px 18px" />
+  <CodeBlock lang="ts" code={CLONE_CODE} />
+
+  `clone()` вызывает конструктор, поэтому у копии есть и метод `ageMs`, и закрытое поле `#createdAt`. Дату и массив меток создаём заново. Если написать `copy.tags = this.tags`, вызов `push` изменит общий массив и обе строки вывода будут `new,vip`.
+
+  <Disclosure title="Что произойдёт с методами и `#createdAt` при других способах копирования">
+    <CodeBlock lang="ts" code={CLONE_COMPARE_CODE} />
+    <NumberedList items={CLONE_NOTES} size={14.5} />
   </Disclosure>
 
   <Table
@@ -176,10 +215,6 @@ import {
     cols="minmax(220px,1.1fr) minmax(160px,.8fr) minmax(170px,.9fr) minmax(220px,1.1fr)"
     minWidth={760}
   />
-
-  <Card title="Почему `clone()` остаётся за классом" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={CLONE_NOTES} size={14.5} />
-  </Card>
 
   ### Общий `Date`
 
@@ -192,27 +227,31 @@ import {
   id="s5"
   eyebrow="Раздел 5"
   title="Одиночка"
-  lead="Два сервиса должны видеть один кеш. Достаточно экспортировать готовую карту и импортировать её в обоих сервисах. Граница такого общего доступа — конкретный экземпляр модуля."
+  lead="Двум сервисам нужен один кеш полисов. Создадим `Map` в модуле и экспортируем её. Когда один сервис добавит запись, другой увидит её через свой импорт."
 >
   <Plain text={PLAIN_SINGLETON} />
 
-  <Disclosure title="Как работает закрытый конструктор в TypeScript">
-    <CodeBlock lang="ts" code={SINGLETON_CLASS_CODE} size={11} lh={1.7} pad="14px 16px" />
+  <CodeBlock code={MODULE_CODE} />
+  <CodeBlock lang="text" code={MODULE_OUT.join('\n')} tone="ok" />
+  <Md text={MODULE_NOTE} />
+
+  ### Что произойдёт, если хранить в модуле текущего пользователя
+
+  У двух одновременных запросов к серверу разные пользователи. Попробуем записать оба имени в одну переменную `currentUser`.
+
+  <CodeBlock lang="ts" code={SSR_LEAK_CODE} />
+  <CodeBlock lang="text" code={SSR_LEAK_OUT.join('\n')} tone="ok" />
+  <Md text={SSR_LEAK_NOTE} />
+
+  <Disclosure title="Что гарантирует закрытый конструктор TypeScript">
+    <CodeBlock lang="ts" code={SINGLETON_CLASS_CODE} />
+    <Md text={SINGLETON_CLASS_NOTE} />
   </Disclosure>
 
-  ### Когда модуль выполняется дважды
-
-  <CodeBlock code={MODULE_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <CodeBlock code={DUPLICATE_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  ### Одиночка на сервере
-
-  <CodeBlock lang="ts" code={SSR_LEAK_CODE} size={11} lh={1.7} pad="14px 16px" />
-
-  <Card title="Кто разделяет один экземпляр" titleSize={16.5} pad={18} radius={5} gap={11} size={15.5}>
-    <NumberedList items={SINGLETON_NOTES} size={14.5} />
-  </Card>
+  <Disclosure title="Почему две копии пакета создают два кеша">
+    <CodeBlock code={DUPLICATE_CODE} />
+    <Md text={DUPLICATE_NOTE} />
+  </Disclosure>
 
   <Card tone="dim" color="tone" pad="16px 18px" radius={4} size={15.5} lh={1.6} text={SINGLETON_DI_NOTE} />
 </Section>

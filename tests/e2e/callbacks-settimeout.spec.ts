@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { PITFALLS, DOM_LATE_LISTENER_CODE } from '../../src/content/lessons/callbacks/data';
+import { PITFALLS, DOM_LATE_LISTENER_CODE, STACK_MODES } from '../../src/content/lessons/callbacks/data';
 
 /**
  * «Колбэки», тонкое место 02: `setTimeout(fn(), 100)` в браузере.
@@ -44,3 +44,30 @@ test('слушатель предка, добавленный до всплыт�
   const out = await page.evaluate((source) => new Function(`${source}\nreturn out;`)(), DOM_LATE_LISTENER_CODE);
   expect(out).toEqual(['button', 'parent']);
 });
+
+for (const mode of STACK_MODES) {
+  test(`Стек колбэка · ${mode.key} · вывод и получатель ошибки`, async ({ page }) => {
+    const result = await page.evaluate(async ({ source, delayed }) => {
+      const out: string[] = [];
+      const log = (...args: unknown[]) => out.push(args.join(' '));
+      const failure = new Promise<string>((resolve) => {
+        window.addEventListener('error', (event) => {
+          event.preventDefault();
+          resolve(event.error.message);
+        }, { once: true });
+      });
+      new Function('console', source)({ log });
+      const error = delayed ? await failure : null;
+      return { out, error };
+    }, { source: mode.code.join('\n'), delayed: mode.key === 'async' });
+
+    expect(result.out).toEqual(mode.steps.at(-1)!.out);
+    if (mode.key === 'sync') {
+      expect(result.out).toEqual(['1', 'поймали: стоп']);
+      expect(result.error).toBeNull();
+    } else {
+      expect(result.out).toEqual(['A', 'B', 'C']);
+      expect(result.error).toBe('стоп');
+    }
+  });
+}

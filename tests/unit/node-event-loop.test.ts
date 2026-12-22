@@ -77,10 +77,17 @@ describe('LOOP_CODE: модель против самой себя и данны
     const io = slow.find((x) => x.kind === 'io')!;
     const timeout = slow.find((x) => x.kind === 'timeout')!;
     expect(timeout.turn).toBe(io.turn);
+    // В карточке важно различать «после check» и «только на следующем обороте».
+    expect(t.RACE_FACTS.find((row) => row.t === 'Где порядок гарантирован')?.d)
+      .toContain('в конце того же оборота');
   });
 });
 
 describe('LOOP_CODE против настоящего Node', () => {
+  it('nextTick из n1 встаёт после n2 и перед реакцией промиса', () => {
+    expect(node('nested-tick', t.NEXTTICK_CODE)).toEqual(['n1', 'n2', 'n3', 'p1', 'imm']);
+  });
+
   it('первый CommonJS-пример сохраняет checkpoint и порядок после I/O', () => {
     expect(node('first-io', t.FIRST_IO_CODE)).toEqual(t.FIRST_IO_OUT);
     expect(t.FIRST_IO_OUT.indexOf('late-tick')).toBeGreaterThan(t.FIRST_IO_OUT.indexOf('micro2'));

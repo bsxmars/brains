@@ -104,35 +104,72 @@ export const PLAIN_PATTERN =
   'Паттерн — повторяемый способ решить задачу. Например, в типографии заказы с сайта и из почты попадают в одну очередь. Если формат бумаги выбирают при создании заказа, оба канала используют одно правило.';
 
 /**
- * С чего начинается фабрика: создание размазано по коду.
- *
- * Иллюстрация, а не исполняемый пример: тест только компилирует её (`tsc`, ошибок нет).
+ * Классы общие для двух вариантов. Тест воспроизводит ошибку импорта для xx
+ * и проверяет выбор партнёра в форме и импорте после перехода на Map.
  */
-export const PROBLEM_CODE = `interface Insurance {
+export const POLICY_TYPES = `interface Insurance {
   id: string;
-  status: string;
   submit(): Promise<boolean>;
 }
+
 class TfInsurance implements Insurance {
-  id = 'tf-1'; status = 'new';
-  async submit() { return true; }        // POST в API «ТФ»
-  tfDiscount() { return 0.1; }           // своё, только у «ТФ»
-}
-class AbInsurance implements Insurance {
-  id = 'ab-1'; status = 'new';
-  async submit() { return true; }        // другой API, другая анкета
+  id = 'tf-1';
+  async submit() { return true; }
 }
 
-// так выглядит код до фабрики: выбор класса — в каждом месте, где нужен полис
-function onFormSubmit(partner: string) {
+class AbInsurance implements Insurance {
+  id = 'ab-1';
+  async submit() { return true; }
+}`;
+
+export const PROBLEM_CODE = `function onFormSubmit(partner: string) {
   const policy = partner === 'tf' ? new TfInsurance() : new AbInsurance();
   return policy.submit();
 }
+
 function onImport(partner: string) {
   const policy = partner === 'tf' ? new TfInsurance() : new AbInsurance();
   return policy.id;
 }
-// третий партнёр — правка во всех таких местах`;
+
+console.log(onImport('tf'));  // tf-1
+console.log(onImport('xx'));  // ab-1 — ошибка осталась незамеченной
+console.log(onImport('ab'));  // ab-1`;
+
+export const IMPORT_RESULTS = [
+  ['tf', 'tf-1', 'tf-1'],
+  ['xx', 'ab-1', 'Неизвестный партнёр: xx'],
+  ['ab', 'ab-1', 'ab-1'],
+];
+
+export const FACTORY_CODE = `const partners = new Map<string, new () => Insurance>([
+  ['tf', TfInsurance],
+  ['ab', AbInsurance],
+]);
+
+function create(code: string): Insurance {
+  const Policy = partners.get(code);
+  if (!Policy) throw new Error('Неизвестный партнёр: ' + code);
+  return new Policy();
+}
+
+function onFormSubmit(code: string) {
+  return create(code).submit();
+}
+function onImport(code: string) {
+  return create(code).id;
+}`;
+
+export const IMPORT_FILE_CODE = `const rows = [{ partner: 'tf' }, { partner: 'xx' }, { partner: 'ab' }];
+
+for (const row of rows) {
+  try {
+    console.log(onImport(row.partner));
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    console.log(error.message);
+  }
+}`;
 
 /** Четыре паттерна: что решает каждый и что из этого JS уже даёт сам. */
 export const PATTERN_ROWS: { k: string; task: string; js: string; book: string }[] = [
@@ -297,7 +334,7 @@ try { createSafe('constructor'); } catch (e) { console.log((e as Error).message)
 export const REGISTRY_KEY_OUT = [true, 'нет партнёра constructor'];
 
 export const REGISTRY_KEY_NOTE =
-  'У любого объекта есть прототип, а в нём — `constructor`, `toString`, `hasOwnProperty`. Обращение `REGISTRY[\'constructor\']` находит `Object`, и проверка `if (!Cls)` проходит: фабрика молча создаёт пустой объект вместо ошибки. Пока ключ задан в коде, это невозможно, — TypeScript не даст написать несуществующий. Но ключ из адреса, формы или JSON — `string`, и тип его уже не проверит. Лечение — `Object.hasOwn`, `Map` вместо объекта или реестр, созданный через `Object.create(null)`. Как такие ключи превращаются в уязвимость при слиянии объектов — в теме [«Безопасность бэкенда», раздел «Лишние поля»](/platform/backend-security/#s4).';
+  'У обычного объекта `REGISTRY` есть унаследованный ключ `constructor`. Проверка `if (!Cls)` пропустит конструктор `Object`, и фабрика вернёт пустой объект. `Object.hasOwn` принимает только собственные ключи. У `Map` вызов `get` ищет только добавленные записи.';
 
 /* ──────────────────── Раздел 3 · строитель ──────────────────── */
 
@@ -393,11 +430,8 @@ class ImageBuilder<S extends Steps = { format: false; size: false }> {
 new ImageBuilder().addFormat('png').build();                 // ts(2684): нет размера
 new ImageBuilder().addSize(100, 50).addFormat('png').build(); // порядок шагов любой`;
 
-export const BUILDER_NOTES: string[] = [
-  '**Изменяемая заготовка.** После первого `build()` в `base` остался размер 100 × 50. Второй вызов добавил 1200 × 600. Два формата на два размера дают четыре файла. Для независимых заказов можно каждый раз создавать новый строитель.',
-  '**Неизменяемая заготовка.** `addSize` возвращает новый строитель с копией массива размеров. У `base` по-прежнему нет размеров, поэтому каждый заказ даёт два файла.',
-  '**Проверка шагов в TypeScript.** Параметр `S` хранит выполненные шаги. Тип `this` у `build` требует оба шага, иначе возникает `ts(2684)`. Без поля `declare private readonly state: S` разные стадии совпадут по форме и проверка исчезнет. Само поле в JavaScript не попадёт.',
-];
+export const BUILDER_TYPE_NOTE =
+  'Тип `S` хранит выполненные шаги. Метод `build` требует оба шага через тип `this`. Поле `declare private readonly state: S` позволяет компилятору отличать стадии друг от друга и исчезает при сборке.';
 
 export const BUILDER_OPTIONS_NOTE =
   'Если все параметры известны сразу, хватит одного вызова `convert({ formats: [\'png\', \'jpeg\'], sizes: [{ width: 100, height: 50 }] })`. Строитель полезен, когда настройки поступают по частям.';
@@ -426,7 +460,12 @@ export const CLONE_CODE = `class Draft {
   }
 }
 const draft = new Draft('a@x.ru');
-const day = new Date('2026-01-02');
+const copy = draft.clone();
+copy.tags.push('vip');
+console.log(copy.tags.join());   // new,vip
+console.log(draft.tags.join());  // new`;
+
+export const CLONE_COMPARE_CODE = `const day = new Date('2026-01-02');
 const show = (label: string, f: () => unknown) => {
   try { console.log(label + ': ' + f()); } catch (e) { console.log(label + ': ' + (e as Error).name); }
 };
@@ -441,18 +480,16 @@ show('assign — ageMs', () => assigned.ageMs(day));              // TypeError
 const cloned = structuredClone(draft);
 show('structuredClone — класс', () => cloned instanceof Draft); // false
 
-const own = draft.clone();
-show('clone() — ageMs', () => own.ageMs(day));                  // 86400000 — сутки
-own.tags.push('vip');
-show('у оригинала tags', () => draft.tags.join());              // new — без vip`;
+show('clone() — ageMs', () => copy.ageMs(day));                // 86400000 — сутки`;
 
 export const CLONE_OUT = [
+  'new,vip',
+  'new',
   'spread — класс: false',
   'assign — класс: true',
   'assign — ageMs: TypeError',
   'structuredClone — класс: false',
   'clone() — ageMs: 86400000',
-  'у оригинала tags: new',
 ];
 
 /** Что сохраняет каждый способ — по выводу `CLONE_CODE` и замеру с `JSON` (см. тест). */
@@ -591,23 +628,28 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function renderProfile(user: string, dbMs: number) {
   currentUser = user;
   await delay(dbMs);                          // пока ждём базу, пришёл другой запрос
-  return user + ' видит профиль ' + currentUser;
+  return user + ' → ' + currentUser;
 }
 
 const pages = await Promise.all([renderProfile('Аня', 20), renderProfile('Борис', 5)]);
 console.log(pages.join(' / '));`;
 
-export const SSR_LEAK_OUT = ['Аня видит профиль Борис / Борис видит профиль Борис'];
+export const SSR_LEAK_OUT = ['Аня → Борис / Борис → Борис'];
 
-export const SINGLETON_NOTES: string[] = [
-  '**Закрытый конструктор.** TypeScript запрещает `new MyMap()`, но в JavaScript модификатор `private` исчезает. Можно оставить класс внутри модуля и экспортировать только готовый объект.',
-  '**Адрес модуля.** Два импорта по одному адресу получают одну карту. Суффикс `?v=2` меняет адрес, и модуль выполняется снова. При горячем обновлении состояние можно передать через dispose и import.meta.hot.data. Подробнее в теме [«HMR»](/tooling/hmr/#s3).',
-  '**Две копии пакета.** У каждой свой класс и своя карта. Поэтому `instanceof` между копиями даёт `false`. Ключ `Symbol.for(…)` позволяет разделить значение в пределах одного globalThis. В отдельном контексте `node:vm` символ тот же, но глобальный объект другой. У worker тоже своё состояние. Похожий случай разобран в теме [«Публикация пакетов»](/tooling/package-publishing/#s3).',
-  '**Два запроса к серверу.** Пока Аня ждёт базу, Борис перезаписывает `currentUser`. Оба запроса возвращают профиль Бориса. Данные запроса можно передавать аргументом или хранить в `AsyncLocalStorage`, как в теме [«Асинхронный контекст»](/js/async-context/).',
-];
+export const SINGLETON_CLASS_NOTE =
+  '**Закрытый конструктор.** TypeScript запрещает `new MyMap()`, но в JavaScript модификатор `private` исчезает. Можно оставить класс внутри модуля и экспортировать только готовый объект.';
+
+export const MODULE_NOTE =
+  '**Адрес модуля.** Два импорта по одному адресу получают одну карту. Суффикс `?v=2` меняет адрес, и модуль выполняется снова. При горячем обновлении состояние можно передать через dispose и import.meta.hot.data. Подробнее в теме [«HMR»](/tooling/hmr/#s3).';
+
+export const DUPLICATE_NOTE =
+  '**Две копии пакета.** У каждой свой класс и своя карта. Поэтому `instanceof` между копиями даёт `false`. Ключ `Symbol.for(…)` позволяет разделить значение в пределах одного globalThis. В отдельном контексте `node:vm` символ тот же, но глобальный объект другой. У worker тоже своё состояние. Похожий случай разобран в теме [«Публикация пакетов»](/tooling/package-publishing/#s3).';
+
+export const SSR_LEAK_NOTE =
+  '**Два запроса к серверу.** Пока Аня ждёт базу, Борис перезаписывает `currentUser`. Оба запроса возвращают профиль Бориса. Данные запроса можно передавать аргументом или хранить в `AsyncLocalStorage`, как в теме [«Асинхронный контекст»](/js/async-context/).';
 
 export const SINGLETON_DI_NOTE =
-  'В приложении с внедрением зависимостей одиночек объявляют, а не пишут. Angular делает сервис одиночкой через `providedIn: \'root\'`, NestJS — по умолчанию. Разница с модулем принципиальная: контейнер создаёт экземпляр сам и может **подменить** его в тесте или выдать отдельный на поддерево. С переменной модуля так нельзя — её импортируют напрямую. Как устроены такие контейнеры — в теме [«Внедрение зависимостей»](/frameworks/dependency-injection/).';
+  'Если кеш создаёт контейнер зависимостей, можно задать, кто получит один экземпляр, и подменить кеш в тесте. Подробнее в теме [«Внедрение зависимостей»](/frameworks/dependency-injection/).';
 
 /* ──────────────────── Раздел 6 · тонкие места ──────────────────── */
 
@@ -637,7 +679,7 @@ export const PITFALLS: Pitfall[] = [
   {
     n: '05',
     t: '`JSON.parse(JSON.stringify(x))` — не клонирование',
-    d: 'Старый приём глубокой копии. `Date` превращается в строку `\'2026-01-01T00:00:00.000Z\'`, `Map` и `Set` — в `{}`, `undefined` и функции исчезают, `BigInt` бросает `TypeError`, цикл — тоже. Ошибки при этом нет: копия просто другая. Для данных есть `structuredClone`, для экземпляров класса — их собственный `clone()`.',
+    d: 'Старый приём глубокой копии. `Date` превращается в строку `\'2026-01-01T00:00:00.000Z\'`, `Map` и `Set` — в `{}`, `undefined` и функции исчезают, `BigInt` бросает `TypeError`, цикл — тоже. Для данных есть `structuredClone`, для экземпляров класса — их собственный `clone()`.',
     tone: 'err',
   },
   {

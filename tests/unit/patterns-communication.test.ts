@@ -50,6 +50,13 @@ describe('раздел 2 · наблюдатель', () => {
     expect(await execute(t.OBSERVER_CLASSIC_CODE)).toEqual(t.OBSERVER_CLASSIC_OUT);
   });
 
+  it('самоотписка сдвигает CRM в массиве, а копия сохраняет оба вызова', async () => {
+    const fixed = t.DISPATCH_CODE.replace('for (const notify of listeners) notify();', t.SNAPSHOT_CODE);
+    for (const code of [t.DISPATCH_CODE, fixed]) checkPage(code);
+    expect(await execute(t.DISPATCH_CODE)).toEqual(['приветствие']);
+    expect(await execute(fixed + '\n' + t.SNAPSHOT_CODE)).toEqual(['приветствие', 'заявка в CRM', 'заявка в CRM']);
+  });
+
   it('подписчик, снявший себя во время notify, оставляет соседа без события', async () => {
     const code = joined(t.OBSERVER_CLASSIC_CODE, t.SELF_DETACH_CODE);
     checkPage(code);
